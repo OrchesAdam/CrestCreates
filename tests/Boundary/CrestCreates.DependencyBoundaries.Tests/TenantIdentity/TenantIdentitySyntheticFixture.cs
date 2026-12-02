@@ -14,6 +14,7 @@ internal static class TenantIdentitySyntheticFixture
     [
         "CrestCreates.MultiTenancy.Abstract",
         "CrestCreates.Domain",
+        "CrestCreates.Domain.Shared",
         "CrestCreates.Caching",
         "CrestCreates.DataFilter",
         "CrestCreates.EventBus.Abstract",

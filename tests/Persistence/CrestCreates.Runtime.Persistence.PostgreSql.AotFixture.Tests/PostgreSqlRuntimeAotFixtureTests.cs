@@ -89,6 +89,7 @@ public sealed class PostgreSqlRuntimeAotFixtureTests
             execution.Output.Should().Contain("CRESTCREATES_OUTBOX_TERMINAL_ALREADY_APPLIED_OK");
             execution.Output.Should().Contain("CRESTCREATES_OUTBOX_TERMINAL_STALE_FENCE_OK");
             execution.Output.Should().Contain("CRESTCREATES_WORKFLOW_ACCOUNTABILITY_DELIVERY_OK");
+            execution.Output.Should().Contain("CRESTCREATES_DURABLE_CONTROL_PLANE_CAPABILITY_CONTEXT_OK");
             execution.Output.Should().Contain("CRESTCREATES_DURABLE_CONTROL_PLANE_WORKFLOW_CAPABILITY_OK");
             execution.Output.Should().Contain("CRESTCREATES_DURABLE_CONTROL_PLANE_WORKFLOW_HUMAN_TASK_OK");
             execution.Output.Should().Contain("CRESTCREATES_DURABLE_CONTROL_PLANE_WORKFLOW_SUBWORKFLOW_OK");

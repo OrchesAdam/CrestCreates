@@ -203,6 +203,7 @@
     <Project Path="src/Persistence/CrestCreates.Data.EFCore.SqlServer/CrestCreates.Data.EFCore.SqlServer.csproj" />
     <Project Path="src/Persistence/CrestCreates.Data.FreeSql/CrestCreates.Data.FreeSql.csproj" />
     <Project Path="src/Persistence/CrestCreates.Data.SqlSugar/CrestCreates.Data.SqlSugar.csproj" />
+    <Project Path="src/Persistence/CrestCreates.Data.TenantTarget/CrestCreates.Data.TenantTarget.csproj" />
     <Project Path="src/Persistence/CrestCreates.DbContextProvider.Abstract/CrestCreates.DbContextProvider.Abstract.csproj" />
     <Project Path="src/Persistence/CrestCreates.OrmProviders.MongoDB/CrestCreates.OrmProviders.MongoDB.csproj" />
   </Folder>
@@ -378,6 +379,8 @@
     <Project Path="tests/Persistence/CrestCreates.OrmProviders.Tests/CrestCreates.OrmProviders.Tests.csproj" />
     <Project Path="tests/Persistence/CrestCreates.Data.Abstractions.AotFixture/CrestCreates.Data.Abstractions.AotFixture.csproj" />
     <Project Path="tests/Persistence/CrestCreates.Data.Abstractions.AotFixture.Tests/CrestCreates.Data.Abstractions.AotFixture.Tests.csproj" />
+    <Project Path="tests/Persistence/CrestCreates.Data.TenantTarget.AotHost/CrestCreates.Data.TenantTarget.AotHost.csproj" />
+    <Project Path="tests/Persistence/CrestCreates.Data.TenantTarget.AotFixture.Tests/CrestCreates.Data.TenantTarget.AotFixture.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Tooling/">
     <Project Path="tests/Tooling/CrestCreates.BuildTasks.Tests/CrestCreates.BuildTasks.Tests.csproj" />

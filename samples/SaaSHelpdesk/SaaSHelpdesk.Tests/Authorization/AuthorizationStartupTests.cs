@@ -31,6 +31,8 @@ public class AuthorizationStartupTests
         // host must supply its own leaf instead of the framework registering a second truth source.
         builder.Services.AddScoped(_ => Mock.Of<ITenantProvider>());
         builder.Services.AddScoped(_ => Mock.Of<IPermissionGrantRepository>());
+        // Same rule for the role repository behind IPermissionRoleResolver: the data layer owns it.
+        builder.Services.AddScoped(_ => Mock.Of<IRoleRepository>());
 
         var app = builder.Build();
         app.UseRouting();

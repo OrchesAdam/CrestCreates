@@ -25,6 +25,7 @@ public static class CapabilityServiceCollectionExtensions
         builder.Use<AuditMiddleware>();           // Outermost — records all outcomes
         builder.Use<RateLimitMiddleware>();
         builder.Use<TenantMiddleware>();
+        builder.Use<ContextRequirementMiddleware>();
         builder.Use<AuthorizationMiddleware>();
         builder.Use<ValidationMiddleware>();
         builder.Use<IdempotencyMiddleware>();
@@ -45,6 +46,7 @@ public static class CapabilityServiceCollectionExtensions
         services.TryAddTransient<AuditMiddleware>();       // New
         services.TryAddTransient<RateLimitMiddleware>();
         services.TryAddTransient<TenantMiddleware>();
+        services.TryAddTransient<ContextRequirementMiddleware>();
         services.TryAddTransient<AuthorizationMiddleware>();
         services.TryAddTransient<ValidationMiddleware>();
         services.TryAddSingleton<ICapabilityInputValidationPolicy,

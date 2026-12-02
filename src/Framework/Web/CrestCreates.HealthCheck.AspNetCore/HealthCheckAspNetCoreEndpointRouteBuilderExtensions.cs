@@ -18,7 +18,7 @@ public static class HealthCheckAspNetCoreEndpointRouteBuilderExtensions
             {
                 ResponseWriter = HealthCheckAspNetCoreResponseWriter.WriteHealthCheckJsonResponse
             })
-            .WithMetadata(new SkipTenantResolutionMetadata());
+            .WithMetadata(new SkipTenantResolutionMetadata(allowTenantPrincipalWithoutContext: true));
 
         return endpoints;
     }

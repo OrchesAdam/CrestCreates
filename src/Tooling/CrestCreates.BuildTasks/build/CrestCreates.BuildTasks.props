@@ -1,7 +1,6 @@
 <Project>
   <PropertyGroup>
     <EnableModuleManifestGeneration Condition="'$(EnableModuleManifestGeneration)' == ''">true</EnableModuleManifestGeneration>
-    <EnableEntityPermissionsScan Condition="'$(EnableEntityPermissionsScan)' == ''">true</EnableEntityPermissionsScan>
   </PropertyGroup>
   <!-- Output defaults are initialized by the shared targets after IntermediateOutputPath is evaluated. -->
 </Project>

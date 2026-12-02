@@ -1,4 +1,8 @@
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Permission;
+using CrestCreates.Domain.Repositories.Permission;
+using CrestCreates.Domain.Settings;
+using CrestCreates.Domain.Shared.Settings;
 using CrestCreates.Domain.Shared.Permissions;
 using CrestCreates.MultiTenancy.Abstract;
 using CrestCreates.Security.Abstractions;
@@ -14,18 +18,25 @@ namespace ErpManagement.EntityFrameworkCore;
 
 public class ErpDataSeeder : IDataSeeder
 {
+    private const string GrantProvenancePrefix = "Erp.PermissionDefaults.Grant|";
+    private const string IssuedProvenanceValue = "1";
+    private const string OperatorRemovedProvenanceValue = "0";
+
     private readonly ErpManagementDbContext _dbContext;
+    private readonly IPermissionGrantRepository _grantRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IConfiguration _configuration;
     private readonly ILogger<ErpDataSeeder> _logger;
 
     public ErpDataSeeder(
         ErpManagementDbContext dbContext,
+        IPermissionGrantRepository grantRepository,
         IPasswordHasher passwordHasher,
         IConfiguration configuration,
         ILogger<ErpDataSeeder> logger)
     {
         _dbContext = dbContext;
+        _grantRepository = grantRepository;
         _passwordHasher = passwordHasher;
         _configuration = configuration;
         _logger = logger;
@@ -208,24 +219,13 @@ public class ErpDataSeeder : IDataSeeder
             _dbContext.UserRoles.Add(new UserRole(Guid.NewGuid(), user.Id, role.Id, tenantId));
         }
 
-        foreach (var permissionName in ProcurementApprovalPermissions())
-        {
-            var exists = await _dbContext.PermissionGrants.AnyAsync(
-                g => g.PermissionName == permissionName
-                     && g.ProviderType == PermissionGrantProviderType.Role
-                     && g.ProviderKey == roleName
-                     && g.Scope == PermissionGrantScope.Tenant
-                     && g.TenantId == tenantId,
-                cancellationToken);
-            if (!exists)
-            {
-                _dbContext.PermissionGrants.Add(new PermissionGrant(
-                    Guid.NewGuid(), permissionName, PermissionGrantProviderType.Role, roleName,
-                    PermissionGrantScope.Tenant, tenantId));
-            }
-        }
-
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await ReconcileRoleGrantsAsync(
+            SubjectRef.ForRole(new RoleId(role.Id)),
+            new TenantId(tenantId),
+            ProcurementApprovalPermissions(),
+            cancellationToken);
         _logger.LogInformation("ERP procurement identity seeding completed for tenant {TenantId}", tenantId);
     }
 
@@ -266,17 +266,69 @@ public class ErpDataSeeder : IDataSeeder
                 entry => entry.UserId == user.Id && entry.RoleId == role.Id, cancellationToken))
             _dbContext.UserRoles.Add(new UserRole(Guid.NewGuid(), user.Id, role.Id, tenantId));
 
-        foreach (var name in new[] { ErpPermissions.SalesApproval.Search, ErpPermissions.SalesApproval.Complete })
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await ReconcileRoleGrantsAsync(
+            SubjectRef.ForRole(new RoleId(role.Id)),
+            new TenantId(tenantId),
+            new[] { ErpPermissions.SalesApproval.Search, ErpPermissions.SalesApproval.Complete },
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Provisioning reconciles default role grants against durable provenance records: a recorded
+    /// grant is never touched (revocations survive restarts), an unrecorded existing row is adopted,
+    /// and a role that was provisioned before but lost a row keeps it removed.
+    /// </summary>
+    private async Task ReconcileRoleGrantsAsync(
+        SubjectRef subject,
+        TenantId tenantId,
+        IEnumerable<string> permissionNames,
+        CancellationToken cancellationToken)
+    {
+        var tenantKey = tenantId.RequireValue();
+        var existingRows = (await _grantRepository.GetListBySubjectAsync(subject, cancellationToken))
+            .Where(grant => grant.Scope == PermissionGrantScope.Tenant
+                && string.Equals(grant.TenantId, tenantKey, StringComparison.Ordinal))
+            .ToList();
+        var subjectPrefix = $"{GrantProvenancePrefix}{subject.Kind}|{subject.CanonicalKey}|";
+        var previouslyProvisioned = existingRows.Count > 0 || await _dbContext.SettingValues
+            .AnyAsync(setting => setting.Name.StartsWith(subjectPrefix), cancellationToken);
+
+        foreach (var permissionName in permissionNames)
         {
-            if (!await _dbContext.PermissionGrants.AnyAsync(grant => grant.PermissionName == name
-                    && grant.ProviderType == PermissionGrantProviderType.Role && grant.ProviderKey == roleName
-                    && grant.Scope == PermissionGrantScope.Tenant && grant.TenantId == tenantId, cancellationToken))
-                _dbContext.PermissionGrants.Add(new PermissionGrant(Guid.NewGuid(), name,
-                    PermissionGrantProviderType.Role, roleName, PermissionGrantScope.Tenant, tenantId));
+            var permission = new PermissionName(permissionName);
+            var provenanceName = BuildGrantProvenanceName(subject, tenantId, permission);
+            if (await _dbContext.SettingValues.AnyAsync(setting => setting.Name == provenanceName, cancellationToken))
+                continue;
+
+            if (existingRows.Any(grant => string.Equals(grant.PermissionName, permissionName, StringComparison.Ordinal)))
+            {
+                AddProvenanceRecord(provenanceName, IssuedProvenanceValue);
+                continue;
+            }
+
+            if (previouslyProvisioned)
+            {
+                AddProvenanceRecord(provenanceName, OperatorRemovedProvenanceValue);
+                continue;
+            }
+
+            await _grantRepository.InsertAsync(
+                new PermissionGrant(Guid.NewGuid(), permission, subject, PermissionGrantScope.Tenant, tenantId),
+                cancellationToken);
+            AddProvenanceRecord(provenanceName, IssuedProvenanceValue);
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    private static string BuildGrantProvenanceName(SubjectRef subject, TenantId tenantId, PermissionName permissionName)
+        => $"{GrantProvenancePrefix}{subject.Kind}|{subject.CanonicalKey}|{PermissionGrantScope.Tenant}|{tenantId.RequireValue()}|{permissionName}";
+
+    private void AddProvenanceRecord(string name, string value)
+        => _dbContext.SettingValues.Add(new SettingValue(
+            Guid.NewGuid(), name, SettingScope.Global, string.Empty, value, false));
 
     private static IEnumerable<string> ProcurementApprovalPermissions()
     {

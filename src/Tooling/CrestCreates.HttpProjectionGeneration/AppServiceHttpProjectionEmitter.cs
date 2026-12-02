@@ -324,6 +324,8 @@ public static class AppServiceHttpProjectionEmitter
             RoutePattern = AppServiceHttpWireConvention.FullRoute(model.RoutePrefix, action.RoutePattern),
             OperationKind = action.OperationKind,
             Permissions = action.Permissions,
+            ContextRequirement = action.ContextRequirement,
+            RequiresAuthenticatedIdentity = action.ContextRequirement == AppServiceHttpContextRequirement.Tenant,
             CapabilityId = action.CapabilityId,
             EndpointId = action.EndpointId,
             Parameters = parameters,

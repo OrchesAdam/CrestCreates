@@ -8,7 +8,8 @@ namespace CrestCreates.Metadata.CanonicalHashing.Profiles;
 ///
 /// Contract fields (in both ContractHash and DefinitionHash):
 ///   Id, Name, Version, CapabilityKind, State, SupersededById,
-///   InputSchema, OutputSchema, Permissions (ordinal by value), RiskLevel
+///   InputSchema, OutputSchema, Permissions (ordinal by value), RiskLevel,
+///   ContextRequirement, IdentityRequirement
 ///
 /// DefinitionOnly fields (only in DefinitionHash):
 ///   SemanticTags, Categories, Produces, Consumes
@@ -17,8 +18,8 @@ namespace CrestCreates.Metadata.CanonicalHashing.Profiles;
     ArtifactKind = CanonicalHashArtifactKind.Descriptor,
     DescriptorKind = DescriptorKind.Capability,
     TargetType = typeof(CapabilityDescriptor),
-    ContractShapeVersion = "capability-contract-hash-v1",
-    DefinitionShapeVersion = "capability-definition-hash-v2")]
+    ContractShapeVersion = "capability-contract-hash-v2",
+    DefinitionShapeVersion = "capability-definition-hash-v3")]
 internal sealed class CapabilityDescriptorCanonicalHashProfile
 {
     // ── Contract fields (common to both ContractHash and DefinitionHash) ──
@@ -36,6 +37,8 @@ internal sealed class CapabilityDescriptorCanonicalHashProfile
     [CanonicalHashField(nameof(CapabilityDescriptor.Permissions), CanonicalHashFieldClassification.Contract, Order = 20,
         CollectionOrderMode = CanonicalHashCollectionOrderMode.OrdinalByValue)]
     [CanonicalHashField(nameof(CapabilityDescriptor.RiskLevel), CanonicalHashFieldClassification.Contract, Order = 30)]
+    [CanonicalHashField(nameof(CapabilityDescriptor.ContextRequirement), CanonicalHashFieldClassification.Contract, Order = 40)]
+    [CanonicalHashField(nameof(CapabilityDescriptor.IdentityRequirement), CanonicalHashFieldClassification.Contract, Order = 41)]
 
     [CanonicalHashField(
         nameof(CapabilityDescriptor.ProjectionKind),

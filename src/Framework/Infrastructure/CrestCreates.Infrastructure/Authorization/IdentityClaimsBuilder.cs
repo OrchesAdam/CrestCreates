@@ -32,14 +32,16 @@ public class IdentityClaimsBuilder : IIdentityClaimsBuilder
 
         foreach (var role in context.Roles
                      .Where(role => !string.IsNullOrWhiteSpace(role))
-                     .Distinct(StringComparer.OrdinalIgnoreCase))
+                     .Select(role => role.Trim())
+                     .Distinct(StringComparer.Ordinal))
         {
             claims.Add(new Claim(ClaimTypes.Role, role));
         }
 
         foreach (var permission in context.Permissions
                      .Where(permission => !string.IsNullOrWhiteSpace(permission))
-                     .Distinct(StringComparer.OrdinalIgnoreCase))
+                     .Select(permission => permission.Trim())
+                     .Distinct(StringComparer.Ordinal))
         {
             claims.Add(new Claim("permission", permission));
         }

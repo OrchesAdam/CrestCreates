@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CrestCreates.Application.Features;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Caching;
 using CrestCreates.Caching.Abstractions;
 using CrestCreates.Domain.Features;
@@ -72,7 +73,7 @@ public class FeatureAppServiceSecurityTests
 
             var permissionChecker = new Mock<IPermissionChecker>();
             permissionChecker
-                .Setup(x => x.IsGrantedAsync(It.IsAny<string>()))
+                .Setup(x => x.IsGrantedAsync(It.IsAny<PermissionName>()))
                 .ReturnsAsync(grantPermissions);
 
             var appService = new FeatureAppService(

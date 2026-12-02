@@ -246,6 +246,9 @@ namespace ErpManagement.EntityFrameworkCore.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("PermissionName")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -1817,7 +1820,8 @@ namespace ErpManagement.EntityFrameworkCore.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "MaterialId", "WarehouseId", "StorageLocationId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_StockBalances_TenantId_MaterialId_WarehouseId_StorageLocati~");
 
                     b.ToTable("StockBalances", (string)null);
                 });

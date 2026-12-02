@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using SaaSHelpdesk.Domain.Shared.Enums;
 using SaaSHelpdesk.Tests.Helpers;
 
@@ -23,11 +24,12 @@ public class TicketApiTests : BaseTest
         using var scope = scopeFactory.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<SaaSHelpdesk.EntityFrameworkCore.HelpdeskDbContext>();
 
+        var hostTenantId = (await dbContext.Tenants.AsNoTracking().SingleAsync(tenant => tenant.Name == "host")).Id;
         var customer = new SaaSHelpdesk.Domain.Entities.Customer(
             Guid.NewGuid(),
             $"Test Customer {Guid.NewGuid():N}"[..20],
             $"customer_{Guid.NewGuid():N}@test.com",
-            Guid.NewGuid());
+            hostTenantId);
         dbContext.Customers.Add(customer);
         await dbContext.SaveChangesAsync();
         return customer.Id;
@@ -264,9 +266,9 @@ public class TicketApiTests : BaseTest
     }
 
     [Fact]
-    public async Task AssignAsync_WithoutSlaPolicy_ShouldAssignWithoutDueDate()
+    public async Task AssignAsync_WithoutSlaPolicy_ShouldFallBackToTheSlaResponseHoursSetting()
     {
-        // Arrange — no active SLA policy in the seeded database
+        // Arrange — no active SLA policy, so the Setting Management default drives the due date
         var (client, _) = await CreateAuthenticatedAdminClientAsync();
         var customerId = await CreateTestCustomerAsync(client);
         var assigneeId = await CreateTestUserAsync(client);
@@ -282,7 +284,9 @@ public class TicketApiTests : BaseTest
         var result = await ReadApiResponseAsync<TicketDto>(response);
         result.Data.AssigneeId.Should().Be(assigneeId);
         result.Data.Status.Should().Be(nameof(TicketStatus.InProgress));
-        result.Data.DueDate.Should().BeNull("no active SLA policy means no DueDate");
+        result.Data.DueDate.Should().NotBeNull("the SaaSHelpdesk.DefaultSLAResponseHours definition default is 8 hours");
+        result.Data.DueDate.Should().BeAfter(DateTime.UtcNow.AddHours(7))
+            .And.BeBefore(DateTime.UtcNow.AddHours(9));
     }
 
     // ── 7. ResolveAsync (POST /api/ticket/{id}/resolve) ───────────────

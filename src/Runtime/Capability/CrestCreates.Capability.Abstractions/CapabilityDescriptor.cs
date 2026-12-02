@@ -31,6 +31,15 @@ public sealed class CapabilityDescriptor : IDescriptor, IVersionedDescriptor
     public CapabilityRiskLevel RiskLevel { get; init; } = CapabilityRiskLevel.Medium;
 
     /// <summary>
+    /// Execution context the capability requires. The pipeline enforces it before authorization;
+    /// <see cref="CapabilityContextRequirement.Tenant"/> with a blank current tenant fails closed.
+    /// </summary>
+    public CapabilityContextRequirement ContextRequirement { get; init; } = CapabilityContextRequirement.Host;
+
+    /// <summary>Identity required independently of the declared permissions.</summary>
+    public CapabilityIdentityRequirement IdentityRequirement { get; init; } = CapabilityIdentityRequirement.None;
+
+    /// <summary>
     /// Marks the origin of this capability.
     /// Compatibility projections are migration artifacts with an exit path to native capabilities.
     /// </summary>

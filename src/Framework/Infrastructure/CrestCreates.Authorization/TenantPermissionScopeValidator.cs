@@ -2,8 +2,6 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using CrestCreates.Authorization.Abstractions;
-using CrestCreates.Domain.Permission;
-using CrestCreates.Domain.Repositories.Permission;
 using CrestCreates.Domain.Shared.Permissions;
 using CrestCreates.MultiTenancy.Abstract;
 using Microsoft.Extensions.Logging;
@@ -33,7 +31,18 @@ public class TenantPermissionScopeValidator
         PermissionGrantInfo grant,
         CancellationToken cancellationToken = default)
     {
-        var currentTenantId = _currentTenant.Id;
+        var currentTenantId = TenantId.From(_currentTenant.Id);
+        var userTenantId = TenantId.From(_currentUser.TenantId);
+        if (_currentUser.IsAuthenticated && !_currentUser.IsSuperAdmin &&
+            userTenantId != currentTenantId)
+        {
+            return Task.FromResult(TenantPermissionScopeValidationResult.Denied("当前用户无权访问该租户上下文"));
+        }
+
+        if (grant.Scope is not (PermissionGrantScope.Global or PermissionGrantScope.Tenant))
+        {
+            return Task.FromResult(TenantPermissionScopeValidationResult.Denied("Undefined permission grant scope"));
+        }
 
         if (grant.Scope == PermissionGrantScope.Global)
         {
@@ -43,7 +52,7 @@ public class TenantPermissionScopeValidator
                 return Task.FromResult(TenantPermissionScopeValidationResult.Allowed(isSuperAdminOverride: true));
             }
 
-            if (string.IsNullOrEmpty(currentTenantId))
+            if (currentTenantId is null)
             {
                 return Task.FromResult(TenantPermissionScopeValidationResult.Allowed());
             }
@@ -56,41 +65,44 @@ public class TenantPermissionScopeValidator
             return Task.FromResult(TenantPermissionScopeValidationResult.Denied("租户上下文不能管理全局权限"));
         }
 
+        if (grant.TenantId is null || grant.TenantId.Value.IsEmpty)
+        {
+            return Task.FromResult(TenantPermissionScopeValidationResult.Denied("Tenant-scoped permission requires TenantId"));
+        }
+
+        // A bound tenant decides every tenant-scoped write, superadmin included: the target must be
+        // the bound tenant itself. Cross-tenant writes only exist in host context, where the directory
+        // store is the target and there is no bound tenant to contradict.
+        if (currentTenantId is not null)
+        {
+            if (currentTenantId.Value != grant.TenantId.Value)
+            {
+                _logger.LogWarning(
+                    "租户权限范围校验失败: 权限 {Permission} 的租户 {GrantTenantId} 与当前上下文 {CurrentTenantId} 不匹配",
+                    grant.PermissionName,
+                    grant.TenantId,
+                    currentTenantId);
+
+                return Task.FromResult(TenantPermissionScopeValidationResult.Denied(
+                    $"权限 '{grant.PermissionName}' 不属于当前租户"));
+            }
+
+            return Task.FromResult(TenantPermissionScopeValidationResult.Allowed());
+        }
+
         if (_currentUser.IsSuperAdmin)
         {
             _logger.LogDebug("超级管理员跨租户权限访问被允许: {Permission}", grant.PermissionName);
             return Task.FromResult(TenantPermissionScopeValidationResult.Allowed(isSuperAdminOverride: true));
         }
 
-        if (string.IsNullOrEmpty(grant.TenantId))
-        {
-            return Task.FromResult(TenantPermissionScopeValidationResult.Denied("Tenant-scoped permission requires TenantId"));
-        }
-
-        if (string.IsNullOrEmpty(currentTenantId))
-        {
-            // Host management: the management permission gate is enforced by the calling application
-            // service; the scope validator only rejects tenant-to-tenant escalation.
-            return Task.FromResult(TenantPermissionScopeValidationResult.Allowed());
-        }
-
-        if (!string.Equals(currentTenantId, grant.TenantId, StringComparison.OrdinalIgnoreCase))
-        {
-            _logger.LogWarning(
-                "租户权限范围校验失败: 权限 {Permission} 的租户 {GrantTenantId} 与当前上下文 {CurrentTenantId} 不匹配",
-                grant.PermissionName,
-                grant.TenantId,
-                currentTenantId);
-
-            return Task.FromResult(TenantPermissionScopeValidationResult.Denied(
-                $"权限 '{grant.PermissionName}' 不属于当前租户"));
-        }
-
+        // Host management: the management permission gate is enforced by the calling application
+        // service; the scope validator only rejects tenant-to-tenant escalation.
         return Task.FromResult(TenantPermissionScopeValidationResult.Allowed());
     }
 
     public Task<bool> CanGrantPermissionToTenantAsync(
-        string targetTenantId,
+        TenantId targetTenantId,
         CancellationToken cancellationToken = default)
     {
         if (_currentUser.IsSuperAdmin)
@@ -98,13 +110,13 @@ public class TenantPermissionScopeValidator
             return Task.FromResult(true);
         }
 
-        var currentTenantId = _currentTenant.Id;
-        if (string.IsNullOrEmpty(currentTenantId))
+        var currentTenantId = TenantId.From(_currentTenant.Id);
+        if (currentTenantId is null)
         {
             return Task.FromResult(false);
         }
 
-        return Task.FromResult(string.Equals(currentTenantId, targetTenantId, StringComparison.OrdinalIgnoreCase));
+        return Task.FromResult(currentTenantId.Value == targetTenantId);
     }
 }
 

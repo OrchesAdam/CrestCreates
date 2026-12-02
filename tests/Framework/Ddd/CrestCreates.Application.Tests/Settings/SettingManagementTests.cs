@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -92,6 +93,48 @@ public class SettingManagementTests
             .WithMessage("*Bool*");
     }
 
+    [Theory]
+    [InlineData("0")]
+    [InlineData("11")]
+    public async Task SetAsync_WithOutOfRangeInteger_ThrowsBeforePersistence(string value)
+    {
+        var action = async () => await _settingManager.SetGlobalAsync(TestSettingDefinitionProvider.RetentionDays, value);
+
+        await action.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*Tests.RetentionDays*");
+        _settings.Should().NotContain(setting => setting.Name == TestSettingDefinitionProvider.RetentionDays);
+    }
+
+    [Fact]
+    public async Task SetAsync_WithIntegerBoundary_Persists()
+    {
+        await _settingManager.SetGlobalAsync(TestSettingDefinitionProvider.RetentionDays, "10");
+
+        _settings.Single(setting => setting.Name == TestSettingDefinitionProvider.RetentionDays).Value.Should().Be("10");
+    }
+
+    [Fact]
+    public async Task SetAsync_WithCultureSpecificNegativeInteger_ReportsRangeValidation()
+    {
+        var originalCulture = CultureInfo.CurrentCulture;
+        var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        culture.NumberFormat.NegativeSign = "−";
+        try
+        {
+            CultureInfo.CurrentCulture = culture;
+            var action = async () => await _settingManager.SetGlobalAsync(
+                TestSettingDefinitionProvider.RetentionDays, "−1");
+
+            await action.Should().ThrowAsync<InvalidOperationException>()
+                .WithMessage("*Tests.RetentionDays*");
+            _settings.Should().NotContain(setting => setting.Name == TestSettingDefinitionProvider.RetentionDays);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+        }
+    }
+
     [Fact]
     public async Task SetTenantAsync_WithUnsupportedScope_Throws()
     {
@@ -139,6 +182,7 @@ public class SettingManagementTests
     private sealed class TestSettingDefinitionProvider : ISettingDefinitionProvider
     {
         public const string UserScopedDisplayName = "Tests.UserScopedDisplayName";
+        public const string RetentionDays = "Tests.RetentionDays";
 
         public void Define(SettingDefinitionContext context)
         {
@@ -151,6 +195,16 @@ public class SettingManagementTests
                     SettingValueType.String,
                     false,
                     SettingScope.Global | SettingScope.Tenant | SettingScope.User);
+                context.GetOrAddGroup("Tests").AddDefinition(
+                    RetentionDays,
+                    "Retention days",
+                    null,
+                    null,
+                    SettingValueType.Int,
+                    false,
+                    SettingScope.Global,
+                    minimum: 1,
+                    maximum: 10);
         }
     }
 

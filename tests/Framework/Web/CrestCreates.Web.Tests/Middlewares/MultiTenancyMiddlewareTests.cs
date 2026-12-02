@@ -145,6 +145,37 @@ public class MultiTenancyMiddlewareTests
         context.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
     }
 
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task Tenant_bound_user_in_blank_context_requires_explicit_endpoint_opt_in(
+        bool? allowWithoutContext, bool shouldProceed)
+    {
+        var context = new DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+        if (allowWithoutContext is bool allow)
+        {
+            context.SetEndpoint(new Endpoint(
+                _ => Task.CompletedTask,
+                new EndpointMetadataCollection(new SkipTenantResolutionMetadata(allow)),
+                "test endpoint"));
+        }
+
+        var nextCalled = false;
+        var middleware = new TenantBoundaryMiddleware(_ =>
+        {
+            nextCalled = true;
+            return Task.CompletedTask;
+        }, NullLogger<TenantBoundaryMiddleware>.Instance);
+
+        await middleware.InvokeAsync(context, new FakeCurrentTenant(string.Empty),
+            new FakeCurrentUser("tenant-a", isAuthenticated: true, isSuperAdmin: false));
+
+        nextCalled.Should().Be(shouldProceed);
+        context.Response.StatusCode.Should().Be(shouldProceed ? StatusCodes.Status200OK : StatusCodes.Status403Forbidden);
+    }
+
     private sealed class StaticTenantResolver : ITenantResolver
     {
         private readonly string _tenantId;

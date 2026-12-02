@@ -4,6 +4,6 @@
   </PropertyGroup>
   <Import Project="$(MSBuildThisFileDirectory)CrestCreates.Modules.props" />
   <Target Name="CleanModuleManifests" AfterTargets="Clean" DependsOnTargets="InitializeCrestCreatesBuildTaskPaths">
-    <Delete Files="$(ModuleManifestOutputPath);$(AggregatedModuleManifestPath);$(AggregatedModuleCodePath);$(EntityPermissionsManifestOutputPath)" />
+    <Delete Files="$(ModuleManifestOutputPath);$(AggregatedModuleManifestPath);$(AggregatedModuleCodePath)" />
   </Target>
 </Project>

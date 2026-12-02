@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.MultiTenancy.Abstract;
 using CrestCreates.Security.Abstractions;
 using CrestCreates.MultiTenancy;
@@ -102,22 +103,34 @@ public class TenantBootstrapper : ITenantDataSeedContributor
     private async Task BootstrapBasicPermissionsAsync(IServiceScope scope, TenantInitializationContext context, CancellationToken cancellationToken)
     {
         var permissionGrantRepository = scope.ServiceProvider.GetRequiredService<IPermissionGrantRepository>();
+        var roleRepository = scope.ServiceProvider.GetRequiredService<IRoleRepository>();
+
+        var tenantId = new TenantId(context.TenantId.ToString());
+        var defaultRole = await roleRepository.FindByNameAsync(
+            _options.DefaultRoleName, tenantId.RequireValue(), cancellationToken);
+        if (defaultRole is null)
+        {
+            throw new InvalidOperationException(
+                $"默认角色 '{_options.DefaultRoleName}' 未能在租户 {tenantId} 中解析，无法授予基础权限");
+        }
+
+        var subject = SubjectRef.ForRole(new RoleId(defaultRole.Id));
         foreach (var permissionName in _options.BasicPermissions)
         {
+            var permission = new PermissionName(permissionName);
+
             // Idempotent: skip if permission grant already exists
             var existing = await permissionGrantRepository.FindAsync(
-                permissionName, PermissionGrantProviderType.Role, _options.DefaultRoleName,
-                PermissionGrantScope.Tenant, context.TenantId.ToString(), cancellationToken);
+                permission, subject, PermissionGrantScope.Tenant, tenantId, cancellationToken);
             if (existing is not null)
                 continue;
 
             var grant = new PermissionGrant(
                 Guid.NewGuid(),
-                permissionName,
-                PermissionGrantProviderType.Role,
-                _options.DefaultRoleName,
+                permission,
+                subject,
                 PermissionGrantScope.Tenant,
-                context.TenantId.ToString());
+                tenantId);
 
             await permissionGrantRepository.InsertAsync(grant, cancellationToken);
         }

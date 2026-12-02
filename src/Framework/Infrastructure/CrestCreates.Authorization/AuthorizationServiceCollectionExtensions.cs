@@ -14,13 +14,18 @@ public static class AuthorizationServiceCollectionExtensions
     {
         services.AddCrestCaching();
         services.TryAddSingleton<IHttpContextAccessor, HttpContextAccessor>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<PermissionEvaluationCache>();
         services.TryAddSingleton<IPermissionDefinitionManager, PermissionDefinitionManager>();
         services.TryAddScoped<ICurrentPrincipalAccessor, CurrentPrincipalAccessor>();
         services.TryAddScoped<ICurrentUser, CurrentUser>();
         services.TryAddScoped<TenantPermissionScopeValidator>();
         services.TryAddScoped<IPermissionChecker, PermissionChecker>();
+        services.TryAddScoped<IPermissionRoleResolver, RoleRepositoryPermissionRoleResolver>();
         services.TryAddScoped<IPermissionGrantStore, PermissionGrantStore>();
         services.TryAddScoped<IPermissionGrantManager, PermissionGrantManager>();
+        services.TryAddScoped<IPermissionGrantPurgeService, PermissionGrantPurgeService>();
+        services.TryAddSingleton<IPermissionGrantAuditSink, NullPermissionGrantAuditSink>();
 
         services.AddAuthorization();
 

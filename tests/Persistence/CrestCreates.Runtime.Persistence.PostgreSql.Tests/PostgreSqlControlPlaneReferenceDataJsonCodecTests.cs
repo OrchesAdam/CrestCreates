@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using CrestCreates.DescriptorDraft;
 using CrestCreates.DescriptorDraft.Abstractions;
 using CrestCreates.Event.Abstractions;
@@ -6,7 +7,9 @@ using CrestCreates.Form.Abstractions;
 using CrestCreates.HumanTask.Abstractions;
 using CrestCreates.Metadata;
 using CrestCreates.Metadata.Abstractions;
+using CrestCreates.Metadata.Abstractions.CanonicalHashing;
 using CrestCreates.Metadata.Abstractions.DescriptorCapability;
+using CrestCreates.Metadata.CanonicalHashing;
 using CrestCreates.Organization.Abstractions;
 using CrestCreates.Runtime.Persistence.Abstractions.Errors;
 using CrestCreates.Schema.Abstractions;
@@ -33,6 +36,37 @@ public sealed class PostgreSqlControlPlaneReferenceDataJsonCodecTests
             PostgreSqlControlPlaneReferenceDataJsonCodec.Serialize(draft));
 
         restored.Should().BeEquivalentTo(draft);
+    }
+
+    [Fact]
+    public void Capability_codec_round_trip_preserves_canonical_hashes()
+    {
+        var draft = CreateDraft(DescriptorKind.Capability);
+        var original = draft.Payload.GetDescriptor();
+        var restored = PostgreSqlControlPlaneReferenceDataJsonCodec.Deserialize(
+            PostgreSqlControlPlaneReferenceDataJsonCodec.Serialize(draft)).Payload.GetDescriptor();
+        var hashComputer = new DefaultCanonicalHashComputer();
+
+        hashComputer.ComputeContractHash(restored, CanonicalHashScope.InternalFull)
+            .Should().Be(hashComputer.ComputeContractHash(original, CanonicalHashScope.InternalFull));
+        hashComputer.ComputeDefinitionHash(restored, CanonicalHashScope.InternalFull)
+            .Should().Be(hashComputer.ComputeDefinitionHash(original, CanonicalHashScope.InternalFull));
+    }
+
+    [Fact]
+    public void Capability_codec_reads_legacy_payload_using_original_defaults()
+    {
+        var json = JsonNode.Parse(PostgreSqlControlPlaneReferenceDataJsonCodec.Serialize(
+            CreateDraft(DescriptorKind.Capability)))!;
+        var capability = json["capability"]!.AsObject();
+        capability.Remove("contextRequirement").Should().BeTrue();
+        capability.Remove("identityRequirement").Should().BeTrue();
+
+        var draft = PostgreSqlControlPlaneReferenceDataJsonCodec.Deserialize(json.ToJsonString());
+        var descriptor = ((CapabilityDescriptorDraftPayload)draft.Payload).Descriptor;
+
+        descriptor.ContextRequirement.Should().Be(CapabilityContextRequirement.Host);
+        descriptor.IdentityRequirement.Should().Be(CapabilityIdentityRequirement.None);
     }
 
     [Theory]
@@ -182,7 +216,9 @@ public sealed class PostgreSqlControlPlaneReferenceDataJsonCodecTests
                 OutputSchema = new VersionedDescriptorRef<SchemaDescriptor> { Id = "output", Version = 1 },
                 Permissions = new[] { "read:capability" },
                 RiskLevel = CapabilityRiskLevel.High,
-                ProjectionKind = CapabilityProjectionKind.AppServiceCompatibility
+                ProjectionKind = CapabilityProjectionKind.AppServiceCompatibility,
+                ContextRequirement = CapabilityContextRequirement.Tenant,
+                IdentityRequirement = CapabilityIdentityRequirement.Authenticated
             }),
             DescriptorKind.HumanTask => new HumanTaskDescriptorDraftPayload(new HumanTaskDescriptor
             {

@@ -239,6 +239,7 @@ public class KnowledgeBaseApiTests : BaseTest
     {
         var (client, _) = await CreateAuthenticatedAdminClientAsync();
         var created = await CreateArticleAsync(client);
+        await PublishArticleAsync(client, created.Id);
 
         var response = await GetAsync(
             client, $"/api/knowledge-base/increment-view-count?id={created.Id}");

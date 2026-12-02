@@ -25,6 +25,18 @@ public interface IPermissionGrantAppService
         Body = HttpProjectionBodyPolicy.Required, Permissions = new[] { PlatformHttpPermissions.PermissionGrants.Manage })]
     Task RevokeFromRoleAsync(string roleName, PermissionGrantChangeDto input, CancellationToken cancellationToken = default);
 
+    [AppServiceHttpAction(Verb = HttpProjectionVerb.Post, Route = "authentication-provider-role/{providerKey}", Kind = HttpProjectionOperationKind.Command,
+        Body = HttpProjectionBodyPolicy.Required, Permissions = new[] { PlatformHttpPermissions.PermissionGrants.Manage })]
+    Task GrantToAuthenticationProviderRoleAsync(string providerKey, PermissionGrantChangeDto input, CancellationToken cancellationToken = default);
+
+    [AppServiceHttpAction(Verb = HttpProjectionVerb.Delete, Route = "authentication-provider-role/{providerKey}", Kind = HttpProjectionOperationKind.Command,
+        Body = HttpProjectionBodyPolicy.Required, Permissions = new[] { PlatformHttpPermissions.PermissionGrants.Manage })]
+    Task RevokeFromAuthenticationProviderRoleAsync(string providerKey, PermissionGrantChangeDto input, CancellationToken cancellationToken = default);
+
+    [AppServiceHttpAction(Verb = HttpProjectionVerb.Get, Route = "authentication-provider-role/{providerKey}", Kind = HttpProjectionOperationKind.Query,
+        Permissions = new[] { PlatformHttpPermissions.PermissionGrants.Read })]
+    Task<IReadOnlyList<PermissionGrantDto>> GetAuthenticationProviderRoleGrantsAsync(string providerKey, CancellationToken cancellationToken = default);
+
     [AppServiceHttpAction(Verb = HttpProjectionVerb.Get, Route = "user/{userId}", Kind = HttpProjectionOperationKind.Query,
         Permissions = new[] { PlatformHttpPermissions.PermissionGrants.Read })]
     Task<IReadOnlyList<PermissionGrantDto>> GetUserGrantsAsync(string userId, CancellationToken cancellationToken = default);

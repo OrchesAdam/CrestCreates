@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
 using OpenIddict.Validation.AspNetCore;
@@ -142,7 +143,7 @@ public static class OpenIddictEndpointRouteBuilderExtensions
         IPasswordGrantHandler passwordGrantHandler,
         IRefreshTokenGrantHandler refreshTokenGrantHandler,
         IIdentityClaimsBuilder claimsBuilder,
-        OpenIddictServerOptions options,
+        IOptions<OpenIddictServerOptions> options,
         IHostEnvironment environment)
     {
         var request = httpContext.GetOpenIddictServerRequest() ??
@@ -153,7 +154,7 @@ public static class OpenIddictEndpointRouteBuilderExtensions
             var application = await applicationManager.FindByClientIdAsync(request.ClientId!, httpContext.RequestAborted);
             if (application is null ||
                 (await applicationManager.HasClientTypeAsync(application, ClientTypes.Public, httpContext.RequestAborted) &&
-                 (!options.EnableDevelopmentPublicPasswordClient || !environment.IsDevelopment())))
+                 (!options.Value.EnableDevelopmentPublicPasswordClient || !environment.IsDevelopment())))
             {
                 return Results.Forbid(new AuthenticationProperties(new Dictionary<string, string?>
                 {

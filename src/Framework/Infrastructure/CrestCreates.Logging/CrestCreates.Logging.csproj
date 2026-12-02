@@ -31,4 +31,8 @@
     <ProjectReference Include="../CrestCreates.MultiTenancy.Abstract/CrestCreates.MultiTenancy.Abstract.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="CrestCreates.Logging.Tests" />
+  </ItemGroup>
+
 </Project>

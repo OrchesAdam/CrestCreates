@@ -366,6 +366,13 @@ public static class CrudActivationConvention
 
     public const string ContributionPrefix = "GeneratedCrudContribution_";
 
+    /// <summary>
+    /// The generated permission-catalog contribution of one owner assembly: the CRUD action
+    /// permissions become generated catalog definitions (explicitly activated from AddGeneratedCrud,
+    /// never discovered by runtime scanning).
+    /// </summary>
+    public const string PermissionDefinitionProviderTypeName = "GeneratedCrudPermissionDefinitionProvider";
+
     public static string ActivationNamespace(string assemblyName) =>
         NamespaceRoot + "." + SanitizeIdentifier(assemblyName);
 

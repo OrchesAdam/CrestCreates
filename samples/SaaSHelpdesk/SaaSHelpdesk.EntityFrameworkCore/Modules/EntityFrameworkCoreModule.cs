@@ -1,9 +1,11 @@
 using System.Collections.Generic;
+using System;
 using CrestCreates.MultiTenancy.Abstract;
 using CrestCreates.MultiTenancy;
 using CrestCreates.DbContextProvider.Abstract;
 using CrestCreates.Domain.Repositories;
 using CrestCreates.Domain.Repositories.Permission;
+using CrestCreates.Domain.Permission;
 using CrestCreates.Domain.Shared.Attributes;
 using CrestCreates.Modularity;
 using CrestCreates.OpenApi;
@@ -23,6 +25,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
 using SaaSHelpdesk.Application.Modules;
 using SaaSHelpdesk.Domain.Repositories;
 using SaaSHelpdesk.EntityFrameworkCore.Repositories;
@@ -38,14 +41,42 @@ public class EntityFrameworkCoreModule : ModuleBase
         services.AddDbContext<HelpdeskDbContext>((serviceProvider, options) =>
         {
             var configuration = serviceProvider.GetRequiredService<IConfiguration>();
+            var defaultConnectionString = configuration.GetConnectionString("Default");
             var currentTenant = serviceProvider.GetService<CrestCreates.MultiTenancy.Abstract.ICurrentTenant>();
-            var connectionString = currentTenant?.Tenant?.ConnectionString
-                                   ?? configuration.GetConnectionString("Default");
+            var connectionString = currentTenant?.Tenant?.ConnectionString;
+            var hostTenantName = configuration["SeedIdentity:TenantId"] ?? "host";
+            var isHostTenant = string.Equals(
+                currentTenant?.Tenant?.Name,
+                hostTenantName,
+                StringComparison.OrdinalIgnoreCase);
+            if (currentTenant?.Id is not null && !isHostTenant)
+            {
+                if (string.IsNullOrWhiteSpace(connectionString))
+                {
+                    throw new InvalidOperationException(
+                        "SaaSHelpdesk tenant data requires an isolated database connection; shared-database tenant isolation is not configured.");
+                }
+
+                DatabaseTargetKey.RequireExplicitSchema(new NpgsqlConnectionStringBuilder(connectionString));
+                if (IsSharedDatabaseTarget(connectionString, defaultConnectionString))
+                {
+                    throw new InvalidOperationException(
+                        "SaaSHelpdesk tenant data cannot use the host database target; configure an isolated database or schema.");
+                }
+            }
+
+            connectionString ??= defaultConnectionString;
             options.UseNpgsql(connectionString);
+            if (currentTenant is not null)
+            {
+                options.AddInterceptors(new TenantDatabaseReservationInterceptor(configuration, currentTenant));
+            }
         });
 
         // PostgreSQL-specific framework services (OpenIddictDbContext, IEfCoreDbContextOptionsContributor, ITenantDatabaseInitializer)
         services.AddCrestCreatesEfCorePostgreSql();
+        services.AddSingleton<TenantDatabaseIsolationService>();
+        services.AddHostedService(serviceProvider => serviceProvider.GetRequiredService<TenantDatabaseIsolationService>());
 
         services.AddUnitOfWork(OrmProvider.EfCore);
         services.AddEfCoreUnitOfWork();
@@ -56,12 +87,35 @@ public class EntityFrameworkCoreModule : ModuleBase
             sp.GetRequiredService<IEntityFrameworkCoreDbContext>());
         services.AddScoped(typeof(CrestCreates.Domain.Repositories.IRepository<,>), typeof(DomainRepositoryAdapter<,>));
         services.AddScoped(typeof(ICrestRepositoryBase<,>), typeof(EfCoreRepository<,>));
+        services.AddScoped<ICrestRepositoryBase<SaaSHelpdesk.Domain.Entities.Category, Guid>, HelpdeskCategoryRepository>();
+
+        // Authorization truth lives in the host permission directory; grant reads and writes must
+        // never route through the request tenant's database context.
+        services.AddScoped<HelpdeskPermissionDirectory>(serviceProvider =>
+        {
+            var configuration = serviceProvider.GetRequiredService<IConfiguration>();
+            var connectionString = configuration.GetConnectionString("Default")
+                ?? throw new InvalidOperationException(
+                    "ConnectionStrings:Default is required for the Helpdesk permission directory.");
+            return new HelpdeskPermissionDirectory(new HelpdeskDbContext(
+                new DbContextOptionsBuilder<HelpdeskDbContext>().UseNpgsql(connectionString).Options));
+        });
+        services.Replace(ServiceDescriptor.Scoped<IPermissionGrantRepository>(serviceProvider =>
+            new PermissionGrantRepository(
+                new EfCoreDbContextAdapter(
+                    serviceProvider.GetRequiredService<HelpdeskPermissionDirectory>().Context),
+                serviceProvider.GetRequiredService<CrestCreates.MultiTenancy.Abstract.ICurrentTenant>(),
+                serviceProvider.GetRequiredService<CrestCreates.Domain.DataFilter.DataFilterState>())));
 
         // Framework repositories
-        services.AddScoped<IPermissionGrantRepository, PermissionGrantRepository>();
-        services.AddScoped<IPermissionRepository, PermissionRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
-        services.AddScoped<ITenantRepository, TenantRepository>();
+        services.AddScoped<ITenantRepository, HelpdeskTenantRepository>();
+        services.AddScoped<TenantManager>();
+        services.AddScoped<ITenantManager>(serviceProvider => new HelpdeskTenantManager(
+            serviceProvider.GetRequiredService<TenantManager>(),
+            serviceProvider.GetRequiredService<ITenantRepository>(),
+            serviceProvider.GetRequiredService<ITenantDatabaseStore>(),
+            serviceProvider.GetRequiredService<IConfiguration>()));
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IUserRoleRepository, UserRoleRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
@@ -79,6 +133,8 @@ public class EntityFrameworkCoreModule : ModuleBase
         });
         services.TryAddScoped<ITenantSchemaMigrator, EfCoreTenantSchemaMigrator>();
         services.AddScoped<ITenantInitializationStore, EfCoreTenantInitializationStore>();
+        services.AddSingleton<ITenantDatabaseStore, TenantDatabaseIsolationStore>();
+        services.AddScoped<ITenantMigrationTargetGuard, HelpdeskTenantMigrationTargetGuard>();
 
         // Source-generated JSON metadata for OpenAPI schema generation (AoT/trimming compatibility)
         services.AddSingleton<IOpenApiJsonTypeInfoContributor, JsonTypeInfoContributor<DictionaryJsonContext>>();
@@ -98,5 +154,20 @@ public class EntityFrameworkCoreModule : ModuleBase
         // Register demo data seeder
         services.AddScoped<IDataSeeder, DemoDataSeeder>();
         services.AddScoped<IDataSeeder, HostIdentityDataSeeder>();
+        services.AddScoped<IDataSeeder, HelpdeskPermissionSeeder>();
+        services.AddScoped<HelpdeskDirectoryPermissionBackfill>();
+        services.AddScoped<ITenantDataSeedContributor, HelpdeskTenantPortalGrantContributor>();
+    }
+
+    private static bool IsSharedDatabaseTarget(string tenantConnectionString, string? hostConnectionString)
+    {
+        if (string.IsNullOrWhiteSpace(hostConnectionString))
+        {
+            return false;
+        }
+
+        var tenant = DatabaseTargetKey.Create(tenantConnectionString);
+        var host = DatabaseTargetKey.Create(hostConnectionString);
+        return string.Equals(tenant, host, StringComparison.Ordinal);
     }
 }

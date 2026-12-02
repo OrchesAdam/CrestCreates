@@ -1,4 +1,5 @@
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Capability.Abstractions;
 using CrestCreates.Domain.Shared.DataFilter;
 using CrestCreates.Domain.Shared.Enums;
@@ -227,11 +228,11 @@ public sealed class AssetDesignCaseTests
 
     private sealed class AllowAllPermissionChecker : IPermissionChecker
     {
-        public Task<bool> IsGrantedAsync(string permissionName) => Task.FromResult(true);
-        public Task<bool> IsGrantedAsync(System.Security.Claims.ClaimsPrincipal principal, string permissionName) => Task.FromResult(true);
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(string[] permissionNames) => Task.FromResult(new MultiplePermissionGrantResult(permissionNames.ToDictionary(name => name, _ => true)));
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(System.Security.Claims.ClaimsPrincipal principal, string[] permissionNames) => IsGrantedAsync(permissionNames);
-        public Task CheckAsync(string permissionName) => Task.CompletedTask;
+        public Task<bool> IsGrantedAsync(PermissionName permissionName) => Task.FromResult(true);
+        public Task<bool> IsGrantedAsync(System.Security.Claims.ClaimsPrincipal principal, PermissionName permissionName) => Task.FromResult(true);
+        public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames) => Task.FromResult(new MultiplePermissionGrantResult(permissionNames.ToDictionary(name => name, _ => true)));
+        public Task<MultiplePermissionGrantResult> IsGrantedAsync(System.Security.Claims.ClaimsPrincipal principal, IReadOnlyCollection<PermissionName> permissionNames) => IsGrantedAsync(permissionNames);
+        public Task CheckAsync(PermissionName permissionName) => Task.CompletedTask;
     }
 
     private sealed class AllowAllDataPermissionFilter : IDataPermissionFilter

@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using CrestCreates.Tooling.HttpProjection;
 using static CrestCreates.Tooling.CrudGeneration.CrudArtifactWriter;
@@ -130,6 +131,21 @@ internal static class CrudHostActivationEmitter
             + CrudActivationConvention.JsonOptionsConfiguratorTypeName + ">());");
 
         Line(builder, string.Empty);
+        Line(builder, NestedIndent + Indent
+            + "// Permission-catalog contribution: the CRUD action permissions are generated definitions.");
+        Line(builder, NestedIndent + Indent
+            + "// Registered explicitly here so the frozen catalog carries them (no runtime scanning).");
+        Line(builder, NestedIndent + Indent
+            + "global::Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddEnumerable(");
+        Line(builder, NestedIndent + Indent + Indent + "services,");
+        Line(builder, NestedIndent + Indent + Indent
+            + "global::Microsoft.Extensions.DependencyInjection.ServiceDescriptor.Transient<");
+        Line(builder, NestedIndent + Indent + Indent + Indent
+            + "global::CrestCreates.Authorization.Abstractions.IPermissionDefinitionProvider,");
+        Line(builder, NestedIndent + Indent + Indent + Indent
+            + CrudActivationConvention.PermissionDefinitionProviderTypeName + ">());");
+
+        Line(builder, string.Empty);
         Line(builder, NestedIndent + Indent + "return services;");
         Line(builder, NestedIndent + "}");
         Line(builder, Indent + "}");
@@ -186,6 +202,40 @@ internal static class CrudHostActivationEmitter
             builder,
             Qualified(CrudJsonContractConvention.JsonContextFullName),
             NestedIndent + Indent);
+        Line(builder, NestedIndent + "}");
+        Line(builder, Indent + "}");
+
+        Line(builder, string.Empty);
+        Line(builder, Indent + "/// <summary>");
+        Line(builder, Indent + "/// Permission-catalog contribution of assembly '" + owner + "': the declared CRUD action");
+        Line(builder, Indent + "/// permissions as generated catalog definitions. Registered from AddGeneratedCrud only; the");
+        Line(builder, Indent + "/// catalog build validates syntax and duplicates, so a collision fails host startup.");
+        Line(builder, Indent + "/// </summary>");
+        Line(builder, Indent + "internal sealed class "
+            + CrudActivationConvention.PermissionDefinitionProviderTypeName);
+        Line(builder, Indent + Indent
+            + ": global::CrestCreates.Authorization.Abstractions.IPermissionDefinitionProvider");
+        Line(builder, Indent + "{");
+        Line(builder, NestedIndent
+            + "public void Define(global::CrestCreates.Authorization.Abstractions.IPermissionDefinitionContext context)");
+        Line(builder, NestedIndent + "{");
+        for (var modelIndex = 0; modelIndex < models.Count; modelIndex++)
+        {
+            var model = models[modelIndex];
+            var groupVariable = "group_" + modelIndex;
+            Line(builder, NestedIndent + Indent + "var " + groupVariable + " = context.GetGroupOrNull(\""
+                + Escape(model.EntityClassName) + "\") ?? context.AddGroup(\""
+                + Escape(model.EntityClassName) + "\", \"" + Escape(model.EntityClassName) + "\");");
+            foreach (var permissionName in model.Actions
+                         .Select(action => action.PermissionName)
+                         .Distinct(StringComparer.Ordinal)
+                         .OrderBy(name => name, StringComparer.Ordinal))
+            {
+                Line(builder, NestedIndent + Indent + groupVariable + ".AddPermission(\""
+                    + Escape(permissionName) + "\", \"" + Escape(permissionName) + "\");");
+            }
+        }
+
         Line(builder, NestedIndent + "}");
         Line(builder, Indent + "}");
         CloseNamespace(builder);

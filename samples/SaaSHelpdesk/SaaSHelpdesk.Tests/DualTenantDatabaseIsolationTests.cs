@@ -2,6 +2,7 @@ using CrestCreates.Data.Abstractions;
 using CrestCreates.Domain.DataFilter;
 using CrestCreates.Domain.DomainEvents;
 using CrestCreates.Domain.Permission;
+using CrestCreates.Domain.Shared;
 using CrestCreates.Domain.Repositories;
 using CrestCreates.MultiTenancy;
 using CrestCreates.MultiTenancy.Abstract;
@@ -88,17 +89,16 @@ public class DualTenantDatabaseIsolationTests : IAsyncLifetime
                 IsActive = true,
                 LifecycleState = TenantLifecycleState.Active,
             });
-            db.Tenants.Add(new Tenant(_tenantId, "tenant-b")
+            await db.SaveChangesAsync();
+            var repository = scope.ServiceProvider.GetRequiredService<CrestCreates.Domain.Repositories.Permission.ITenantRepository>();
+            var tenant = new Tenant(_tenantId, "tenant-b")
             {
                 DisplayName = "Tenant B",
                 IsActive = true,
                 LifecycleState = TenantLifecycleState.Active,
-            });
-            await db.SaveChangesAsync();
-            db.TenantConnectionStrings.Add(new TenantConnectionString(
-                Guid.NewGuid(), _hostTenantId, TenantConnectionString.DefaultName, _hostConnection));
-            db.TenantConnectionStrings.Add(new TenantConnectionString(
-                Guid.NewGuid(), _tenantId, TenantConnectionString.DefaultName, _tenantConnection));
+            };
+            tenant.SetDefaultConnectionString(_tenantConnection);
+            await repository.InsertAsync(tenant);
             _hostCustomerId = Guid.NewGuid();
             db.Customers.Add(new Customer(_hostCustomerId, "Host Customer", "host@example.com", _hostTenantId));
             await db.SaveChangesAsync();
@@ -127,6 +127,110 @@ public class DualTenantDatabaseIsolationTests : IAsyncLifetime
             DROP SCHEMA IF EXISTS "{_tenantSchema}" CASCADE;
             """;
         await command.ExecuteNonQueryAsync();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Tenant_connection_cannot_open_with_a_missing_or_stale_reservation(bool stale)
+    {
+        await using (var scope = _provider.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HelpdeskDbContext>();
+            var tenant = await db.Tenants.IgnoreQueryFilters().SingleAsync(item => item.Id == _tenantId);
+            db.Entry(tenant).Property<string>("DatabaseTargetKey").CurrentValue = stale ? "stale-target" : null!;
+            await db.SaveChangesAsync();
+        }
+
+        await using var requestScope = _provider.CreateAsyncScope();
+        var currentTenant = requestScope.ServiceProvider.GetRequiredService<ICurrentTenant>();
+        using (await currentTenant.ChangeAsync(_tenantId.ToString()))
+        {
+            var action = async () =>
+            {
+                var db = requestScope.ServiceProvider.GetRequiredService<HelpdeskDbContext>();
+                await db.Database.OpenConnectionAsync();
+            };
+            await action.Should().ThrowAsync<InvalidOperationException>()
+                .WithMessage("*no longer matches its reservation*");
+        }
+    }
+
+    [Fact]
+    public async Task Tenant_migration_guard_rejects_a_stale_reservation_before_schema_changes()
+    {
+        await using (var scope = _provider.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HelpdeskDbContext>();
+            var tenant = await db.Tenants.IgnoreQueryFilters().SingleAsync(item => item.Id == _tenantId);
+            db.Entry(tenant).Property<string>("DatabaseTargetKey").CurrentValue = "stale-migration-target";
+            await db.SaveChangesAsync();
+        }
+
+        await using var requestScope = _provider.CreateAsyncScope();
+        var migrator = requestScope.ServiceProvider.GetRequiredService<CrestCreates.MultiTenancy.Abstract.ITenantSchemaMigrator>();
+        var result = await migrator.RunAsync(new TenantInitializationContext
+        {
+            TenantId = _tenantId,
+            TenantName = "stale-migration",
+            ConnectionString = _tenantConnection,
+            CorrelationId = Guid.NewGuid().ToString(),
+        });
+
+        result.Success.Should().BeFalse();
+        result.Error.Should().Contain("reservation");
+    }
+
+    [Fact]
+    public async Task Sync_tenant_connection_cannot_open_with_a_stale_reservation()
+    {
+        await using (var scope = _provider.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HelpdeskDbContext>();
+            var tenant = await db.Tenants.IgnoreQueryFilters().SingleAsync(item => item.Id == _tenantId);
+            db.Entry(tenant).Property<string>("DatabaseTargetKey").CurrentValue = "stale-target";
+            await db.SaveChangesAsync();
+        }
+
+        await using var requestScope = _provider.CreateAsyncScope();
+        var currentTenant = requestScope.ServiceProvider.GetRequiredService<ICurrentTenant>();
+        using (await currentTenant.ChangeAsync(_tenantId.ToString()))
+        {
+            var action = () =>
+            {
+                var db = requestScope.ServiceProvider.GetRequiredService<HelpdeskDbContext>();
+                db.Database.OpenConnection();
+            };
+            action.Should().Throw<InvalidOperationException>()
+                .WithMessage("*no longer matches its reservation*");
+        }
+    }
+
+    [Fact]
+    public async Task Tenant_connection_change_without_a_new_reservation_is_rejected_before_data_access()
+    {
+        var changedConnection = _baseConnection + ";Search Path=unreserved_" + Guid.NewGuid().ToString("N")[..10];
+        await using (var scope = _provider.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HelpdeskDbContext>();
+            var connection = await db.TenantConnectionStrings.SingleAsync(item =>
+                item.TenantId == _tenantId && item.Name == TenantConnectionString.DefaultName);
+            connection.SetValue(changedConnection);
+            await db.SaveChangesAsync();
+        }
+
+        await using var requestScope = _provider.CreateAsyncScope();
+        var currentTenant = requestScope.ServiceProvider.GetRequiredService<ICurrentTenant>();
+        using (await currentTenant.ChangeAsync(_tenantId.ToString()))
+        {
+            var action = async () =>
+            {
+                var db = requestScope.ServiceProvider.GetRequiredService<HelpdeskDbContext>();
+                await db.Database.OpenConnectionAsync();
+            };
+            await action.Should().ThrowAsync<InvalidOperationException>()
+                .WithMessage("*no longer matches its reservation*");
+        }
     }
 
     [Fact]
@@ -229,6 +333,272 @@ public class DualTenantDatabaseIsolationTests : IAsyncLifetime
             "a tenant write must never leak into the host database");
     }
 
+    [Fact]
+    public async Task Duplicate_target_reservation_is_enforced_by_the_database_and_leaves_tenant_unchanged()
+    {
+        var duplicateSchema = "duplicate_" + Guid.NewGuid().ToString("N")[..10];
+        CreateSchema(_baseConnection, duplicateSchema);
+        var duplicateConnection = _baseConnection + ";Search Path=" + duplicateSchema;
+        try
+        {
+            await using (var scope = _provider.CreateAsyncScope())
+            {
+                var repository = scope.ServiceProvider.GetRequiredService<CrestCreates.Domain.Repositories.Permission.ITenantRepository>();
+                var duplicate = new Tenant(Guid.NewGuid(), "tenant-c")
+                {
+                    IsActive = true,
+                    LifecycleState = TenantLifecycleState.Active,
+                };
+                duplicate.SetDefaultConnectionString(duplicateConnection);
+                await repository.InsertAsync(duplicate);
+            }
+
+            await using (var scope = _provider.CreateAsyncScope())
+            {
+                var repository = scope.ServiceProvider.GetRequiredService<CrestCreates.Domain.Repositories.Permission.ITenantRepository>();
+                var tenant = await repository.FindByIdAsync(_tenantId);
+                tenant!.SetDefaultConnectionString(duplicateConnection);
+                var action = async () => await repository.UpdateAsync(tenant);
+                await action.Should().ThrowAsync<DbUpdateException>();
+            }
+
+            await using var verification = _provider.CreateAsyncScope();
+            var unchanged = await verification.ServiceProvider.GetRequiredService<CrestCreates.Domain.Repositories.Permission.ITenantRepository>()
+                .FindByIdAsync(_tenantId);
+            unchanged!.GetDefaultConnectionString().Should().Be(_tenantConnection);
+            unchanged.Id.Should().Be(_tenantId);
+        }
+        finally
+        {
+            await using var connection = new NpgsqlConnection(_baseConnection);
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = $"DROP SCHEMA IF EXISTS \"{duplicateSchema}\" CASCADE;";
+            await command.ExecuteNonQueryAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Reenable_cannot_write_grants_before_reserving_an_inactive_tenants_target()
+    {
+        var schema = "conflict_" + Guid.NewGuid().ToString("N")[..10];
+        var candidateSchema = "candidate_" + Guid.NewGuid().ToString("N")[..10];
+        var connection = _baseConnection + ";Search Path=" + schema;
+        var candidateConnection = _baseConnection + ";Search Path=" + candidateSchema;
+        var tenantId = Guid.NewGuid();
+        CreateSchema(_baseConnection, schema);
+        CreateSchema(_baseConnection, candidateSchema);
+        try
+        {
+            await using (var migrationDb = new HelpdeskDbContext(OptionsFor(connection)))
+            {
+                await migrationDb.Database.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+            }
+
+            await using (var scope = _provider.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<HelpdeskDbContext>();
+                var repository = scope.ServiceProvider.GetRequiredService<CrestCreates.Domain.Repositories.Permission.ITenantRepository>();
+                var inactive = new Tenant(Guid.NewGuid(), "inactive-owner")
+                {
+                    IsActive = false,
+                    LifecycleState = TenantLifecycleState.Active,
+                };
+                inactive.SetDefaultConnectionString(connection);
+                await repository.InsertAsync(inactive);
+
+                var tenant = new Tenant(tenantId, "reactivation-conflict")
+                {
+                    IsActive = true,
+                    LifecycleState = TenantLifecycleState.Active,
+                };
+                tenant.SetDefaultConnectionString(candidateConnection);
+                await repository.InsertAsync(tenant);
+                tenant.MarkInitializationSucceeded();
+                await db.SaveChangesAsync();
+                await scope.ServiceProvider.GetRequiredService<ITenantManager>()
+                    .SetActiveAsync(tenant.Name, false);
+
+                var persistedConnection = await db.TenantConnectionStrings.SingleAsync(item =>
+                    item.TenantId == tenantId && item.Name == TenantConnectionString.DefaultName);
+                persistedConnection.SetValue(connection);
+                await db.SaveChangesAsync();
+            }
+
+            await using (var scope = _provider.CreateAsyncScope())
+            {
+                var action = async () => await scope.ServiceProvider.GetRequiredService<ITenantManager>()
+                    .SetActiveAsync("reactivation-conflict", true);
+                await action.Should().ThrowAsync<InvalidOperationException>()
+                    .WithMessage("*shares a database target*");
+            }
+
+            await using var verification = new HelpdeskDbContext(OptionsFor(_hostConnection));
+            (await verification.SettingValues.AnyAsync(value =>
+                value.Name == HelpdeskPermissionDefaults.BuildPortalStateKey(tenantId))).Should().BeFalse();
+        }
+        finally
+        {
+            await DropSchemaAsync(_baseConnection, schema);
+            await DropSchemaAsync(_baseConnection, candidateSchema);
+        }
+    }
+
+    [Fact]
+    public async Task Reenable_rejects_a_stale_reservation_before_writing_grants()
+    {
+        var originalSchema = "original_" + Guid.NewGuid().ToString("N")[..10];
+        var changedSchema = "changed_" + Guid.NewGuid().ToString("N")[..10];
+        var originalConnection = _baseConnection + ";Search Path=" + originalSchema;
+        var changedConnection = _baseConnection + ";Search Path=" + changedSchema;
+        var tenantId = Guid.NewGuid();
+        CreateSchema(_baseConnection, originalSchema);
+        CreateSchema(_baseConnection, changedSchema);
+        try
+        {
+            await using (var migrationDb = new HelpdeskDbContext(OptionsFor(changedConnection)))
+            {
+                await migrationDb.Database.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+            }
+
+            await using (var scope = _provider.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<HelpdeskDbContext>();
+                var repository = scope.ServiceProvider.GetRequiredService<CrestCreates.Domain.Repositories.Permission.ITenantRepository>();
+                var tenant = new Tenant(tenantId, "stale-reactivation")
+                {
+                    IsActive = true,
+                    LifecycleState = TenantLifecycleState.Active,
+                };
+                tenant.SetDefaultConnectionString(originalConnection);
+                await repository.InsertAsync(tenant);
+                tenant.MarkInitializationSucceeded();
+                await db.SaveChangesAsync();
+                await scope.ServiceProvider.GetRequiredService<ITenantManager>()
+                    .SetActiveAsync(tenant.Name, false);
+
+                var connection = await db.TenantConnectionStrings.SingleAsync(item =>
+                    item.TenantId == tenantId && item.Name == TenantConnectionString.DefaultName);
+                connection.SetValue(changedConnection);
+                await db.SaveChangesAsync();
+            }
+
+            await using (var scope = _provider.CreateAsyncScope())
+            {
+                var action = async () => await scope.ServiceProvider.GetRequiredService<ITenantManager>()
+                    .SetActiveAsync("stale-reactivation", true);
+                await action.Should().ThrowAsync<InvalidOperationException>()
+                    .WithMessage("*no longer matches its reservation*");
+            }
+
+            await using var verification = new HelpdeskDbContext(OptionsFor(_hostConnection));
+            (await verification.SettingValues.AnyAsync(value =>
+                value.Name == HelpdeskPermissionDefaults.BuildPortalStateKey(tenantId))).Should().BeFalse();
+        }
+        finally
+        {
+            await DropSchemaAsync(_baseConnection, originalSchema);
+            await DropSchemaAsync(_baseConnection, changedSchema);
+        }
+    }
+
+    [Fact]
+    public async Task Tenant_without_connection_can_be_deactivated_and_keeps_its_target_reservation()
+    {
+        var schema = "deactivate_" + Guid.NewGuid().ToString("N")[..10];
+        var connection = _baseConnection + ";Search Path=" + schema;
+        var tenantId = Guid.NewGuid();
+        CreateSchema(_baseConnection, schema);
+        try
+        {
+            await using (var scope = _provider.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<HelpdeskDbContext>();
+                var tenant = new Tenant(tenantId, "deactivated-tenant")
+                {
+                    IsActive = true,
+                    LifecycleState = TenantLifecycleState.Active,
+                };
+                tenant.SetDefaultConnectionString(connection);
+                await scope.ServiceProvider.GetRequiredService<CrestCreates.Domain.Repositories.Permission.ITenantRepository>()
+                    .InsertAsync(tenant);
+                tenant.SetDefaultConnectionString(null);
+                await db.SaveChangesAsync();
+                await scope.ServiceProvider.GetRequiredService<ITenantManager>()
+                    .SetActiveAsync(tenant.Name, false);
+            }
+
+            await using (var verification = _provider.CreateAsyncScope())
+            {
+                var verificationDb = verification.ServiceProvider.GetRequiredService<HelpdeskDbContext>();
+                var disabled = await verificationDb.Tenants.IgnoreQueryFilters().SingleAsync(item => item.Id == tenantId);
+                disabled.IsActive.Should().BeFalse();
+                disabled.GetDefaultConnectionString().Should().BeNull();
+                verificationDb.Entry(disabled).Property<string>("DatabaseTargetKey").CurrentValue
+                    .Should().NotBeNullOrEmpty();
+            }
+
+            await using (var scope = _provider.CreateAsyncScope())
+            {
+                var repository = scope.ServiceProvider.GetRequiredService<CrestCreates.Domain.Repositories.Permission.ITenantRepository>();
+                var duplicate = new Tenant(Guid.NewGuid(), "tenant-c")
+                {
+                    IsActive = true,
+                    LifecycleState = TenantLifecycleState.Active,
+                };
+                duplicate.SetDefaultConnectionString(connection);
+                var action = async () => await repository.InsertAsync(duplicate);
+                await action.Should().ThrowAsync<DbUpdateException>();
+            }
+        }
+        finally
+        {
+            await DropSchemaAsync(_baseConnection, schema);
+        }
+    }
+
+    [Fact]
+    public async Task Case_folded_schema_alias_shares_one_managed_target_reservation()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<CrestCreates.Domain.Repositories.Permission.ITenantRepository>();
+        var duplicate = new Tenant(Guid.NewGuid(), "alias-tenant")
+        {
+            IsActive = true,
+            LifecycleState = TenantLifecycleState.Active,
+        };
+        duplicate.SetDefaultConnectionString(_baseConnection + ";Search Path=" + _tenantSchema.ToUpperInvariant());
+        var action = async () => await repository.InsertAsync(duplicate);
+        await action.Should().ThrowAsync<DbUpdateException>();
+    }
+
+    [Fact]
+    public async Task Disabled_tenant_connection_change_cannot_claim_another_tenants_target()
+    {
+        var disabledId = Guid.NewGuid();
+        await using (var scope = _provider.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HelpdeskDbContext>();
+            db.Tenants.Add(new Tenant(disabledId, "disabled-target-change")
+            {
+                IsActive = false,
+                LifecycleState = TenantLifecycleState.Active,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        await using (var scope = _provider.CreateAsyncScope())
+        {
+            var repository = scope.ServiceProvider.GetRequiredService<CrestCreates.Domain.Repositories.Permission.ITenantRepository>();
+            var db = scope.ServiceProvider.GetRequiredService<HelpdeskDbContext>();
+            var tenant = await repository.FindByIdAsync(disabledId);
+            tenant!.SetDefaultConnectionString(_tenantConnection);
+            var action = async () => await repository.UpdateAsync(tenant);
+            await action.Should().ThrowAsync<DbUpdateException>();
+            db.ChangeTracker.Clear();
+        }
+    }
+
     private async Task InsertTicketAsync(Guid tenantId, Guid customerId, string title)
     {
         using var scope = _provider.CreateScope();
@@ -288,6 +658,15 @@ public class DualTenantDatabaseIsolationTests : IAsyncLifetime
         using var command = connection.CreateCommand();
         command.CommandText = $"""CREATE SCHEMA IF NOT EXISTS "{schema}";""";
         command.ExecuteNonQuery();
+    }
+
+    private static async Task DropSchemaAsync(string connectionString, string schema)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"DROP SCHEMA IF EXISTS \"{schema}\" CASCADE;";
+        await command.ExecuteNonQueryAsync();
     }
 
     private static DbContextOptions<HelpdeskDbContext> OptionsFor(string connectionString)

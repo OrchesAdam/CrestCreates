@@ -14,6 +14,7 @@ using CrestCreates.Agent.Memory.Tools;
 using CrestCreates.Agent.Tools;
 using CrestCreates.Accountability.Bootstrap;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Capability;
 using CrestCreates.Metadata;
 using CrestCreates.Metadata.Abstractions;
@@ -274,13 +275,13 @@ public sealed partial class AgentMemoryToolPipelineE2ETests
 
     private sealed class FixturePermissionChecker : IPermissionChecker
     {
-        public Task<bool> IsGrantedAsync(string permissionName) => Task.FromResult(true);
-        public Task<bool> IsGrantedAsync(System.Security.Claims.ClaimsPrincipal principal, string permissionName) => Task.FromResult(true);
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(string[] permissionNames)
-            => Task.FromResult(new MultiplePermissionGrantResult(permissionNames.ToDictionary(name => name, _ => true, StringComparer.Ordinal)));
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(System.Security.Claims.ClaimsPrincipal principal, string[] permissionNames)
+        public Task<bool> IsGrantedAsync(PermissionName permissionName) => Task.FromResult(true);
+        public Task<bool> IsGrantedAsync(System.Security.Claims.ClaimsPrincipal principal, PermissionName permissionName) => Task.FromResult(true);
+        public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames)
+            => Task.FromResult(new MultiplePermissionGrantResult(permissionNames.ToDictionary(name => name, _ => true)));
+        public Task<MultiplePermissionGrantResult> IsGrantedAsync(System.Security.Claims.ClaimsPrincipal principal, IReadOnlyCollection<PermissionName> permissionNames)
             => IsGrantedAsync(permissionNames);
-        public Task CheckAsync(string permissionName) => Task.CompletedTask;
+        public Task CheckAsync(PermissionName permissionName) => Task.CompletedTask;
     }
 
     private sealed class FixtureCurrentUser : ICurrentUser

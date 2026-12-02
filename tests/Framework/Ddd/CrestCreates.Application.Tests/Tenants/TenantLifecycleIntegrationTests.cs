@@ -227,6 +227,7 @@ public class TenantLifecycleIntegrationTests
         var deletionManager = new TenantDeletionManager(
             tenantRepositoryMock.Object,
             deletionGuardMock.Object,
+            Mock.Of<IPermissionGrantPurgeService>(),
             options,
             Mock.Of<ILogger<TenantDeletionManager>>());
 
@@ -277,11 +278,10 @@ public class TenantLifecycleIntegrationTests
 
         var grant = new PermissionGrantInfo
         {
-            PermissionName = "Users.Create",
-            ProviderType = PermissionGrantProviderType.Role,
-            ProviderKey = "Admin",
+            PermissionName = new CrestCreates.Core.Abstractions.Identity.PermissionName("Users.Create"),
+            Subject = SubjectRef.ForRole(new RoleId(Guid.Parse("7d5b0000-0000-4000-8000-000000000001"))),
             Scope = PermissionGrantScope.Tenant,
-            TenantId = "tenant-B"
+            TenantId = new TenantId("tenant-B")
         };
 
         var result = await validator.ValidateAsync(grant);
@@ -291,7 +291,7 @@ public class TenantLifecycleIntegrationTests
     }
 
     [Fact]
-    public async Task SuperAdminCrossTenantPermission_ShouldBeAllowed()
+    public async Task SuperAdminBoundTenant_CannotWriteAnotherTenantsPermission()
     {
         var currentTenantMock = new Mock<ICurrentTenant>();
         currentTenantMock.Setup(t => t.Id).Returns("tenant-A");
@@ -309,17 +309,16 @@ public class TenantLifecycleIntegrationTests
 
         var grant = new PermissionGrantInfo
         {
-            PermissionName = "Users.Create",
-            ProviderType = PermissionGrantProviderType.Role,
-            ProviderKey = "Admin",
+            PermissionName = new CrestCreates.Core.Abstractions.Identity.PermissionName("Users.Create"),
+            Subject = SubjectRef.ForRole(new RoleId(Guid.Parse("7d5b0000-0000-4000-8000-000000000001"))),
             Scope = PermissionGrantScope.Tenant,
-            TenantId = "tenant-B"
+            TenantId = new TenantId("tenant-B")
         };
 
         var result = await validator.ValidateAsync(grant);
 
-        result.IsAllowed.Should().BeTrue();
-        result.IsSuperAdminOverride.Should().BeTrue();
+        result.IsAllowed.Should().BeFalse();
+        result.FailureReason.Should().Contain("不属于当前租户");
     }
 
     [Fact]

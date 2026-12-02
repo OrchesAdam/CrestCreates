@@ -1,5 +1,9 @@
 using System.Net.Http.Headers;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Permission;
+using CrestCreates.Domain.Shared;
+using CrestCreates.Domain.Shared.Permissions;
+using CrestCreates.Domain.Shared.Settings;
 using CrestCreates.Security.Abstractions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -9,10 +13,13 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using CrestCreates.TestServices;
+using CrestCreates.MultiTenancy.Abstract;
 using Npgsql;
 using SaaSHelpdesk.Domain.Entities;
 using SaaSHelpdesk.Domain.Shared.Enums;
+using SaaSHelpdesk.Domain.Shared.Permissions;
 using SaaSHelpdesk.EntityFrameworkCore;
+using SaaSHelpdesk.Web;
 
 namespace SaaSHelpdesk.Tests;
 
@@ -64,6 +71,12 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
                         ["CrestLogging:EnableFile"] = "false",
                         ["AuditLogging:IsEnabledForGetRequests"] = "false",
                         ["SeedIdentity:TenantId"] = "host",
+                        ["SeedIdentity:RoleName"] = "Administrators",
+                        ["SeedIdentity:UserName"] = "admin",
+                        ["SeedIdentity:Email"] = "admin@helpdesk.local",
+                        ["SeedIdentity:Password"] = "Admin123!",
+                        ["OpenIddict:EnableDevelopmentEphemeralKeys"] = "true",
+                        ["OpenIddict:Issuer"] = "https://localhost",
                     }));
             });
 
@@ -74,9 +87,28 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
             health.StatusCode.Should().Be(HttpStatusCode.OK);
         }
 
+        await WaitForHostSeedAsync();
         _tenantId = Guid.NewGuid();
         await CreateTenantSchemaAsync();
         await RegisterTenantAsync();
+        var tenantConnectionString = _tenantConnection;
+        await using (var tenantDatabase = new HelpdeskDbContext(OptionsFor(tenantConnectionString)))
+        {
+            await tenantDatabase.PermissionGrants.ExecuteDeleteAsync();
+        }
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var orchestrator = scope.ServiceProvider.GetRequiredService<CrestCreates.MultiTenancy.TenantInitializationOrchestrator>();
+            var result = await orchestrator.InitializeAsync(new TenantInitializationContext
+            {
+                TenantId = _tenantId,
+                TenantName = TenantName,
+                ConnectionString = tenantConnectionString,
+                CorrelationId = Guid.NewGuid().ToString(),
+            });
+            result.Success.Should().BeTrue(string.Join("; ", result.Steps.Select(step => $"{step.Name}:{step.Status}:{step.Error}")));
+        }
     }
 
     public async Task DisposeAsync()
@@ -158,6 +190,254 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
             "the failed commit must roll back the tenant transaction and leave the stored stamp untouched");
     }
 
+    [Fact]
+    public async Task Agent_creation_from_tenant_uses_the_host_tenant_directory()
+    {
+        var tenantClient = await SignInTenantAdminAsync();
+        var userName = "tenant-agent-" + Guid.NewGuid().ToString("N")[..10];
+        var response = await tenantClient.PostAsync("/api/agent", new StringContent(
+            $$"""
+            {"userName":"{{userName}}","email":"{{userName}}@helpdesk.test","password":"{{TenantPassword}}","role":null}
+            """,
+            Encoding.UTF8, "application/json"));
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        await using var tenantDatabase = new HelpdeskDbContext(OptionsFor(_tenantConnection));
+        (await tenantDatabase.Users.AsNoTracking().AnyAsync(user => user.UserName == userName)).Should().BeTrue();
+        await using var hostDatabase = new HelpdeskDbContext(OptionsFor(_hostConnection));
+        (await hostDatabase.Users.AsNoTracking().AnyAsync(user => user.UserName == userName)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Permission_backfill_provisions_an_already_initialized_tenant_directory()
+    {
+        var portalSubject = SubjectRef.ForProviderRole(
+            ProviderRoleKey.Parse(HelpdeskPermissions.CustomerPortal.ApiKeyGrantRoleName));
+        var portalTenant = new TenantId(_tenantId.ToString());
+        var provenanceNames = new[]
+        {
+            HelpdeskPermissionDefaults.BuildGrantProvenanceName(portalSubject, PermissionGrantScope.Tenant,
+                portalTenant, new PermissionName(HelpdeskPermissions.CustomerPortal.Create)),
+            HelpdeskPermissionDefaults.BuildGrantProvenanceName(portalSubject, PermissionGrantScope.Tenant,
+                portalTenant, new PermissionName(HelpdeskPermissions.CustomerPortal.Search)),
+        };
+        await using (var hostDb = new HelpdeskDbContext(OptionsFor(_hostConnection)))
+        {
+            hostDb.PermissionGrants.RemoveRange(hostDb.PermissionGrants.Where(grant =>
+                grant.ProviderType == PermissionGrantProviderType.AuthenticationProviderRole &&
+                grant.Scope == PermissionGrantScope.Tenant &&
+                grant.TenantId == _tenantId.ToString()));
+            hostDb.SettingValues.RemoveRange(hostDb.SettingValues.Where(value =>
+                value.Name == HelpdeskPermissionDefaults.BuildPortalStateKey(_tenantId) ||
+                provenanceNames.Contains(value.Name)));
+            await hostDb.SaveChangesAsync();
+        }
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var backfill = scope.ServiceProvider.GetRequiredService<HelpdeskDirectoryPermissionBackfill>();
+            var first = await backfill.BackfillAsync();
+            first.UpdatedTenantCount.Should().Be(1);
+            first.Failures.Should().BeEmpty();
+            var second = await backfill.BackfillAsync();
+            second.UpdatedTenantCount.Should().Be(0);
+            second.Failures.Should().BeEmpty();
+        }
+
+        await using (var hostDb = new HelpdeskDbContext(OptionsFor(_hostConnection)))
+        {
+            var grantNames = await hostDb.PermissionGrants
+                .Where(grant => grant.ProviderType == PermissionGrantProviderType.AuthenticationProviderRole &&
+                                grant.Scope == PermissionGrantScope.Tenant &&
+                                grant.TenantId == _tenantId.ToString())
+                .Select(grant => grant.PermissionName)
+                .ToListAsync();
+            grantNames.Should().BeEquivalentTo(new[]
+            {
+                HelpdeskPermissions.CustomerPortal.Create,
+                HelpdeskPermissions.CustomerPortal.Search,
+            });
+        }
+
+        await using var tenantDb = new HelpdeskDbContext(OptionsFor(_tenantConnection));
+        (await tenantDb.PermissionGrants.CountAsync()).Should().Be(0,
+            "tenant databases hold no authorization facts");
+    }
+
+    [Fact]
+    public async Task Directory_backfill_does_not_restore_a_revoked_portal_grant()
+    {
+        var portalSubject = SubjectRef.ForProviderRole(
+            ProviderRoleKey.Parse(HelpdeskPermissions.CustomerPortal.ApiKeyGrantRoleName));
+        await using (var hostDb = new HelpdeskDbContext(OptionsFor(_hostConnection)))
+        {
+            var revoked = await hostDb.PermissionGrants.SingleAsync(grant =>
+                grant.ProviderType == PermissionGrantProviderType.AuthenticationProviderRole &&
+                grant.Scope == PermissionGrantScope.Tenant &&
+                grant.TenantId == _tenantId.ToString() &&
+                grant.PermissionName == HelpdeskPermissions.CustomerPortal.Search);
+            hostDb.PermissionGrants.Remove(revoked);
+            hostDb.SettingValues.RemoveRange(hostDb.SettingValues.Where(value =>
+                value.Name == HelpdeskPermissionDefaults.BuildPortalStateKey(_tenantId)));
+            await hostDb.SaveChangesAsync();
+        }
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var backfill = scope.ServiceProvider.GetRequiredService<HelpdeskDirectoryPermissionBackfill>();
+            var result = await backfill.BackfillAsync();
+            result.Failures.Should().BeEmpty();
+        }
+
+        await using (var hostDb = new HelpdeskDbContext(OptionsFor(_hostConnection)))
+        {
+            var names = await hostDb.PermissionGrants
+                .Where(grant => grant.ProviderType == PermissionGrantProviderType.AuthenticationProviderRole &&
+                                grant.Scope == PermissionGrantScope.Tenant &&
+                                grant.TenantId == _tenantId.ToString())
+                .Select(grant => grant.PermissionName)
+                .ToListAsync();
+            names.Should().NotContain(HelpdeskPermissions.CustomerPortal.Search);
+            names.Should().Contain(HelpdeskPermissions.CustomerPortal.Create);
+        }
+
+        await using (var restore = new HelpdeskDbContext(OptionsFor(_hostConnection)))
+        {
+            restore.PermissionGrants.Add(new PermissionGrant(
+                Guid.NewGuid(), new PermissionName(HelpdeskPermissions.CustomerPortal.Search),
+                portalSubject, PermissionGrantScope.Tenant, new TenantId(_tenantId.ToString())));
+            await restore.SaveChangesAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Customer_portal_permissions_are_provisioned_in_the_host_directory()
+    {
+        using (var scope = _factory.Services.CreateScope())
+        {
+            scope.ServiceProvider.GetServices<ITenantDataSeedContributor>()
+                .Should().Contain(contributor => contributor is HelpdeskTenantPortalGrantContributor);
+        }
+
+        await using (var hostDb = new HelpdeskDbContext(OptionsFor(_hostConnection)))
+        {
+            var names = await hostDb.PermissionGrants
+                .Where(grant => grant.ProviderType == PermissionGrantProviderType.AuthenticationProviderRole &&
+                                grant.Scope == PermissionGrantScope.Tenant &&
+                                grant.TenantId == _tenantId.ToString())
+                .Select(grant => grant.PermissionName)
+                .ToListAsync();
+            names.Should().BeEquivalentTo(new[]
+            {
+                HelpdeskPermissions.CustomerPortal.Create,
+                HelpdeskPermissions.CustomerPortal.Search,
+            });
+        }
+
+        await using (var tenantDb = new HelpdeskDbContext(OptionsFor(_tenantConnection)))
+        {
+            (await tenantDb.PermissionGrants.CountAsync()).Should().Be(0,
+                "tenant databases hold no authorization facts");
+        }
+
+        var apiKey = await ReadCustomerApiKeyAsync(_tenantConnection, _tenantCustomerId);
+        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+        });
+        client.DefaultRequestHeaders.Add("X-Tenant-Id", TenantName);
+        client.DefaultRequestHeaders.Add("X-Customer-Key", apiKey);
+
+        var list = await client.GetAsync("/api/customer-portal/my-tickets");
+        list.StatusCode.Should().Be(HttpStatusCode.OK, await list.Content.ReadAsStringAsync());
+
+        var created = await client.PostAsync("/api/customer-portal/create-ticket", new StringContent(
+            """{"title":"tenant portal ticket","description":"created in the tenant portal","priority":2,"type":2}""",
+            Encoding.UTF8, "application/json"));
+        var body = await created.Content.ReadAsStringAsync();
+        created.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        JsonDocument.Parse(body).RootElement.GetProperty("data").GetProperty("customerId").GetGuid()
+            .Should().Be(_tenantCustomerId);
+    }
+
+    [Fact]
+    public async Task Tenant_admin_can_revoke_the_provisioned_portal_grant_in_the_host_directory()
+    {
+        var apiKey = await ReadCustomerApiKeyAsync(_tenantConnection, _tenantCustomerId);
+        var portalClient = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+        });
+        portalClient.DefaultRequestHeaders.Add("X-Tenant-Id", TenantName);
+        portalClient.DefaultRequestHeaders.Add("X-Customer-Key", apiKey);
+        (await portalClient.GetAsync("/api/customer-portal/my-tickets")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var tenantClient = await SignInTenantAdminAsync();
+        var path = $"/api/permission-grants/authentication-provider-role/{Uri.EscapeDataString(HelpdeskPermissions.CustomerPortal.ApiKeyGrantRoleName)}";
+        var payload = new
+        {
+            PermissionName = HelpdeskPermissions.CustomerPortal.Search,
+            Scope = PermissionGrantScope.Tenant,
+            TenantId = _tenantId.ToString(),
+        };
+        using (var revoke = new HttpRequestMessage(HttpMethod.Delete, path)
+        {
+            Content = new StringContent(System.Text.Json.JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json"),
+        })
+        {
+            var revoked = await tenantClient.SendAsync(revoke);
+            var revokedBody = await revoked.Content.ReadAsStringAsync();
+            revoked.StatusCode.Should().Be(HttpStatusCode.OK, revokedBody);
+        }
+
+        try
+        {
+            var forbidden = await portalClient.GetAsync("/api/customer-portal/my-tickets");
+            forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden, await forbidden.Content.ReadAsStringAsync());
+        }
+        finally
+        {
+            using (var grant = new HttpRequestMessage(HttpMethod.Post, path)
+            {
+                Content = new StringContent(System.Text.Json.JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json"),
+            })
+            {
+                var restored = await tenantClient.SendAsync(grant);
+                var restoredBody = await restored.Content.ReadAsStringAsync();
+                restored.StatusCode.Should().Be(HttpStatusCode.OK, restoredBody);
+            }
+            (await portalClient.GetAsync("/api/customer-portal/my-tickets")).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+    }
+
+    [Fact]
+    public async Task Default_sla_setting_zero_disables_the_fallback_due_date()
+    {
+        const string settingName = "SaaSHelpdesk.DefaultSLAResponseHours";
+        var client = await SignInTenantAdminAsync();
+        var customer = await CreateTenantCustomerAsync("SLA Setting Customer");
+        var agent = await CreateTenantUserAsync("sla-agent");
+        var ticket = await CreateTenantTicketAsync(customer, "SLA setting ticket");
+
+        var stored = await client.PutAsync($"/api/settings/current-tenant/{settingName}",
+            new StringContent("""{"value":"0"}""", Encoding.UTF8, "application/json"));
+        var storedBody = await stored.Content.ReadAsStringAsync();
+        stored.StatusCode.Should().Be(HttpStatusCode.OK, storedBody);
+        try
+        {
+            var response = await client.GetAsync($"/api/ticket/assign?id={ticket}&agentId={agent}");
+            var body = await response.Content.ReadAsStringAsync();
+            response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+            JsonDocument.Parse(body).RootElement.GetProperty("data").GetProperty("dueDate").ValueKind
+                .Should().Be(JsonValueKind.Null, "a zero-value default SLA setting disables the fallback due date");
+        }
+        finally
+        {
+            await client.DeleteAsync($"/api/settings/current-tenant/{settingName}");
+        }
+    }
+
     private async Task<HttpClient> SignInTenantAdminAsync()
         => await SignInAsync(TenantUserName, TenantPassword, TenantName);
 
@@ -184,6 +464,34 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
             "Bearer", JsonDocument.Parse(body).RootElement.GetProperty("access_token").GetString());
         return client;
+    }
+
+    private async Task WaitForHostSeedAsync()
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (DateTime.UtcNow < deadline)
+        {
+            await using var connection = new NpgsqlConnection(_hostConnection);
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT to_regclass('\"Users\"') IS NOT NULL;";
+            if ((await command.ExecuteScalarAsync()) is true)
+            {
+                command.CommandText = "SELECT EXISTS (SELECT 1 FROM \"Users\" WHERE \"UserName\" = 'admin');";
+                if (await command.ExecuteScalarAsync() is true)
+                {
+                    command.CommandText = "SELECT EXISTS (SELECT 1 FROM \"SettingValues\" WHERE \"Name\" = 'Helpdesk.PermissionDefaults.Host.V2');";
+                    if (await command.ExecuteScalarAsync() is true)
+                    {
+                        return;
+                    }
+                }
+            }
+
+            await Task.Delay(100);
+        }
+
+        throw new TimeoutException("The host did not finish migrations and seed identity within 30 seconds.");
     }
 
     private async Task CreateTenantSchemaAsync()
@@ -230,6 +538,18 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
         hostDb.TenantConnectionStrings.Add(new TenantConnectionString(
             Guid.NewGuid(), _tenantId, TenantConnectionString.DefaultName, _tenantConnection));
         await hostDb.SaveChangesAsync();
+        await scope.ServiceProvider.GetRequiredService<ITenantDatabaseStore>()
+            .ReserveAsync(_tenantId, _tenantConnection);
+    }
+
+    private static async Task<string> ReadCustomerApiKeyAsync(string connectionString, Guid customerId)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """SELECT "ApiKey" FROM "Customers" WHERE "Id" = @id;""";
+        command.Parameters.AddWithValue("id", customerId);
+        return (string)(await command.ExecuteScalarAsync())!;
     }
 
     private static async Task<int> CountByTitleAsync(string connectionString, string title)
@@ -264,6 +584,48 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
         using var command = connection.CreateCommand();
         command.CommandText = $"""CREATE SCHEMA IF NOT EXISTS "{schema}";""";
         command.ExecuteNonQuery();
+    }
+
+    private async Task<Guid> CreateTenantCustomerAsync(string name)
+    {
+        var customerId = Guid.NewGuid();
+        await using var tenantDb = new HelpdeskDbContext(OptionsFor(_tenantConnection));
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var tenant = await scope.ServiceProvider.GetRequiredService<HelpdeskDbContext>()
+                .Tenants.IgnoreQueryFilters().SingleAsync(item => item.Id == _tenantId);
+            tenantDb.Customers.Add(new Customer(customerId, name, $"sla-setting_{Guid.NewGuid():N}@test.local", tenant.Id));
+            await tenantDb.SaveChangesAsync();
+        }
+
+        return customerId;
+    }
+
+    private async Task<Guid> CreateTenantUserAsync(string prefix)
+    {
+        var userId = Guid.NewGuid();
+        await using var tenantDb = new HelpdeskDbContext(OptionsFor(_tenantConnection));
+        using var scope = _factory.Services.CreateScope();
+        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+        tenantDb.Users.Add(new User(userId, prefix + "_" + Guid.NewGuid().ToString("N")[..8],
+            prefix + "_" + Guid.NewGuid().ToString("N") + "@helpdesk.test", _tenantId.ToString())
+        {
+            PasswordHash = hasher.HashPassword(TenantPassword),
+            IsActive = true,
+            CreationTime = DateTime.UtcNow,
+        });
+        await tenantDb.SaveChangesAsync();
+        return userId;
+    }
+
+    private async Task<Guid> CreateTenantTicketAsync(Guid customerId, string title)
+    {
+        var ticketId = Guid.NewGuid();
+        await using var tenantDb = new HelpdeskDbContext(OptionsFor(_tenantConnection));
+        tenantDb.Tickets.Add(new Ticket(ticketId, title, "SLA setting ticket body",
+            TicketPriority.Medium, TicketType.Incident, customerId));
+        await tenantDb.SaveChangesAsync();
+        return ticketId;
     }
 
     private static DbContextOptions<HelpdeskDbContext> OptionsFor(string connectionString)

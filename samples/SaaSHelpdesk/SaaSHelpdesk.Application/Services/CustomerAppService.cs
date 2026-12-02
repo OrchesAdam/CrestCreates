@@ -12,6 +12,7 @@ using CrestCreates.MultiTenancy.Abstract;
 using SaaSHelpdesk.Application.Contracts.DTOs;
 using SaaSHelpdesk.Application.Contracts.Interfaces;
 using SaaSHelpdesk.Domain.Entities;
+using SaaSHelpdesk.Domain.Shared.Permissions;
 
 namespace SaaSHelpdesk.Application.Services;
 
@@ -74,6 +75,7 @@ public class CustomerAppService : CrestAppServiceBase<Customer, Guid, CustomerDt
     [UnitOfWorkMo]
     public async Task<CustomerDto> ActivateAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        await CheckPermissionAsync(HelpdeskPermissions.Customers.Update, cancellationToken);
         var customer = await Repository.GetAsync(id, cancellationToken);
         if (customer == null)
             throw new KeyNotFoundException($"Customer with id {id} not found.");
@@ -89,6 +91,7 @@ public class CustomerAppService : CrestAppServiceBase<Customer, Guid, CustomerDt
     [UnitOfWorkMo]
     public async Task<CustomerDto> DeactivateAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        await CheckPermissionAsync(HelpdeskPermissions.Customers.Update, cancellationToken);
         var customer = await Repository.GetAsync(id, cancellationToken);
         if (customer == null)
             throw new KeyNotFoundException($"Customer with id {id} not found.");

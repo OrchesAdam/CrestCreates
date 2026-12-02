@@ -2,11 +2,13 @@ using System.Linq;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Threading.Tasks;
+using CrestCreates.Authorization;
 using CrestCreates.Domain.Repositories;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SaaSHelpdesk.Domain.Entities;
+using SaaSHelpdesk.Domain.Shared.Permissions;
 
 namespace SaaSHelpdesk.Web.Auth;
 
@@ -37,9 +39,12 @@ public class CustomerApiKeyAuthenticationHandler : AuthenticationHandler<Custome
 
         var claims = new[]
         {
+            new Claim(ClaimTypes.NameIdentifier, customer.Id.ToString()),
             new Claim("CustomerId", customer.Id.ToString()),
             new Claim("CustomerName", customer.Name),
             new Claim("TenantId", customer.TenantId.ToString()),
+            new Claim(PermissionChecker.AuthenticationProviderClaimType, HelpdeskPermissions.CustomerPortal.ApiKeyProviderName),
+            new Claim(ClaimTypes.Role, HelpdeskPermissions.CustomerPortal.ApiKeyRoleName),
         };
         var identity = new ClaimsIdentity(claims, Scheme.Name);
         var principal = new ClaimsPrincipal(identity);

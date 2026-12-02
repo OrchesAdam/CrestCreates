@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Shared.DataFilter;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Logging;
@@ -15,19 +16,19 @@ namespace CrestCreates.GeneratedCrud.AotFixture;
 /// </summary>
 public sealed class FixturePermissionChecker : IPermissionChecker
 {
-    public Task<bool> IsGrantedAsync(string permissionName) => Task.FromResult(true);
+    public Task<bool> IsGrantedAsync(PermissionName permissionName) => Task.FromResult(true);
 
-    public Task<bool> IsGrantedAsync(ClaimsPrincipal principal, string permissionName) => Task.FromResult(true);
+    public Task<bool> IsGrantedAsync(ClaimsPrincipal principal, PermissionName permissionName) => Task.FromResult(true);
 
-    public Task<MultiplePermissionGrantResult> IsGrantedAsync(string[] permissionNames)
+    public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames)
         => Task.FromResult(Granted(permissionNames));
 
-    public Task<MultiplePermissionGrantResult> IsGrantedAsync(ClaimsPrincipal principal, string[] permissionNames)
+    public Task<MultiplePermissionGrantResult> IsGrantedAsync(ClaimsPrincipal principal, IReadOnlyCollection<PermissionName> permissionNames)
         => Task.FromResult(Granted(permissionNames));
 
-    public Task CheckAsync(string permissionName) => Task.CompletedTask;
+    public Task CheckAsync(PermissionName permissionName) => Task.CompletedTask;
 
-    private static MultiplePermissionGrantResult Granted(string[] permissionNames)
+    private static MultiplePermissionGrantResult Granted(IReadOnlyCollection<PermissionName> permissionNames)
         => new(permissionNames.ToDictionary(name => name, _ => true));
 }
 

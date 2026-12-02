@@ -65,7 +65,7 @@ public static class TicketNativeGate
         var store = app.Services.GetRequiredService<TicketMemoryStore>();
         var observer = app.Services.GetRequiredService<TicketBusinessObserver>();
         var permissionChecker = (FixturePermissionChecker)app.Services.GetRequiredService<IPermissionChecker>();
-        var customerId = Guid.NewGuid();
+        var customerId = MemoryCustomerRepository.SeedCustomerId;
         var agentId = Guid.NewGuid();
         Guid ticketId = Guid.Empty;
         string stamp = string.Empty;

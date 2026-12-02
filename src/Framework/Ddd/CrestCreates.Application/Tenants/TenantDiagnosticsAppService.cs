@@ -7,6 +7,7 @@ using CrestCreates.Domain.Permission;
 using CrestCreates.Domain.Repositories.Permission;
 using CrestCreates.MultiTenancy;
 using CrestCreates.Domain.Shared.Attributes;
+using CrestCreates.Domain.Shared.Permissions;
 
 namespace CrestCreates.Application.Tenants;
 
@@ -137,7 +138,7 @@ public class TenantDiagnosticsAppService
     {
         var userCount = await _userRepository.GetCountByTenantIdAsync(tenantId, cancellationToken);
         var roleCount = await _roleRepository.GetCountByTenantIdAsync(tenantId, cancellationToken);
-        var permissionGrants = await _permissionGrantRepository.GetListByTenantIdAsync(tenantId, cancellationToken);
+        var permissionGrants = await _permissionGrantRepository.GetListByTenantIdAsync(new TenantId(tenantId), cancellationToken);
 
         Guid tenantGuid;
         var domainMappingCount = 0;

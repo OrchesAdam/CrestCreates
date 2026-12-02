@@ -55,7 +55,6 @@ public class ErpManagementDbContext : DbContext
 
     // Framework
     public DbSet<PermissionGrant> PermissionGrants { get; set; } = null!;
-    public DbSet<Permission> Permissions { get; set; } = null!;
     public DbSet<User> Users { get; set; } = null!;
     public DbSet<Role> Roles { get; set; } = null!;
     public DbSet<UserRole> UserRoles { get; set; } = null!;
@@ -173,18 +172,6 @@ public class ErpManagementDbContext : DbContext
             b.HasOne<Material>().WithMany().HasForeignKey(e => e.ComponentMaterialId).OnDelete(DeleteBehavior.Restrict);
         });
 
-        modelBuilder.Entity<Permission>(entity =>
-        {
-            entity.ToTable("Permissions");
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Id).ValueGeneratedNever();
-            entity.Property(e => e.Name).IsRequired().HasMaxLength(256);
-            entity.Property(e => e.DisplayName).HasMaxLength(256);
-            entity.Property(e => e.GroupName).HasMaxLength(128);
-            entity.Property(e => e.IsEnabled).IsRequired();
-            entity.HasIndex(e => e.Name).IsUnique();
-        });
-
         modelBuilder.Entity<PermissionGrant>(entity =>
         {
             entity.ToTable("PermissionGrants");
@@ -195,6 +182,7 @@ public class ErpManagementDbContext : DbContext
             entity.Property(e => e.ProviderKey).IsRequired().HasMaxLength(128);
             entity.Property(e => e.Scope).HasConversion<int>().IsRequired();
             entity.Property(e => e.TenantId).HasMaxLength(64);
+            entity.Property(e => e.ExpiresAt);
             entity.HasIndex(e => new { e.PermissionName, e.ProviderType, e.ProviderKey, e.Scope, e.TenantId }).IsUnique();
         });
 

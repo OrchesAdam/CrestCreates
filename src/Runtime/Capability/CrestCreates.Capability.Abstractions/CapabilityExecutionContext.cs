@@ -31,6 +31,14 @@ public sealed class CapabilityExecutionContext
     public DateTimeOffset StartedAt { get; set; } = DateTimeOffset.UtcNow;
     public IDictionary<string, object?> Items { get; init; } = new Dictionary<string, object?>();
     public IReadOnlyList<string> RequiredPermissions { get; set; } = Array.Empty<string>();
+
+    /// <summary>Execution context required by the descriptor; enforced before authorization.</summary>
+    public CrestCreates.Metadata.Abstractions.DescriptorCapability.CapabilityContextRequirement ContextRequirement { get; set; }
+        = CrestCreates.Metadata.Abstractions.DescriptorCapability.CapabilityContextRequirement.Host;
+
+    /// <summary>Identity required by the descriptor independently of its permissions.</summary>
+    public CrestCreates.Metadata.Abstractions.DescriptorCapability.CapabilityIdentityRequirement IdentityRequirement { get; set; }
+        = CrestCreates.Metadata.Abstractions.DescriptorCapability.CapabilityIdentityRequirement.None;
     /// <summary>The caller's cancellation identity (R).</summary>
     public CancellationToken CancellationToken { get; init; }
 

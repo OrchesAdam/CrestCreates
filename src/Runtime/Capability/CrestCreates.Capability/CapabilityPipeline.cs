@@ -84,6 +84,8 @@ public sealed class CapabilityPipeline : ICapabilityPipeline
         configureContext?.Invoke(context);
 
         context.RequiredPermissions = descriptor.Permissions;
+        context.ContextRequirement = descriptor.ContextRequirement;
+        context.IdentityRequirement = descriptor.IdentityRequirement;
 
         var startedAt = DateTimeOffset.UtcNow;
 

@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using CrestCreates.Application.Contracts.DTOs.Common;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Data.Abstractions;
 using CrestCreates.Data.EFCore.DbContexts;
 using CrestCreates.Data.EFCore.Extensions;
@@ -395,11 +396,11 @@ public sealed class GeneratedCrudEfCoreRelationalTests : IDisposable
 
     private sealed class AllowAllPermissionChecker : IPermissionChecker
     {
-        public Task<bool> IsGrantedAsync(string permissionName) => Task.FromResult(true);
-        public Task<bool> IsGrantedAsync(System.Security.Claims.ClaimsPrincipal principal, string permissionName) => Task.FromResult(true);
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(string[] permissionNames) => Task.FromResult(new MultiplePermissionGrantResult(permissionNames.ToDictionary(name => name, _ => true)));
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(System.Security.Claims.ClaimsPrincipal principal, string[] permissionNames) => IsGrantedAsync(permissionNames);
-        public Task CheckAsync(string permissionName) => Task.CompletedTask;
+        public Task<bool> IsGrantedAsync(PermissionName permissionName) => Task.FromResult(true);
+        public Task<bool> IsGrantedAsync(System.Security.Claims.ClaimsPrincipal principal, PermissionName permissionName) => Task.FromResult(true);
+        public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames) => Task.FromResult(new MultiplePermissionGrantResult(permissionNames.ToDictionary(name => name, _ => true)));
+        public Task<MultiplePermissionGrantResult> IsGrantedAsync(System.Security.Claims.ClaimsPrincipal principal, IReadOnlyCollection<PermissionName> permissionNames) => IsGrantedAsync(permissionNames);
+        public Task CheckAsync(PermissionName permissionName) => Task.CompletedTask;
     }
 
     private sealed class CrudEfCurrentUser : ICurrentUser

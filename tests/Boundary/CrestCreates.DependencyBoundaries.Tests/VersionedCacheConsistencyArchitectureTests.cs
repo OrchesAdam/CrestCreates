@@ -81,10 +81,9 @@ public class VersionedCacheConsistencyArchitectureTests
             "PermissionGrantStore must have exactly one constructor");
 
         var parameters = ctors[0].GetParameters();
-        parameters.Should().HaveCount(1,
-            "PermissionGrantStore must have exactly one constructor dependency (repository)");
-        parameters[0].ParameterType.Name.Should().Be("IPermissionGrantRepository",
-            "PermissionGrantStore must depend only on IPermissionGrantRepository");
+        parameters.Select(parameter => parameter.ParameterType.Name).Should().BeEquivalentTo(
+            new[] { "IPermissionGrantRepository", "TimeProvider" },
+            "PermissionGrantStore must depend only on the repository and the clock; no cache dependency");
     }
 
     [Fact]
@@ -97,6 +96,18 @@ public class VersionedCacheConsistencyArchitectureTests
             "PermissionGrantCacheService must be retired");
         services.Should().NotContain(sd => sd.ServiceType.Name == "PermissionGrantCacheOptions",
             "PermissionGrantCacheOptions must be retired");
+    }
+
+    [Fact]
+    public void PermissionEvaluationCache_Should_BeSingletonInProduction()
+    {
+        var services = new ServiceCollection();
+        services.AddCrestAuthorization();
+
+        var descriptor = services.SingleOrDefault(sd => sd.ServiceType == typeof(PermissionEvaluationCache));
+        descriptor.Should().NotBeNull("production DI must register the evaluation cache");
+        descriptor!.Lifetime.Should().Be(ServiceLifetime.Singleton,
+            "the evaluation cache must outlive request scopes to bound directory reads");
     }
 
     [Fact]

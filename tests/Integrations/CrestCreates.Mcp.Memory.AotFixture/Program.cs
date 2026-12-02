@@ -12,6 +12,7 @@ using CrestCreates.Accountability.InMemory;
 using CrestCreates.Agent.Memory.Accountability.Bootstrap;
 using CrestCreates.Agent.Memory.Accountability;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Capability;
 using CrestCreates.Capability.Abstractions;
 using CrestCreates.Mcp;
@@ -429,21 +430,21 @@ internal static class McpMemoryAotFixtureRunner
 
     private sealed class AotPermissionChecker : IPermissionChecker
     {
-        public Task<bool> IsGrantedAsync(string permissionName) => Task.FromResult(true);
+        public Task<bool> IsGrantedAsync(PermissionName permissionName) => Task.FromResult(true);
 
-        public Task<bool> IsGrantedAsync(ClaimsPrincipal principal, string permissionName)
+        public Task<bool> IsGrantedAsync(ClaimsPrincipal principal, PermissionName permissionName)
             => Task.FromResult(true);
 
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(string[] permissionNames)
+        public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames)
             => Task.FromResult(new MultiplePermissionGrantResult(
                 permissionNames.ToDictionary(permission => permission, _ => true)));
 
         public Task<MultiplePermissionGrantResult> IsGrantedAsync(
             ClaimsPrincipal principal,
-            string[] permissionNames)
+            IReadOnlyCollection<PermissionName> permissionNames)
             => IsGrantedAsync(permissionNames);
 
-        public Task CheckAsync(string permissionName) => Task.CompletedTask;
+        public Task CheckAsync(PermissionName permissionName) => Task.CompletedTask;
     }
 
     private sealed class AotScopeProvider : IAgentMemoryAccessScopeProvider, IAgentMemoryAccessScopeProviderCapabilities

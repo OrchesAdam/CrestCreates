@@ -20,6 +20,8 @@ namespace CrestCreates.Data.EFCore.DbContexts
         private IQueryable<TEntity> _queryable;
         private readonly UnitOfWorkChainNode? _chainNode;
 
+        internal UnitOfWorkChainNode? ChainNode => _chainNode;
+
         public EfCoreQueryableBuilder(DbSet<TEntity> dbSet, UnitOfWorkChainNode? chainNode = null)
         {
             _queryable = dbSet;

@@ -5,6 +5,7 @@ using SaaSHelpdesk.Application.Authorization;
 using SaaSHelpdesk.Application.Contracts.Interfaces;
 using SaaSHelpdesk.Application.Contracts.Modules;
 using SaaSHelpdesk.Application.Services;
+using SaaSHelpdesk.Domain.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace SaaSHelpdesk.Application.Modules;
@@ -14,7 +15,8 @@ public class ApplicationModule : ModuleBase
 {
     public override void OnConfigureServices(IServiceCollection services)
     {
-        services.AddPermissionDefinitionProvider<TicketPermissionDefinitionProvider>();
+        services.AddPermissionDefinitionProvider<HelpdeskPermissionDefinitionProvider>();
+        services.AddScoped<CustomerEligibilityChecker>();
         services.AddScoped<ITicketAppService, TicketAppService>();
         services.AddScoped<ICustomerAppService, CustomerAppService>();
         services.AddScoped<ICategoryAppService, CategoryAppService>();

@@ -387,6 +387,20 @@ public static class AppServiceHttpProjectionModelBuilder
         }
 
         var permissions = ReadStringArray(declaration, "Permissions");
+        var contextRequirement = ReadEnum(declaration, "Context", 0) switch
+        {
+            2 => AppServiceHttpContextRequirement.Tenant,
+            3 => AppServiceHttpContextRequirement.Anonymous,
+            _ => AppServiceHttpContextRequirement.Host,
+        };
+        if (contextRequirement == AppServiceHttpContextRequirement.Anonymous && permissions.Count > 0)
+        {
+            diagnostics.Add(new AppServiceHttpProjectionDiagnostic(
+                AppServiceHttpDiagnosticCodes.ActionDeclarationContradiction,
+                $"action '{actionName}' declares Context = Anonymous but also declares permissions; an anonymous action must not require permissions",
+                AppServiceHttpDiagnosticSeverity.Error,
+                contractMethod.ToDisplayString()));
+        }
         var (resultType, resultKind) = UnwrapResult(contractMethod.ReturnType);
         var needsEnvelope = parameters.Count > 1 || requiresConcurrencyToken;
 
@@ -524,6 +538,7 @@ public static class AppServiceHttpProjectionModelBuilder
             OperationKind = kind,
             BodyPolicy = bodyPolicy,
             Permissions = permissions,
+            ContextRequirement = contextRequirement,
             CapabilityId = capabilityId,
             EndpointId = AppServiceHttpWireConvention.EndpointId(capabilityId),
             ClosedContractMethodSignature = ClosedSignature(contractMethod),

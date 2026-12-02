@@ -14,6 +14,7 @@ using CrestCreates.Application.AuditLog;
 using CrestCreates.Application.Contracts.AuditRetention;
 using CrestCreates.Application.Settings;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Permission;
 using CrestCreates.Domain.Settings;
 using CrestCreates.Domain.Shared.Permissions;
@@ -254,9 +255,8 @@ public sealed class AuditRetentionHttpAdmissionTests : BaseTest
     private static async Task GrantAsync(IServiceProvider services, string userId, string permissionName)
         => await services.GetRequiredService<IPermissionGrantManager>().GrantAsync(new PermissionGrantInfo
         {
-            PermissionName = permissionName,
-            ProviderType = PermissionGrantProviderType.User,
-            ProviderKey = userId,
+            PermissionName = new PermissionName(permissionName),
+            Subject = SubjectRef.ForUser(userId),
             Scope = PermissionGrantScope.Global
         });
 

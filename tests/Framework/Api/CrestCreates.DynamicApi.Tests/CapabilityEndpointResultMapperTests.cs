@@ -54,6 +54,21 @@ public class CapabilityEndpointResultMapperTests
     }
 
     [Fact]
+    public void Map_ContextRequiredFailure_Returns403()
+    {
+        var result = CapabilityExecutionResult.Failure(
+            "CAPABILITY_CONTEXT_REQUIRED",
+            "Capability requires a resolved tenant context.",
+            TimeSpan.FromMilliseconds(1));
+        var mapping = new CapabilityEndpointOutputMapping();
+
+        var httpResult = CapabilityEndpointResultMapper.Map(result, mapping);
+
+        httpResult.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.StatusCodeHttpResult>()
+            .Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+    }
+
+    [Fact]
     public void Map_Failed_ReturnsProblemResult()
     {
         // Arrange

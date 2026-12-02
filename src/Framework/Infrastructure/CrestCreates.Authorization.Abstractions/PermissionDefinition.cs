@@ -5,35 +5,33 @@ namespace CrestCreates.Authorization.Abstractions;
 public class PermissionDefinition
 {
     public string Name { get; }
-    public string DisplayName { get; set; }
-    public string? Description { get; set; }
-    public PermissionDefinition? Parent { get; set; }
+    public string DisplayName { get; internal set; }
+    public string? Description { get; internal set; }
+    public PermissionDefinition? Parent { get; internal set; }
     public List<PermissionDefinition> Children { get; }
-    public bool IsEnabledByDefault { get; set; }
-    public string? GroupName { get; set; }
-    public Dictionary<string, object> Properties { get; }
+    public string? GroupName { get; internal set; }
+    public PermissionAssignableScopes AssignableScopes { get; }
 
     public PermissionDefinition(
         string name,
         string? displayName = null,
         string? description = null,
-        bool isEnabledByDefault = false)
+        PermissionAssignableScopes assignableScopes = PermissionAssignableScopes.Both)
     {
         Name = name ?? throw new System.ArgumentNullException(nameof(name));
         DisplayName = displayName ?? name;
         Description = description;
-        IsEnabledByDefault = isEnabledByDefault;
+        AssignableScopes = assignableScopes;
         Children = new List<PermissionDefinition>();
-        Properties = new Dictionary<string, object>();
     }
 
     public PermissionDefinition AddChild(
         string name,
         string? displayName = null,
         string? description = null,
-        bool isEnabledByDefault = false)
+        PermissionAssignableScopes assignableScopes = PermissionAssignableScopes.Both)
     {
-        var child = new PermissionDefinition(name, displayName, description, isEnabledByDefault)
+        var child = new PermissionDefinition(name, displayName, description, assignableScopes)
         {
             Parent = this,
             GroupName = this.GroupName
@@ -41,12 +39,6 @@ public class PermissionDefinition
 
         Children.Add(child);
         return child;
-    }
-
-    public PermissionDefinition WithProperty(string key, object value)
-    {
-        Properties[key] = value;
-        return this;
     }
 
     public IEnumerable<PermissionDefinition> GetAllDescendants()

@@ -200,6 +200,15 @@ S3 之后，新增生产 csproj 必须同时在下面的项目索引中登记并
 - 支持级别与维护：纯契约项目，不新增执行语义或独立支持声明；激活链支持边界沿用 ControlPlane 与 JsonContracts 的逐项证据。技术责任 Runtime Agent / Control Plane。
 - 退出条件：若激活契约重新回流根 Abstractions，或根公共 API/JSON context 再次暴露激活类型，则本拆分失效，必须回退该准入项目而不是维持双轨。
 
+### CrestCreates.Data.TenantTarget 项目准入
+
+- 定位与依赖：Persistence 层的租户数据库目标平台协议核心（S1，#195 裁定），只消费关系原语（`DbConnection`/`DbTransaction`/连接字符串），拥有目标目录端口、方言端口、目录连接工厂、迁移窗口租约守卫与受验证连接生命周期。不引用 EF Core、任何 ORM Provider、Framework 或 Runtime；`CrestCreates.Data.EFCore` 单向引用本项目并提供 DbContext/拦截器薄转发适配器。
+- 拆分理由：协议核心必须可独立进入 NativeAOT 编译图。放在 Data.EFCore 内会把 EF Core 的反射/动态代码路径（IL2026/IL3050，migrations 不支持 NativeAOT）拉进原生门禁，而 EF Core 本身没有 NativeAOT 执行证据；原语边界裁定要求协议核心与 ORM 装配解耦，独立程序集是该裁定的编译期强制。
+- 消费者与装配：Data.EFCore 的 `EfCoreTenantMigrationTargetGuard`（`ITenantMigrationTargetGuard` DbContext 入口）与 `TenantDatabaseConnectionInterceptor`（EF 拦截器适配器）转发到本协议；S2 将把 Helpdesk/ERP 消费方迁移到平台目录。方言与目录实现由消费方持久化模块供应，平台不内置方言。
+- 验证方式：JIT 协议套件（`CrestCreates.OrmProviders.Tests/TenantTargetProtocolTests`，Sqlite + scripted dialect）与专属原生门禁 `tests/Persistence/CrestCreates.Data.TenantTarget.AotHost` + `.AotFixture.Tests`（raw Npgsql，linux-x64 publish/link/run，含 no-close/second-connection/rebind-bypass 三条负控）。
+- 支持级别与维护：技术责任 Persistence / 多租户平台。支持声明按实际执行的原生门禁逐项登记（#123 证据矩阵）；DbContext 入口与 EF 拦截器适配器为 JIT 覆盖，不推导 EF Core 原生能力。
+- 退出条件：若协议核心重新引入 EF Core/ORM 依赖，或消费方绕过平台目录另建第二套目标真相来源，则本准入失效，必须回退拆分而不是维持双轨。
+
 ### AssetManagement MES 与 Microsoft Agent 样例项目准入
 
 - `samples/AssetManagement/src/CrestCreates.Sample.AssetManagement.Mes`：独立 MES 样例宿主，承载设备生产锁、试运行证据与幂等复产回执。它不是框架 Runtime 组件，消费者为 AssetManagement 关键设备复产验收与外部 MES 集成示例。
@@ -279,6 +288,7 @@ S3 之后，新增生产 csproj 必须同时在下面的项目索引中登记并
 | src/Persistence/CrestCreates.Data.EFCore/CrestCreates.Data.EFCore.csproj | Persistence | 导航（本轮未重评，不背书） | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
 | src/Persistence/CrestCreates.Data.FreeSql/CrestCreates.Data.FreeSql.csproj | Persistence | 导航（本轮未重评，不背书） | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
 | src/Persistence/CrestCreates.Data.SqlSugar/CrestCreates.Data.SqlSugar.csproj | Persistence | 导航（本轮未重评，不背书） | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
+| src/Persistence/CrestCreates.Data.TenantTarget/CrestCreates.Data.TenantTarget.csproj | Persistence | S1 租户目标平台协议核心，见项目准入 | [2026-12-01-S1 附录](../../docs/superpowers/specs/2026-12-01-s1-tenant-target-directory-protocol-addendum.md) |
 | src/Persistence/CrestCreates.DbContextProvider.Abstract/CrestCreates.DbContextProvider.Abstract.csproj | Persistence | 导航（本轮未重评，不背书） | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
 | src/Persistence/CrestCreates.OrmProviders.MongoDB/CrestCreates.OrmProviders.MongoDB.csproj | Persistence | 限界保留；R3-08 仓储语义与执行边界见支持矩阵 §1.0.1 | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
 | src/Persistence/CrestCreates.Runtime.Persistence.PostgreSql/CrestCreates.Runtime.Persistence.PostgreSql.csproj | Persistence | 导航；#132 retention provider + V016/V017 已交付（见 §7） | [arch-design.md](../../docs/Feature/RuntimePersistence/arch-design.md) |

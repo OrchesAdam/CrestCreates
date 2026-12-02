@@ -34,7 +34,7 @@ public class EfCoreTenantInitializationStore : ITenantInitializationStore
         {
             // Atomically transition Pending(0) or Failed(3) -> Initializing(1)
             var rows = await _dbContext.Database.ExecuteSqlRawAsync(
-                "UPDATE Tenants SET InitializationStatus = {0} WHERE Id = {1} AND InitializationStatus IN (0, 3)",
+                "UPDATE \"Tenants\" SET \"InitializationStatus\" = {0} WHERE \"Id\" = {1} AND \"InitializationStatus\" IN (0, 3)",
                 new object[] { (int)TenantInitializationStatus.Initializing, tenantId },
                 cancellationToken);
 
@@ -81,7 +81,7 @@ public class EfCoreTenantInitializationStore : ITenantInitializationStore
         {
             // Atomically transition Pending(0), Initializing(1), or Failed(3) -> Initializing(1)
             var rows = await _dbContext.Database.ExecuteSqlRawAsync(
-                "UPDATE Tenants SET InitializationStatus = {0} WHERE Id = {1} AND InitializationStatus IN (0, 1, 3)",
+                "UPDATE \"Tenants\" SET \"InitializationStatus\" = {0} WHERE \"Id\" = {1} AND \"InitializationStatus\" IN (0, 1, 3)",
                 new object[] { (int)TenantInitializationStatus.Initializing, tenantId },
                 cancellationToken);
 
@@ -148,7 +148,7 @@ public class EfCoreTenantInitializationStore : ITenantInitializationStore
         {
             // Atomically transition Initializing(1) → Failed(3)
             var rows = await _dbContext.Database.ExecuteSqlRawAsync(
-                "UPDATE Tenants SET InitializationStatus = {0}, LastInitializationError = {1} WHERE Id = {2} AND InitializationStatus = 1",
+                "UPDATE \"Tenants\" SET \"InitializationStatus\" = {0}, \"LastInitializationError\" = {1} WHERE \"Id\" = {2} AND \"InitializationStatus\" = 1",
                 new object[] { (int)TenantInitializationStatus.Failed, "manually marked as failed", tenantId },
                 cancellationToken);
 
@@ -207,7 +207,7 @@ public class EfCoreTenantInitializationStore : ITenantInitializationStore
         try
         {
             var rows = await _dbContext.Database.ExecuteSqlRawAsync(
-                "UPDATE Tenants SET InitializationStatus = {0}, InitializedAt = {1}, LastInitializationError = NULL WHERE Id = {2} AND InitializationStatus = {3}",
+                "UPDATE \"Tenants\" SET \"InitializationStatus\" = {0}, \"InitializedAt\" = {1}, \"LastInitializationError\" = NULL WHERE \"Id\" = {2} AND \"InitializationStatus\" = {3}",
                 new object[] { (int)TenantInitializationStatus.Initialized, DateTime.UtcNow, tenantId, (int)TenantInitializationStatus.Initializing },
                 cancellationToken);
 
@@ -243,7 +243,7 @@ public class EfCoreTenantInitializationStore : ITenantInitializationStore
         try
         {
             var rows = await _dbContext.Database.ExecuteSqlRawAsync(
-                "UPDATE Tenants SET InitializationStatus = {0}, LastInitializationError = {1} WHERE Id = {2} AND InitializationStatus = {3}",
+                "UPDATE \"Tenants\" SET \"InitializationStatus\" = {0}, \"LastInitializationError\" = {1} WHERE \"Id\" = {2} AND \"InitializationStatus\" = {3}",
                 new object[] { (int)TenantInitializationStatus.Failed, sanitizedError, tenantId, (int)TenantInitializationStatus.Initializing },
                 cancellationToken);
 

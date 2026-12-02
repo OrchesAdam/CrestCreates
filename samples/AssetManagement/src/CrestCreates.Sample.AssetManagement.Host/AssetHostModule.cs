@@ -12,6 +12,7 @@ using CrestCreates.AuditLogging.Middlewares;
 using CrestCreates.Capability;
 using CrestCreates.Capability.Abstractions;
 using CrestCreates.Capability.Middleware;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Shared.Permissions;
 using CrestCreates.DynamicApi;
 using CrestCreates.EventBus.Abstractions;
@@ -146,6 +147,9 @@ internal sealed class AssetHostModule : ModuleBase
         services.AddMultiTenancy();
         services.AddInMemoryTenantProvider();
         services.AddDataFilterServices();
+        // Register before AddCrestAuthorization so its TryAdd default (role-repository backed) never
+        // lands a descriptor this host cannot satisfy.
+        services.AddScoped<IPermissionRoleResolver, AssetPermissionRoleResolver>();
         services.AddCrestAuthorization();
         services.AddAccountability(options => options.RequireAtLeastOneSink = true);
         services.AddRuntimePersistence();
@@ -257,13 +261,27 @@ internal sealed class AssetHostModule : ModuleBase
             AssetPermissions.Assets.RequestMaintenance,
             AssetPermissions.Assets.CompleteMaintenance
         });
-        foreach (var permission in userPermissions)
-            await manager.GrantAsync(new PermissionGrantInfo { PermissionName = permission, ProviderType = PermissionGrantProviderType.Role, ProviderKey = "asset-user", Scope = PermissionGrantScope.Global });
-        foreach (var permission in managerPermissions)
-            await manager.GrantAsync(new PermissionGrantInfo { PermissionName = permission, ProviderType = PermissionGrantProviderType.Role, ProviderKey = "asset-manager", Scope = PermissionGrantScope.Global });
-        foreach (var permission in userPermissions.Concat(new[] { AssetPermissions.Assets.CompleteMaintenance, AssetPermissions.Assets.ReleaseProduction }))
-            await manager.GrantAsync(new PermissionGrantInfo { PermissionName = permission, ProviderType = PermissionGrantProviderType.Role, ProviderKey = ProductionRelease.AssetProductionDescriptors.QualityRole, Scope = PermissionGrantScope.Global });
-        foreach (var permission in userPermissions)
-            await manager.GrantAsync(new PermissionGrantInfo { PermissionName = permission, ProviderType = PermissionGrantProviderType.Role, ProviderKey = ProductionRelease.AssetProductionDescriptors.MesEvidenceRole, Scope = PermissionGrantScope.Global });
+        await GrantToRoleAsync(manager, AssetPermissionRoleResolver.AssetUserRole, userPermissions);
+        await GrantToRoleAsync(manager, AssetPermissionRoleResolver.AssetManagerRole, managerPermissions);
+        await GrantToRoleAsync(manager, AssetPermissionRoleResolver.QualityRole,
+            userPermissions.Concat(new[] { AssetPermissions.Assets.CompleteMaintenance, AssetPermissions.Assets.ReleaseProduction }));
+        await GrantToRoleAsync(manager, AssetPermissionRoleResolver.MesEvidenceRole, userPermissions);
+    }
+
+    private static async Task GrantToRoleAsync(
+        IPermissionGrantManager manager,
+        RoleId roleId,
+        IEnumerable<string> permissions)
+    {
+        var subject = SubjectRef.ForRole(roleId);
+        foreach (var permission in permissions)
+        {
+            await manager.GrantAsync(new PermissionGrantInfo
+            {
+                PermissionName = new PermissionName(permission),
+                Subject = subject,
+                Scope = PermissionGrantScope.Global
+            });
+        }
     }
 }

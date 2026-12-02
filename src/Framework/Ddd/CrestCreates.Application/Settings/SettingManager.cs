@@ -124,6 +124,7 @@ public class SettingManager : ISettingManager
         var normalizedTenantId = NormalizeTenantId(scope, tenantId);
 
         _settingValueTypeConverter.Validate(value, definition.ValueType, definition.Name);
+        EnsureRange(definition, value);
 
         var existing = await _settingRepository.FindAsync(
             definition.Name,
@@ -214,6 +215,23 @@ public class SettingManager : ISettingManager
             normalizedProviderKey,
             normalizedTenantId,
             cancellationToken);
+    }
+
+    private void EnsureRange(SettingDefinition definition, string? value)
+    {
+        if (definition.ValueType != SettingValueType.Int ||
+            (definition.Minimum is null && definition.Maximum is null) ||
+            value is null)
+        {
+            return;
+        }
+
+        var parsed = _settingValueTypeConverter.ConvertTo<int?>(value, definition.ValueType);
+        if (parsed < definition.Minimum || parsed > definition.Maximum)
+        {
+            throw new InvalidOperationException(
+                $"设置 '{definition.Name}' 的值必须在 {definition.Minimum?.ToString() ?? "不限"} 到 {definition.Maximum?.ToString() ?? "不限"} 之间");
+        }
     }
 
     private CrestCreates.Domain.Shared.Settings.SettingDefinition EnsureDefinitionExists(string name)

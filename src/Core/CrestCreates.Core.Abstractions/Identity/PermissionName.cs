@@ -9,7 +9,9 @@ public readonly record struct PermissionName
     public PermissionName(string value)
         => Value = string.IsNullOrWhiteSpace(value)
             ? throw new ArgumentException("Permission name cannot be empty.", nameof(value))
-            : value;
+            : value.Trim();
+
+    public static PermissionName Parse(string value) => new(value);
 
     public string RequireValue()
         => string.IsNullOrWhiteSpace(Value)
@@ -19,4 +21,6 @@ public readonly record struct PermissionName
     public override string ToString() => Value ?? string.Empty;
 
     public static implicit operator string(PermissionName name) => name.Value ?? string.Empty;
+
+    public static implicit operator PermissionName(string value) => new(value);
 }

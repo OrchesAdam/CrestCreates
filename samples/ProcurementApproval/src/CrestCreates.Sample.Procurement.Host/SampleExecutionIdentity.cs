@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using CrestCreates.Agent.Abstractions;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.MultiTenancy.Abstract;
 
 namespace CrestCreates.Sample.Procurement.Host;
@@ -83,21 +84,27 @@ public sealed class SampleExecutionIdentity : ICurrentUser, ITenantContext, IAge
 
 public sealed class SamplePermissionChecker(ICurrentUser currentUser) : IPermissionChecker
 {
-    public Task<bool> IsGrantedAsync(string permissionName)
-        => Task.FromResult(IsGranted(permissionName));
+    public Task<bool> IsGrantedAsync(PermissionName permissionName)
+        => Task.FromResult(IsGranted(permissionName.RequireValue()));
 
-    public Task<bool> IsGrantedAsync(ClaimsPrincipal principal, string permissionName)
-        => Task.FromResult(IsGranted(principal, permissionName));
+    public Task<bool> IsGrantedAsync(ClaimsPrincipal principal, PermissionName permissionName)
+        => Task.FromResult(IsGranted(principal, permissionName.RequireValue()));
 
-    public Task<MultiplePermissionGrantResult> IsGrantedAsync(string[] permissionNames)
+    public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames)
         => Task.FromResult(new MultiplePermissionGrantResult(
-            permissionNames.ToDictionary(name => name, IsGranted, StringComparer.Ordinal)));
+            permissionNames
+                .Distinct()
+                .ToDictionary(name => name, name => IsGranted(name.RequireValue()))));
 
-    public Task<MultiplePermissionGrantResult> IsGrantedAsync(ClaimsPrincipal principal, string[] permissionNames)
+    public Task<MultiplePermissionGrantResult> IsGrantedAsync(
+        ClaimsPrincipal principal,
+        IReadOnlyCollection<PermissionName> permissionNames)
         => Task.FromResult(new MultiplePermissionGrantResult(
-            permissionNames.ToDictionary(name => name, name => IsGranted(principal, name), StringComparer.Ordinal)));
+            permissionNames
+                .Distinct()
+                .ToDictionary(name => name, name => IsGranted(principal, name.RequireValue()))));
 
-    public async Task CheckAsync(string permissionName)
+    public async Task CheckAsync(PermissionName permissionName)
     {
         if (!await IsGrantedAsync(permissionName).ConfigureAwait(false))
             throw new UnauthorizedAccessException($"Permission '{permissionName}' is required.");

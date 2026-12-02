@@ -10,6 +10,7 @@ using CrestCreates.Infrastructure.Authorization;
 using CrestCreates.MultiTenancy;
 using CrestCreates.MultiTenancy.Abstract;
 using CrestCreates.MultiTenancy.Middleware;
+using CrestCreates.MultiTenancy.Providers;
 using CrestCreates.MultiTenancy.Resolvers;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
@@ -174,6 +175,35 @@ public class TenantIdentityDirectoryResolutionTests : IDisposable
 
         context.Response.StatusCode.Should().Be(200);
         currentTenant.Id.Should().BeNull("the frame is restored on exit");
+    }
+
+    [Fact]
+    public async Task RepositoryProvider_DirectoryLookupUsesHostFrameAndRestoresCallerFrame()
+    {
+        var directoryTenant = Active(Guid.NewGuid(), "directory-tenant");
+        var repository = new Mock<ITenantRepository>();
+        repository.Setup(value => value.FindByIdAsync(directoryTenant.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(directoryTenant);
+        string? observedTenantId = null;
+        var services = new ServiceCollection();
+        services.AddSingleton<ICurrentTenant, CurrentTenant>();
+        services.AddSingleton<ITenantRepository>(serviceProvider =>
+        {
+            observedTenantId = serviceProvider.GetRequiredService<ICurrentTenant>().Id;
+            return repository.Object;
+        });
+        services.AddSingleton<ITenantProvider, RepositoryTenantProvider>();
+        services.AddLogging();
+        using var provider = services.BuildServiceProvider();
+        var currentTenant = provider.GetRequiredService<ICurrentTenant>();
+        using var callerFrame = currentTenant.Change(new TenantInfo("caller-tenant", "caller", null));
+
+        var result = await provider.GetRequiredService<ITenantProvider>()
+            .GetTenantAsync(directoryTenant.Id.ToString());
+
+        result!.Id.Should().Be(directoryTenant.Id.ToString());
+        observedTenantId.Should().BeNull("the tenant directory must never be read through the caller's tenant database");
+        currentTenant.Id.Should().Be("caller-tenant", "the caller frame must be restored after the lookup");
     }
 
     private System.Collections.Generic.IReadOnlyList<string> IdentitySlots(TenantResolutionResult resolution)

@@ -30,6 +30,8 @@ namespace CrestCreates.IntegrationTests;
 
 public sealed class ErpManagementWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    private const string FixtureAdminPassword = "Admin123!";
+
     private readonly string _externalPostgres = ExternalTestServices.RequiredConnectionString(
         "CREST_ERP_TEST_PG_CONNECTION", "PostgreSQL 16");
     private readonly string _externalRabbit = ExternalTestServices.RequiredConnectionString(
@@ -209,7 +211,7 @@ public sealed class ErpManagementWebApplicationFactory : WebApplicationFactory<P
                 ["SeedIdentity:RoleName"] = "Administrators",
                 ["SeedIdentity:UserName"] = "admin",
                 ["SeedIdentity:Email"] = "admin@example.test",
-                ["SeedIdentity:Password"] = "Admin123!",
+                ["SeedIdentity:Password"] = FixtureAdminPassword,
                 ["CrestLogging:EnableFile"] = "false",
                 ["AuditLogging:IsEnabledForGetRequests"] = "true"
             }));

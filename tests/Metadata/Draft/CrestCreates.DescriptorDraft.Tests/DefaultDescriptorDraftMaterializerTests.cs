@@ -2,7 +2,9 @@ using CrestCreates.DescriptorDraft;
 using CrestCreates.DescriptorDraft.Abstractions;
 using CrestCreates.Event.Abstractions;
 using CrestCreates.Form.Abstractions;
+using CrestCreates.Metadata;
 using CrestCreates.Metadata.Abstractions;
+using CrestCreates.Metadata.Abstractions.DescriptorCapability;
 using CrestCreates.Schema.Abstractions;
 using FluentAssertions;
 using Xunit;
@@ -35,6 +37,31 @@ public class DefaultDescriptorDraftMaterializerTests
         r.IsMaterialized.Should().BeTrue();
         r.ProposedInventory.Should().HaveCount(1);
         r.ProposedInventory[0].Id.Should().Be("schema1");
+    }
+
+    [Fact]
+    public void Create_Preserves_Capability_Contract_In_Proposed_Inventory()
+    {
+        var descriptor = new CapabilityDescriptor
+        {
+            Id = "ticket",
+            Name = "Ticket",
+            Version = 1,
+            ContextRequirement = CapabilityContextRequirement.Tenant,
+            IdentityRequirement = CapabilityIdentityRequirement.Authenticated,
+            ProjectionKind = CapabilityProjectionKind.AppServiceCompatibility
+        };
+        var draft = CreateCreateDraft() with
+        {
+            DescriptorKind = DescriptorKind.Capability,
+            DescriptorId = descriptor.Id,
+            Payload = new CapabilityDescriptorDraftPayload(descriptor)
+        };
+
+        var result = new DefaultDescriptorDraftMaterializer().Materialize(draft, Empty);
+
+        result.IsMaterialized.Should().BeTrue();
+        result.ProposedInventory.Should().ContainSingle().Which.Should().BeEquivalentTo(descriptor);
     }
 
     [Fact] public void Create_Fails_On_Existing()

@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CrestCreates.MultiTenancy.Abstract;
 using CrestCreates.Web;
+using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -248,7 +249,7 @@ public class OpenIddictConfigurationTests
         applications.Setup(x => x.CreateAsync(It.IsAny<OpenIddictApplicationDescriptor>(), It.IsAny<CancellationToken>()))
             .Callback<OpenIddictApplicationDescriptor, CancellationToken>((d, _) => descriptor = d).ReturnsAsync(new object());
         var seeder = new HostOpenIddictDataSeeder(applications.Object, scopes.Object, NullLogger<HostOpenIddictDataSeeder>.Instance,
-            new OpenIddictServerOptions { EnableDevelopmentPublicPasswordClient = enabled }, builder.Environment);
+            Options.Create(new OpenIddictServerOptions { EnableDevelopmentPublicPasswordClient = enabled }), builder.Environment);
         await seeder.SeedAsync();
         Assert.Equal(created, descriptor is not null);
         if (descriptor is not null)
@@ -266,7 +267,7 @@ public class OpenIddictConfigurationTests
         var applications = new Mock<IOpenIddictApplicationManager>(MockBehavior.Strict);
         var scopes = new Mock<IOpenIddictScopeManager>(MockBehavior.Strict);
         var seeder = new HostOpenIddictDataSeeder(applications.Object, scopes.Object, NullLogger<HostOpenIddictDataSeeder>.Instance,
-            new OpenIddictServerOptions { EnableDevelopmentPublicPasswordClient = true }, builder.Environment);
+            Options.Create(new OpenIddictServerOptions { EnableDevelopmentPublicPasswordClient = true }), builder.Environment);
         await Assert.ThrowsAsync<InvalidOperationException>(() => seeder.SeedAsync());
         applications.VerifyNoOtherCalls();
         scopes.VerifyNoOtherCalls();
@@ -279,5 +280,136 @@ public class OpenIddictConfigurationTests
         builder.Services.AddOpenIddictServer();
         using var provider = builder.Services.BuildServiceProvider();
         Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<IOptionsMonitor<ServerOptions>>().CurrentValue);
+    }
+
+    [Theory]
+    [InlineData("EnableDevelopmentEphemeralKeys")]
+    [InlineData("EnableDevelopmentPublicPasswordClient")]
+    [InlineData("EnableDevelopmentHttpTransport")]
+    [InlineData("EnableAuthorizationCodeFlow")]
+    [InlineData("EnableClientCredentialsFlow")]
+    [InlineData("EnablePasswordFlow")]
+    [InlineData("EnableRefreshTokenFlow")]
+    [InlineData("AccessTokenLifetimeMinutes")]
+    [InlineData("RefreshTokenLifetimeDays")]
+    public void Platform_rejects_explicit_whitespace_openiddict_values_when_options_are_resolved(string key)
+    {
+        foreach (var value in new[] { "", " ", "\t\r\n" })
+        {
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Development });
+            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [$"OpenIddict:{key}"] = value
+            });
+
+            var register = () => builder.AddCrestWeb();
+            register.Should().NotThrow("OpenIddict option validation remains deferred to options resolution");
+            using var provider = builder.Services.BuildServiceProvider();
+
+            var resolve = () => provider.GetRequiredService<IOptionsMonitor<ServerOptions>>().CurrentValue;
+            resolve.Should().Throw<InvalidOperationException>()
+                .WithMessage($"*Configuration key 'OpenIddict:{key}' contains an invalid value.*");
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PostConfigure_cannot_bypass_final_lifetime_validation(bool accessToken)
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Development });
+        builder.Services.AddOpenIddictServer(o => o.EnableDevelopmentEphemeralKeys = true);
+        builder.Services.PostConfigure<ServerOptions>(o =>
+        {
+            if (accessToken) o.AccessTokenLifetime = TimeSpan.Zero;
+            else o.RefreshTokenLifetime = TimeSpan.Zero;
+        });
+        using var provider = builder.Services.BuildServiceProvider();
+
+        var exception = Assert.Throws<OptionsValidationException>(
+            () => provider.GetRequiredService<IOptionsMonitor<ServerOptions>>().CurrentValue);
+
+        exception.Failures.Should().Contain(failure => failure.Contains(
+            accessToken ? "OpenIddict:AccessTokenLifetimeMinutes" : "OpenIddict:RefreshTokenLifetimeDays"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PostConfigure_lifetime_overflow_names_the_configuration_key(bool accessToken)
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Development });
+        builder.Services.AddOpenIddictServer(o => o.EnableDevelopmentEphemeralKeys = true);
+        builder.Services.PostConfigure<ServerOptions>(o =>
+        {
+            if (accessToken) o.AccessTokenLifetime = TimeSpan.MaxValue;
+            else o.RefreshTokenLifetime = TimeSpan.MaxValue;
+        });
+        using var provider = builder.Services.BuildServiceProvider();
+
+        var exception = Assert.Throws<OptionsValidationException>(
+            () => provider.GetRequiredService<IOptionsMonitor<ServerOptions>>().CurrentValue);
+
+        exception.Failures.Should().Contain(failure => failure.Contains(
+            accessToken ? "OpenIddict:AccessTokenLifetimeMinutes" : "OpenIddict:RefreshTokenLifetimeDays"));
+        exception.Failures.Should().Contain(failure => failure.Contains("overflow"));
+    }
+
+    [Theory]
+    [InlineData("https://issuer.example.test/#fragment")]
+    [InlineData("https://issuer.example.test/?query=1")]
+    [InlineData("http://issuer.example.test/")]
+    public void PostConfigure_cannot_bypass_final_issuer_validation(string issuer)
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Development });
+        builder.Services.AddOpenIddictServer(o =>
+        {
+            o.EnableDevelopmentEphemeralKeys = true;
+            o.Issuer = "https://issuer.example.test/";
+        });
+        builder.Services.PostConfigure<ServerOptions>(o => o.Issuer = new Uri(issuer));
+        using var provider = builder.Services.BuildServiceProvider();
+
+        var exception = Assert.Throws<OptionsValidationException>(
+            () => provider.GetRequiredService<IOptionsMonitor<ServerOptions>>().CurrentValue);
+
+        exception.Failures.Should().Contain(failure => failure.Contains("OpenIddict:Issuer"));
+    }
+
+    [Fact]
+    public void Preflight_validates_final_transport_options_without_waiting_for_run()
+    {
+        using var rsa = RSA.Create(2048);
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
+        builder.Services.AddOpenIddictServer(o =>
+        {
+            o.SigningKeys.Add(new Microsoft.IdentityModel.Tokens.RsaSecurityKey(rsa));
+            o.EncryptionKeys.Add(new Microsoft.IdentityModel.Tokens.RsaSecurityKey(rsa));
+        });
+        builder.Services.PostConfigure<global::OpenIddict.Server.AspNetCore.OpenIddictServerAspNetCoreOptions>(
+            o => o.DisableTransportSecurityRequirement = true);
+        using var provider = builder.Services.BuildServiceProvider();
+
+        var exception = Assert.Throws<OptionsValidationException>(
+            () => provider.ValidateOpenIddictServerConfiguration());
+
+        exception.Failures.Should().Contain(failure => failure.Contains("OpenIddict:EnableDevelopmentHttpTransport"));
+    }
+
+    [Fact]
+    public void Preflight_returns_the_final_server_options_when_configuration_is_valid()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Development });
+        builder.Services.AddOpenIddictServer(o =>
+        {
+            o.EnableDevelopmentEphemeralKeys = true;
+            o.Issuer = "https://preflight.example.test/";
+        });
+        using var provider = builder.Services.BuildServiceProvider();
+
+        var server = provider.ValidateOpenIddictServerConfiguration();
+
+        server.Issuer.Should().Be(new Uri("https://preflight.example.test/"));
+        server.AccessTokenLifetime.Should().Be(TimeSpan.FromMinutes(60));
     }
 }

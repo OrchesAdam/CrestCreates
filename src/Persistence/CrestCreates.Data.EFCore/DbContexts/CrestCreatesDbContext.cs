@@ -36,7 +36,6 @@ namespace CrestCreates.Data.EFCore.DbContexts
         }
 
         // DbSet properties for your entities
-        public DbSet<Permission> Permissions { get; set; }
         public DbSet<PermissionGrant> PermissionGrants { get; set; }
         public DbSet<User> Users { get; set; }
         public DbSet<Role> Roles { get; set; }
@@ -54,21 +53,6 @@ namespace CrestCreates.Data.EFCore.DbContexts
         {
             base.OnModelCreating(modelBuilder);
 
-            // Configure Product entity
-            modelBuilder.Entity<Permission>(entity =>
-            {
-                entity.ToTable("Permissions");
-
-                entity.HasKey(e => e.Id);
-                entity.Property(e => e.Id).ValueGeneratedNever();
-                entity.Property(e => e.Name).IsRequired().HasMaxLength(256);
-                entity.Property(e => e.DisplayName).HasMaxLength(256);
-                entity.Property(e => e.GroupName).HasMaxLength(128);
-                entity.Property(e => e.IsEnabled).IsRequired();
-
-                entity.HasIndex(e => e.Name).IsUnique();
-            });
-
             modelBuilder.Entity<PermissionGrant>(entity =>
             {
                 entity.ToTable("PermissionGrants");
@@ -80,6 +64,7 @@ namespace CrestCreates.Data.EFCore.DbContexts
                 entity.Property(e => e.ProviderKey).IsRequired().HasMaxLength(128);
                 entity.Property(e => e.Scope).HasConversion<int>().IsRequired();
                 entity.Property(e => e.TenantId).HasMaxLength(64);
+                entity.Property(e => e.ExpiresAt);
 
                 entity.HasIndex(e => new
                 {

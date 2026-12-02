@@ -153,6 +153,8 @@ internal sealed class PostgreSqlCapabilityDescriptor
     public List<string> Permissions { get; init; } = new();
     public CapabilityRiskLevel RiskLevel { get; init; }
     public CapabilityProjectionKind ProjectionKind { get; init; }
+    public CapabilityContextRequirement ContextRequirement { get; init; } = CapabilityContextRequirement.Host;
+    public CapabilityIdentityRequirement IdentityRequirement { get; init; } = CapabilityIdentityRequirement.None;
 }
 
 internal sealed class PostgreSqlEventReference
@@ -515,7 +517,9 @@ internal static class PostgreSqlControlPlaneReferenceDataJsonCodec
         OutputSchema = ToReference(descriptor.OutputSchema),
         Permissions = descriptor.Permissions.ToList(),
         RiskLevel = descriptor.RiskLevel,
-        ProjectionKind = descriptor.ProjectionKind
+        ProjectionKind = descriptor.ProjectionKind,
+        ContextRequirement = descriptor.ContextRequirement,
+        IdentityRequirement = descriptor.IdentityRequirement
     };
 
     private static CapabilityDescriptor ToCapability(PostgreSqlCapabilityDescriptor? descriptor)
@@ -548,7 +552,9 @@ internal static class PostgreSqlControlPlaneReferenceDataJsonCodec
             OutputSchema = ToNullableSchemaReference(value.OutputSchema),
             Permissions = value.Permissions.ToArray(),
             RiskLevel = value.RiskLevel,
-            ProjectionKind = value.ProjectionKind
+            ProjectionKind = value.ProjectionKind,
+            ContextRequirement = value.ContextRequirement,
+            IdentityRequirement = value.IdentityRequirement
         };
     }
 

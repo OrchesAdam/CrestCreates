@@ -12,6 +12,7 @@ using CrestCreates.Domain.Shared.DataFilter;
 using SaaSHelpdesk.Application.Contracts.DTOs;
 using SaaSHelpdesk.Application.Contracts.Interfaces;
 using SaaSHelpdesk.Domain.Entities;
+using SaaSHelpdesk.Domain.Shared.Permissions;
 
 namespace SaaSHelpdesk.Application.Services;
 
@@ -32,6 +33,12 @@ public class KnowledgeBaseAppService : CrestAppServiceBase<KnowledgeBaseArticle,
         : base(repository, serviceProvider, currentUser, dataPermissionFilter, permissionChecker)
     {
     }
+
+    protected override string CreatePermissionName => HelpdeskPermissions.KnowledgeBase.Create;
+    protected override string UpdatePermissionName => HelpdeskPermissions.KnowledgeBase.Update;
+    protected override string DeletePermissionName => HelpdeskPermissions.KnowledgeBase.Delete;
+    protected override string ReadPermissionName => HelpdeskPermissions.KnowledgeBase.Get;
+    protected override string SearchPermissionName => HelpdeskPermissions.KnowledgeBase.Search;
 
     protected override KnowledgeBaseArticle MapToEntity(CreateKnowledgeBaseArticleDto dto)
     {
@@ -69,6 +76,7 @@ public class KnowledgeBaseAppService : CrestAppServiceBase<KnowledgeBaseArticle,
     [UnitOfWorkMo]
     public async Task<KnowledgeBaseArticleDto> PublishAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        await CheckPermissionAsync(HelpdeskPermissions.KnowledgeBase.Publish, cancellationToken);
         var article = await Repository.GetAsync(id, cancellationToken);
         if (article == null)
             throw new KeyNotFoundException($"KnowledgeBaseArticle with id {id} not found.");
@@ -80,6 +88,7 @@ public class KnowledgeBaseAppService : CrestAppServiceBase<KnowledgeBaseArticle,
     [UnitOfWorkMo]
     public async Task<KnowledgeBaseArticleDto> UnpublishAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        await CheckPermissionAsync(HelpdeskPermissions.KnowledgeBase.Publish, cancellationToken);
         var article = await Repository.GetAsync(id, cancellationToken);
         if (article == null)
             throw new KeyNotFoundException($"KnowledgeBaseArticle with id {id} not found.");
@@ -91,8 +100,9 @@ public class KnowledgeBaseAppService : CrestAppServiceBase<KnowledgeBaseArticle,
     [UnitOfWorkMo]
     public async Task<KnowledgeBaseArticleDto> IncrementViewCountAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        await CheckPermissionAsync(HelpdeskPermissions.KnowledgeBase.Search, cancellationToken);
         var article = await Repository.GetAsync(id, cancellationToken);
-        if (article == null)
+        if (article == null || !article.IsPublished)
             throw new KeyNotFoundException($"KnowledgeBaseArticle with id {id} not found.");
         article.IncrementViewCount();
         await Repository.UpdateAsync(article, cancellationToken);
@@ -101,6 +111,7 @@ public class KnowledgeBaseAppService : CrestAppServiceBase<KnowledgeBaseArticle,
 
     public async Task<List<KnowledgeBaseArticleDto>> SearchAsync(string keyword, CancellationToken cancellationToken = default)
     {
+        await CheckPermissionAsync(HelpdeskPermissions.KnowledgeBase.Search, cancellationToken);
         if (string.IsNullOrWhiteSpace(keyword))
         {
             return new List<KnowledgeBaseArticleDto>();
@@ -121,6 +132,7 @@ public class KnowledgeBaseAppService : CrestAppServiceBase<KnowledgeBaseArticle,
 
     public async Task<List<KnowledgeBaseArticleDto>> GetPopularAsync(int? count = 10, CancellationToken cancellationToken = default)
     {
+        await CheckPermissionAsync(HelpdeskPermissions.KnowledgeBase.Search, cancellationToken);
         var take = count ?? 0;
         if (take <= 0)
         {

@@ -1,6 +1,9 @@
 using CrestCreates.Logging.Options;
-using Microsoft.Extensions.Configuration;
+using CrestCreates.Logging.Sinks;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Serilog;
 using Serilog.Events;
 using Serilog.Sinks.MSSqlServer;
@@ -11,37 +14,45 @@ public static class CrestLoggingHostBuilderExtensions
 {
     public static IHostBuilder UseCrestSerilog(this IHostBuilder hostBuilder)
     {
-        return hostBuilder.UseSerilog((context, _, loggerConfiguration) =>
+        hostBuilder.ConfigureServices(services =>
         {
-            var options = BuildOptions(context.Configuration, context.HostingEnvironment.ApplicationName);
-            ConfigureLogger(loggerConfiguration, options, context.HostingEnvironment.EnvironmentName);
+            services.AddCrestLoggingHostDefaults();
+            services.TryAddSingleton<CrestSqlServerSinkActivation>();
+            services.TryAddSingleton<ICrestLoggingReadiness>(
+                serviceProvider => serviceProvider.GetRequiredService<CrestSqlServerSinkActivation>());
+            services.AddHostedService<CrestSqlServerSinkActivationHostedService>();
         });
-    }
 
-    internal static CrestLoggingOptions BuildOptions(IConfiguration configuration, string? applicationName = null)
-    {
-        var options = new CrestLoggingOptions();
-        configuration.GetSection(CrestLoggingOptions.SectionName).Bind(options);
-
-        if (string.IsNullOrWhiteSpace(options.ApplicationName))
+        return hostBuilder.UseSerilog((context, services, loggerConfiguration) =>
         {
-            options.ApplicationName = applicationName;
-        }
-
-        return options;
+            var options = services.GetRequiredService<IOptionsMonitor<CrestLoggingOptions>>().CurrentValue;
+            ConfigureLogger(
+                loggerConfiguration,
+                options,
+                context.HostingEnvironment.EnvironmentName,
+                services.GetRequiredService<CrestSqlServerSinkActivation>(),
+                context.HostingEnvironment.ApplicationName);
+        });
     }
 
     internal static LoggerConfiguration ConfigureLogger(
         LoggerConfiguration loggerConfiguration,
         CrestLoggingOptions options,
-        string? environmentName = null)
+        string? environmentName = null,
+        CrestSqlServerSinkActivation? sqlServerActivation = null,
+        string? applicationName = null)
     {
+        options.ValidateSinkConfiguration();
+        var configuredApplicationName = string.IsNullOrWhiteSpace(options.ApplicationName)
+            ? applicationName ?? AppDomain.CurrentDomain.FriendlyName
+            : options.ApplicationName;
+
         loggerConfiguration
             .MinimumLevel.Is(ConvertLogLevel(options.MinimumLevel))
             .Enrich.FromLogContext()
             .Enrich.WithMachineName()
             .Enrich.WithThreadId()
-            .Enrich.WithProperty("Application", options.ApplicationName ?? AppDomain.CurrentDomain.FriendlyName)
+            .Enrich.WithProperty("Application", configuredApplicationName)
             .Enrich.WithProperty("Environment", environmentName ?? string.Empty);
 
         foreach (var item in options.Overrides)
@@ -52,8 +63,7 @@ public static class CrestLoggingHostBuilderExtensions
         if (options.EnableConsole)
         {
             loggerConfiguration.WriteTo.Console(
-                outputTemplate: options.OutputTemplate,
-                restrictedToMinimumLevel: ConvertLogLevel(options.MinimumLevel));
+                outputTemplate: options.OutputTemplate);
         }
 
         if (options.EnableFile)
@@ -63,31 +73,46 @@ public static class CrestLoggingHostBuilderExtensions
                 rollingInterval: RollingInterval.Day,
                 fileSizeLimitBytes: options.FileSizeLimitBytes,
                 retainedFileCountLimit: options.RetainedFileCountLimit,
-                outputTemplate: options.OutputTemplate,
-                restrictedToMinimumLevel: ConvertLogLevel(options.MinimumLevel));
+                outputTemplate: options.OutputTemplate);
         }
 
-        if (options.EnableSeq && !string.IsNullOrWhiteSpace(options.SeqServerUrl))
+        if (options.EnableSeq)
         {
             loggerConfiguration.WriteTo.Seq(
-                serverUrl: options.SeqServerUrl,
-                apiKey: options.SeqApiKey,
-                restrictedToMinimumLevel: ConvertLogLevel(options.MinimumLevel));
+                serverUrl: options.SeqServerUrl!,
+                apiKey: options.SeqApiKey);
         }
 
-        if (options.EnableSqlServer && !string.IsNullOrWhiteSpace(options.SqlServerConnectionString))
+        if (options.EnableSqlServer)
         {
-            loggerConfiguration.WriteTo.MSSqlServer(
-                connectionString: options.SqlServerConnectionString,
-                sinkOptions: new MSSqlServerSinkOptions
-                {
-                    TableName = options.SqlServerTableName,
-                    AutoCreateSqlTable = true
-                },
-                restrictedToMinimumLevel: ConvertLogLevel(options.MinimumLevel));
+            if (sqlServerActivation is null)
+            {
+                throw new InvalidOperationException(
+                    $"{CrestLoggingOptions.SectionName}:{nameof(options.EnableSqlServer)} requires the host sink activation service registered by {nameof(UseCrestSerilog)}.");
+            }
+
+            var sink = new DeferredSqlServerSink();
+            var connectionString = options.SqlServerConnectionString!;
+            var sinkOptions = CreateSqlServerSinkOptions(options);
+            sqlServerActivation.Attach(sink, () => new LoggerConfiguration()
+                .MinimumLevel.Verbose()
+                .WriteTo.MSSqlServer(connectionString: connectionString, sinkOptions: sinkOptions)
+                .CreateLogger());
+            loggerConfiguration.WriteTo.Sink(sink);
         }
 
         return loggerConfiguration;
+    }
+
+    internal static MSSqlServerSinkOptions CreateSqlServerSinkOptions(CrestLoggingOptions options)
+    {
+        return new MSSqlServerSinkOptions
+        {
+            TableName = options.SqlServerTableName,
+            // DDL runs when the activation service builds the real sink after host
+            // validation has passed, never during logger construction.
+            AutoCreateSqlTable = true
+        };
     }
 
     internal static LogEventLevel ConvertLogLevel(Microsoft.Extensions.Logging.LogLevel logLevel)
