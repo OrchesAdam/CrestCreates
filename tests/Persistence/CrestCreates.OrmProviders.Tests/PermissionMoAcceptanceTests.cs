@@ -166,14 +166,7 @@ public class PermissionMoAcceptanceTests
     {
         public Task<bool> IsGrantedAsync(PermissionName permissionName) => Task.FromResult(false);
 
-        public Task<bool> IsGrantedAsync(ClaimsPrincipal principal, PermissionName permissionName)
-            => Task.FromResult(false);
-
         public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames)
-            => Task.FromResult(new MultiplePermissionGrantResult(new Dictionary<PermissionName, bool>()));
-
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(
-            ClaimsPrincipal principal, IReadOnlyCollection<PermissionName> permissionNames)
             => Task.FromResult(new MultiplePermissionGrantResult(new Dictionary<PermissionName, bool>()));
 
         public async Task CheckAsync(PermissionName permissionName)
@@ -187,14 +180,7 @@ public class PermissionMoAcceptanceTests
     {
         public Task<bool> IsGrantedAsync(PermissionName permissionName) => Task.FromResult(false);
 
-        public Task<bool> IsGrantedAsync(ClaimsPrincipal principal, PermissionName permissionName)
-            => Task.FromResult(false);
-
         public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames)
-            => Task.FromResult(new MultiplePermissionGrantResult(new Dictionary<PermissionName, bool>()));
-
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(
-            ClaimsPrincipal principal, IReadOnlyCollection<PermissionName> permissionNames)
             => Task.FromResult(new MultiplePermissionGrantResult(new Dictionary<PermissionName, bool>()));
 
         public async Task CheckAsync(PermissionName permissionName)
@@ -218,14 +204,7 @@ public class PermissionMoAcceptanceTests
         public Task<bool> IsGrantedAsync(PermissionName permissionName)
             => Task.FromResult(_granted);
 
-        public Task<bool> IsGrantedAsync(ClaimsPrincipal principal, PermissionName permissionName)
-            => Task.FromResult(_granted);
-
         public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames)
-            => Task.FromResult(BuildResult(permissionNames));
-
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(
-            ClaimsPrincipal principal, IReadOnlyCollection<PermissionName> permissionNames)
             => Task.FromResult(BuildResult(permissionNames));
 
         public Task CheckAsync(PermissionName permissionName)

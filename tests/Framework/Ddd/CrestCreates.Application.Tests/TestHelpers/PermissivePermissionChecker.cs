@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Security.Claims;
 using System.Threading.Tasks;
 using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Core.Abstractions.Identity;
@@ -21,12 +20,8 @@ public static class PermissivePermissionChecker
             .Returns(Task.CompletedTask);
         mock.Setup(checker => checker.IsGrantedAsync(It.IsAny<PermissionName>()))
             .Returns(Task.FromResult(true));
-        mock.Setup(checker => checker.IsGrantedAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<PermissionName>()))
-            .Returns(Task.FromResult(true));
         mock.Setup(checker => checker.IsGrantedAsync(It.IsAny<IReadOnlyCollection<PermissionName>>()))
             .Returns((IReadOnlyCollection<PermissionName> permissionNames) => Task.FromResult(AllGranted(permissionNames)));
-        mock.Setup(checker => checker.IsGrantedAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<IReadOnlyCollection<PermissionName>>()))
-            .Returns((ClaimsPrincipal _, IReadOnlyCollection<PermissionName> permissionNames) => Task.FromResult(AllGranted(permissionNames)));
         return mock.Object;
     }
 

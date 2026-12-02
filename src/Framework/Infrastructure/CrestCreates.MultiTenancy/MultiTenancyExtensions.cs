@@ -206,14 +206,5 @@ namespace CrestCreates.MultiTenancy
             return app.UseMiddleware<MultiTenancyMiddleware>();
         }
 
-        /// <summary>
-        /// 使用租户边界校验中间件
-        /// </summary>
-        public static IApplicationBuilder UseTenantBoundary(this IApplicationBuilder app)
-        {
-            if (app == null) throw new ArgumentNullException(nameof(app));
-
-            return app.UseMiddleware<TenantBoundaryMiddleware>();
-        }
     }
 }

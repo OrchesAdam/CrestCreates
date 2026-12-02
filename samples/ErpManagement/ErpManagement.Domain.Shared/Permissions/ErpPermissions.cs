@@ -9,6 +9,7 @@ public static class ErpPermissions
     public const string ProductionGroup = "ErpProduction";
     public const string FinanceGroup = "ErpFinance";
     public const string IntegrationGroup = "ErpIntegration";
+    public const string ApprovalGroup = "ErpApproval";
 
     public static class Materials
     {

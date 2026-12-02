@@ -18,12 +18,7 @@ public sealed class FixturePermissionChecker : IPermissionChecker
 {
     public Task<bool> IsGrantedAsync(PermissionName permissionName) => Task.FromResult(true);
 
-    public Task<bool> IsGrantedAsync(ClaimsPrincipal principal, PermissionName permissionName) => Task.FromResult(true);
-
     public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames)
-        => Task.FromResult(Granted(permissionNames));
-
-    public Task<MultiplePermissionGrantResult> IsGrantedAsync(ClaimsPrincipal principal, IReadOnlyCollection<PermissionName> permissionNames)
         => Task.FromResult(Granted(permissionNames));
 
     public Task CheckAsync(PermissionName permissionName) => Task.CompletedTask;

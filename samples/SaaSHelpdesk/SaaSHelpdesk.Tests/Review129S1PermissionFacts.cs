@@ -51,7 +51,24 @@ public class Review129S1PermissionFacts : BaseTest
         {
             new Claim(ClaimTypes.NameIdentifier, userId), new Claim("is_super_admin", "false")
         }, "review-fact-control"));
-        using var frame = services.GetRequiredService<ICurrentPrincipalAccessor>().Change(principal);
+        using var principalChange = services.GetRequiredService<ICurrentPrincipalAccessor>().Change(principal);
+        // The execution frame carries the effective permission set; the historical grant row must
+        // surface here exactly like the real admission boundary, and the service gate still demands
+        // the formal definition.
+        var effective = await services.GetRequiredService<IPermissionGrantManager>()
+            .GetEffectivePermissionsAsync(new SubjectId(userId), Array.Empty<RoleId>(), tenantId: null);
+        using var executionFrame = services.GetRequiredService<IExecutionFrameAccessor>()
+            .Change(new ExecutionFrame(
+                isAuthenticated: true,
+                isSuperAdmin: false,
+                subjectId: new SubjectId(userId),
+                tenantId: null,
+                subjectTenantId: null,
+                authenticationProvider: null,
+                roleNames: Array.Empty<string>(),
+                roleIds: Array.Empty<RoleId>(),
+                providerRoleKeys: Array.Empty<ProviderRoleKey>(),
+                permissions: effective));
         (await services.GetRequiredService<IPermissionChecker>().IsGrantedAsync("Ticket.GetAll")).Should().BeTrue();
         Func<Task> invoke = async () => await services.GetRequiredService<SaaSHelpdesk.Application.Contracts.Interfaces.ITicketAppService>().GetAllAsync();
         var denied = await invoke.Should().ThrowAsync<CrestPermissionException>();

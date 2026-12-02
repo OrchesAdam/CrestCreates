@@ -111,18 +111,19 @@ public class TenantIdentityArchitectureTests
     }
 
     [Fact]
-    public void TI_C01s_TenantBoundaryMiddleware_BuildsGuardedIdentityOnBothComparisonSides()
+    public void TI_C01s_ExecutionFrameResolver_BuildsGuardedIdentityOnBothComparisonSides()
     {
         var exits = s_repository.Value.Exits
-            .Where(exit => exit.RelativePath.EndsWith("Middleware/MultiTenancyMiddleware.cs", StringComparison.Ordinal)
+            .Where(exit => exit.RelativePath.EndsWith("Authorization/ExecutionFrameResolver.cs", StringComparison.Ordinal)
                            && exit.PortLabel == "TenantId.From(value) identity factory slot")
             .ToArray();
 
-        // Both operands of the boundary comparison are factory calls, so neither side is a plain identity
-        // member; without the explicit factory port the whole comparison stayed invisible to the guard.
+        // The admission frame decides the boundary from the directory identity record's tenant binding.
+        // Both operands are factory calls, so neither side is a plain identity member; without the
+        // explicit factory port the whole comparison would stay invisible to the guard.
         Assert.True(
             exits.Length >= 2,
-            $"the tenant boundary comparison was not observed as two factory slots (found {exits.Length})");
+            $"the admission boundary comparison was not observed as two factory slots (found {exits.Length})");
         Assert.Contains(exits, exit => exit.TerminalNames.Contains("TenantId", StringComparer.Ordinal));
         Assert.Contains(exits, exit => exit.TerminalNames.Contains("Id", StringComparer.Ordinal));
     }
@@ -1486,20 +1487,20 @@ public class TenantIdentityArchitectureTests
     }
 
     [Fact]
-    public void TI_M11_MiddlewareBoundaryComparison_UserTenantSwappedToName_IsCaught()
+    public void TI_M11_AdmissionBoundaryComparison_UserTenantSwappedToName_IsCaught()
     {
         // The real boundary comparison builds TenantId.From(..) on both sides; a name routed into one operand
         // must be caught even though the operand itself is a factory call, not an identity member.
         var (violations, _) = Mutate(
-            "src/Framework/Infrastructure/CrestCreates.MultiTenancy",
-            "Middleware/MultiTenancyMiddleware.cs",
+            "src/Framework/Infrastructure/CrestCreates.Authorization",
+            "ExecutionFrameResolver.cs",
             text => text.Replace(
-                "TenantId.From(currentUser.TenantId) != TenantId.From(currentTenant.Id)",
-                "TenantId.From(currentTenant.Tenant?.Name) != TenantId.From(currentTenant.Id)"));
+                "var tenantId = TenantId.From(_currentTenant.Id);",
+                "var tenantId = TenantId.From(_currentTenant.Tenant?.Name);"));
 
         Assert.Contains(violations, violation =>
             violation.Rule == TenantIdentityRule.TI003
-            && violation.RelativePath.EndsWith("MultiTenancyMiddleware.cs", StringComparison.Ordinal)
+            && violation.RelativePath.EndsWith("ExecutionFrameResolver.cs", StringComparison.Ordinal)
             && violation.Exit.Contains("identity factory slot", StringComparison.Ordinal));
     }
 

@@ -33,12 +33,10 @@ public class TenantLifecycleIntegrationTests
         var tenantRepositoryMock = new Mock<ITenantRepository>();
         var userRepositoryMock = new Mock<IUserRepository>();
         var roleRepositoryMock = new Mock<IRoleRepository>();
-        var permissionGrantRepositoryMock = new Mock<IPermissionGrantRepository>();
 
         var services = new ServiceCollection();
         services.AddScoped(_ => userRepositoryMock.Object);
         services.AddScoped(_ => roleRepositoryMock.Object);
-        services.AddScoped(_ => permissionGrantRepositoryMock.Object);
         var serviceProvider = services.BuildServiceProvider();
 
         var options = Options.Create(new TenantBootstrapOptions
@@ -46,10 +44,7 @@ public class TenantLifecycleIntegrationTests
             EnableAutoBootstrap = true,
             DefaultAdminUserName = "admin",
             DefaultAdminEmail = "admin@{0}.local",
-            DefaultRoleName = "Default",
-            BootstrapAdminRole = true,
-            BootstrapBasicPermissions = true,
-            BasicPermissions = new[] { "Users.View", "Users.Create" }
+            DefaultRoleName = "Default"
         });
 
         var bootstrapper = new TenantBootstrapper(

@@ -21,11 +21,11 @@ using Xunit.Abstractions;
 namespace CrestCreates.Application.Tests.Permissions;
 
 /// <summary>
-/// B2 性能基线（spec §11/§12）：单请求检查路径（帧解析 + 进程缓存命中/目录评估）与
-/// 撤销失效延迟。以真实 PermissionChecker → PermissionGrantManager → PermissionGrantStore
-/// 组合执行，仅叶子（仓储/角色名解析/主体访问）由测试实现替代；角色名 → RoleId 的仓储
-/// 解析开销不在本基线内（B3 帧承载 RoleId）。预算取宽松上限以拦截数量级回归，
-/// 实测值随环境记录于规格 §16。
+/// B2/B3 性能基线（spec §11/§12）：单请求准入路径（有效权限集解析：进程缓存命中/目录评估，
+/// 随后帧内集合判断）与撤销失效延迟。以真实 PermissionGrantManager → PermissionGrantStore
+/// 组合解析、真实帧化 PermissionChecker 判断，仅叶子（仓储/主体访问）由测试实现替代；
+/// 角色名 → RoleId 的仓储解析开销不在本基线内（B3 帧承载 RoleId）。预算取宽松上限以
+/// 拦截数量级回归，实测值随环境记录于规格 §16。
 /// </summary>
 [Trait("Category", "Performance")]
 public class PermissionKernelPerformanceBaselineTests
@@ -136,20 +136,6 @@ public class PermissionKernelPerformanceBaselineTests
             currentUser.SetupGet(user => user.Id).Returns(UserIdValue);
             currentUser.SetupGet(user => user.IsSuperAdmin).Returns(false);
 
-            var roleResolver = new Mock<IPermissionRoleResolver>();
-            roleResolver
-                .Setup(resolver => resolver.ResolveRoleIdAsync("Librarian", It.IsAny<CancellationToken>()))
-                .ReturnsAsync(RoleId);
-
-            Principal = new ClaimsPrincipal(new ClaimsIdentity(new[]
-            {
-                new Claim(ClaimTypes.NameIdentifier, UserIdValue),
-                new Claim(ClaimTypes.Role, "Librarian")
-            }, "permission-baseline"));
-
-            var principalAccessor = new Mock<ICurrentPrincipalAccessor>();
-            principalAccessor.SetupGet(accessor => accessor.Principal).Returns(Principal);
-
             var repository = new Mock<IPermissionGrantRepository>();
             repository
                 .Setup(r => r.GetListBySubjectAsync(It.IsAny<SubjectRef>(), It.IsAny<CancellationToken>()))
@@ -210,11 +196,9 @@ public class PermissionKernelPerformanceBaselineTests
                 Cache);
 
             Checker = new PermissionChecker(
-                Manager,
-                roleResolver.Object,
-                principalAccessor.Object,
-                currentUser.Object,
-                currentTenant.Object,
+                FrameAccessor,
+                new NoopDecisionSink(),
+                TimeProvider.System,
                 NullLogger<PermissionChecker>.Instance);
 
             _rows.Add(new PermissionGrant(
@@ -233,7 +217,7 @@ public class PermissionKernelPerformanceBaselineTests
         public PermissionGrantManager Manager { get; }
         public PermissionChecker Checker { get; }
         public PermissionEvaluationCache Cache { get; }
-        public ClaimsPrincipal Principal { get; }
+        public StubFrameAccessor FrameAccessor { get; } = new();
         public RoleId RoleId { get; } = new(Guid.Parse("11111111-1111-1111-1111-111111111111"));
         public int DirectoryReads { get; private set; }
 
@@ -250,7 +234,24 @@ public class PermissionKernelPerformanceBaselineTests
 
         public async Task CheckAsync(PermissionName permissionName, bool expectGranted)
         {
-            var granted = await Checker.IsGrantedAsync(Principal, permissionName);
+            var permissions = await Manager.GetEffectivePermissionsAsync(
+                new SubjectId(UserIdValue),
+                new[] { RoleId },
+                new TenantId(TenantIdValue));
+
+            FrameAccessor.Frame = new ExecutionFrame(
+                isAuthenticated: true,
+                isSuperAdmin: false,
+                subjectId: new SubjectId(UserIdValue),
+                tenantId: new TenantId(TenantIdValue),
+                subjectTenantId: new TenantId(TenantIdValue),
+                authenticationProvider: null,
+                roleNames: Array.Empty<string>(),
+                roleIds: new[] { RoleId },
+                providerRoleKeys: Array.Empty<ProviderRoleKey>(),
+                permissions: permissions);
+
+            var granted = await Checker.IsGrantedAsync(permissionName);
             granted.Should().Be(expectGranted);
         }
 
@@ -279,5 +280,30 @@ public class PermissionKernelPerformanceBaselineTests
         public Task RecordAsync(
             PermissionGrantAuditEvent auditEvent,
             CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    private sealed class NoopDecisionSink : IPermissionDecisionAuditSink
+    {
+        public Task RecordAsync(
+            PermissionDecisionAuditEvent auditEvent,
+            CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    private sealed class StubFrameAccessor : IExecutionFrameAccessor
+    {
+        public ExecutionFrame? Frame { get; set; }
+
+        public IDisposable Change(ExecutionFrame? frame)
+        {
+            Frame = frame;
+            return new NoopDisposable();
+        }
+    }
+
+    private sealed class NoopDisposable : IDisposable
+    {
+        public void Dispose()
+        {
+        }
     }
 }

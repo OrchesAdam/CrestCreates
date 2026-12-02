@@ -2,8 +2,6 @@ using System;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
-using CrestCreates.Authorization.Abstractions;
-using CrestCreates.Domain.Shared.Permissions;
 using CrestCreates.MultiTenancy.Abstract;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
@@ -129,79 +127,6 @@ namespace CrestCreates.MultiTenancy.Middleware
             }
 
             return terminal ?? TenantResolutionResult.NotResolved("Composite");
-        }
-    }
-
-    public class TenantBoundaryMiddleware
-    {
-        private readonly RequestDelegate _next;
-        private readonly ILogger<TenantBoundaryMiddleware> _logger;
-
-        public TenantBoundaryMiddleware(
-            RequestDelegate next,
-            ILogger<TenantBoundaryMiddleware> logger)
-        {
-            _next = next;
-            _logger = logger;
-        }
-
-        public async Task InvokeAsync(
-            HttpContext context,
-            ICurrentTenant currentTenant,
-            ICurrentUser currentUser)
-        {
-            if (!currentUser.IsAuthenticated)
-            {
-                await _next(context);
-                return;
-            }
-
-            if (currentUser.IsSuperAdmin)
-            {
-                await _next(context);
-                return;
-            }
-
-            // Skipping resolution alone does not make an endpoint tenant-independent.
-            if (string.IsNullOrWhiteSpace(currentTenant.Id))
-            {
-                if (string.IsNullOrWhiteSpace(currentUser.TenantId) ||
-                    context.GetEndpoint()?.Metadata.GetMetadata<SkipTenantResolutionMetadata>()
-                        ?.AllowTenantPrincipalWithoutContext == true)
-                {
-                    await _next(context);
-                    return;
-                }
-
-                _logger.LogWarning(
-                    "Tenant boundary violation. User tenant: {UserTenantId}, current tenant is blank",
-                    currentUser.TenantId);
-
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                context.Response.ContentType = "application/json";
-                await context.Response.WriteAsync(JsonSerializer.Serialize(
-                    new TenantErrorResponse(StatusCodes.Status403Forbidden, "当前用户无权访问该租户上下文", context.TraceIdentifier),
-                    TenantErrorJsonContext.Default.TenantErrorResponse));
-                return;
-            }
-
-            if (string.IsNullOrWhiteSpace(currentUser.TenantId) ||
-                TenantId.From(currentUser.TenantId) != TenantId.From(currentTenant.Id))
-            {
-                _logger.LogWarning(
-                    "Tenant boundary violation. User tenant: {UserTenantId}, current tenant: {CurrentTenantId}",
-                    currentUser.TenantId,
-                    currentTenant.Id);
-
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                context.Response.ContentType = "application/json";
-                await context.Response.WriteAsync(JsonSerializer.Serialize(
-                    new TenantErrorResponse(StatusCodes.Status403Forbidden, "当前用户无权访问该租户上下文", context.TraceIdentifier),
-                    TenantErrorJsonContext.Default.TenantErrorResponse));
-                return;
-            }
-
-            await _next(context);
         }
     }
 

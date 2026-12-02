@@ -8,11 +8,13 @@ namespace CrestCreates.Authorization;
 public class CurrentUser : ICurrentUser
 {
     private readonly ICurrentPrincipalAccessor _principalAccessor;
+    private readonly IExecutionFrameAccessor _frameAccessor;
     private IReadOnlyList<Guid>? _organizationIds;
 
-    public CurrentUser(ICurrentPrincipalAccessor principalAccessor)
+    public CurrentUser(ICurrentPrincipalAccessor principalAccessor, IExecutionFrameAccessor frameAccessor)
     {
         _principalAccessor = principalAccessor;
+        _frameAccessor = frameAccessor;
     }
 
     public string Id => FirstNonEmptyClaimValue(
@@ -102,7 +104,12 @@ public class CurrentUser : ICurrentUser
         }
     }
 
+    // The admission frame carries the directory identity fact. The claim remains only for
+    // rework-period non-HTTP callers that have no frame yet; it never defines admission.
     public bool IsSuperAdmin
+        => _frameAccessor.Frame?.IsSuperAdmin ?? ClaimSuperAdmin;
+
+    private bool ClaimSuperAdmin
     {
         get
         {

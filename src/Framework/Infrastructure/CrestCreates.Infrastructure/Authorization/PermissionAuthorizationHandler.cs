@@ -33,9 +33,7 @@ namespace CrestCreates.Infrastructure.Authorization
             if (requirement.RequireAll)
             {
                 // 需要所有权限
-                var result = await _permissionChecker.IsGrantedAsync(
-                    context.User,
-                    permissions);
+                var result = await _permissionChecker.IsGrantedAsync(permissions);
 
                 if (result.AllGranted)
                 {
@@ -49,9 +47,7 @@ namespace CrestCreates.Infrastructure.Authorization
             else
             {
                 // 只需要任一权限
-                var result = await _permissionChecker.IsGrantedAsync(
-                    context.User,
-                    permissions);
+                var result = await _permissionChecker.IsGrantedAsync(permissions);
 
                 if (!result.AllProhibited)
                 {

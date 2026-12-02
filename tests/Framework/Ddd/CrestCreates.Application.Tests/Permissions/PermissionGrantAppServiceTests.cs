@@ -249,7 +249,7 @@ public class PermissionGrantAppServiceTests
             .Setup(c => c.CheckAsync(PermissionManagementPermissions.Manage))
             .Returns(Task.CompletedTask);
         users
-            .Setup(repository => repository.GetAsync(userId, It.IsAny<CancellationToken>()))
+            .Setup(repository => repository.FindIdentityRecordAsync(userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync((User?)null);
 
         var action = async () => await service.GrantToUserAsync(

@@ -184,12 +184,23 @@ public sealed class PermissionCacheConsistencyIntegrationTests
         var subject = SubjectRef.ForRole(new RoleId(Guid.NewGuid()));
         var permissionName = new PermissionName($"Tests.Permission.RepositoryFailure.{Guid.NewGuid():N}");
 
+        var throwSwitch = new ThrowingPermissionGrantSwitch();
         using var failingRepositoryFactory = _factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services =>
             {
+                services.AddSingleton(throwSwitch);
                 services.RemoveAll<IPermissionGrantRepository>();
-                services.AddScoped<IPermissionGrantRepository, ThrowingPermissionGrantRepository>();
+                services.AddScoped<IPermissionGrantRepository>(sp => new ThrowingPermissionGrantRepository(
+                    sp.GetRequiredService<IDataBaseContext>(),
+                    sp.GetRequiredService<ICurrentTenant>(),
+                    sp.GetRequiredService<DataFilterState>(),
+                    throwSwitch));
             }));
+
+        // The host starts (and seeds) through the real read path first; only the scenario
+        // under test arms the injected failure.
+        _ = failingRepositoryFactory.Services;
+        throwSwitch.Armed = true;
 
         using (var cacheScope = failingRepositoryFactory.Services.CreateScope())
         {
@@ -218,26 +229,48 @@ public sealed class PermissionCacheConsistencyIntegrationTests
     }
 
     [Fact]
-    public async Task SuperAdmin_Should_BypassRepositoryAccess_InRealEfHost()
+    public async Task ForgedSuperAdminClaim_Should_NotAdmitOrBypassRepositoryBackedAuthorization()
     {
+        var throwSwitch = new ThrowingPermissionGrantSwitch();
         using var failingRepositoryFactory = _factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services =>
             {
+                services.AddSingleton(throwSwitch);
                 services.RemoveAll<IPermissionGrantRepository>();
-                services.AddScoped<IPermissionGrantRepository, ThrowingPermissionGrantRepository>();
+                services.AddScoped<IPermissionGrantRepository>(sp => new ThrowingPermissionGrantRepository(
+                    sp.GetRequiredService<IDataBaseContext>(),
+                    sp.GetRequiredService<ICurrentTenant>(),
+                    sp.GetRequiredService<DataFilterState>(),
+                    throwSwitch));
             }));
 
+        _ = failingRepositoryFactory.Services;
+        throwSwitch.Armed = true;
+
         using var scope = failingRepositoryFactory.Services.CreateScope();
-        var checker = scope.ServiceProvider.GetRequiredService<IPermissionChecker>();
+        var principalAccessor = scope.ServiceProvider.GetRequiredService<ICurrentPrincipalAccessor>();
         var principal = new ClaimsPrincipal(new ClaimsIdentity(
         [
             new Claim(ClaimTypes.NameIdentifier, $"super-{Guid.NewGuid():N}"),
             new Claim("is_super_admin", "true")
         ], authenticationType: "phase9d-test"));
 
-        (await checker.IsGrantedAsync(principal, $"Tests.Permission.SuperAdmin.{Guid.NewGuid():N}"))
-            .Should().BeTrue(
-                "the existing SuperAdmin bypass must remain ahead of repository-backed authorization");
+        ExecutionFrameResolution resolution;
+        using (principalAccessor.Change(principal))
+        {
+            resolution = await scope.ServiceProvider
+                .GetRequiredService<IExecutionFrameResolver>()
+                .ResolveAsync(ExecutionFrameResolutionContext.Default);
+        }
+
+        resolution.Succeeded.Should().BeFalse(
+            "a token claim cannot prove a directory identity; admission fails closed without an active identity record");
+        resolution.Rejection.Should().Be(ExecutionFrameRejection.IdentityNotActive);
+
+        var checker = scope.ServiceProvider.GetRequiredService<IPermissionChecker>();
+        (await checker.IsGrantedAsync(new PermissionName($"Tests.Permission.SuperAdmin.{Guid.NewGuid():N}")))
+            .Should().BeFalse(
+                "a forged is_super_admin claim must not bypass repository-backed authorization nor read the directory");
     }
 
     private async Task InsertThroughRepositoryAsync(PermissionGrant grant)
@@ -262,21 +295,32 @@ public sealed class PermissionCacheConsistencyIntegrationTests
             scope,
             tenantId);
 
+    private sealed class ThrowingPermissionGrantSwitch
+    {
+        public bool Armed { get; set; }
+    }
+
     private sealed class ThrowingPermissionGrantRepository
         : PermissionGrantRepository, IPermissionGrantRepository
     {
+        private readonly ThrowingPermissionGrantSwitch _switch;
+
         public ThrowingPermissionGrantRepository(
             IDataBaseContext dbContext,
             ICurrentTenant currentTenant,
-            DataFilterState dataFilterState)
+            DataFilterState dataFilterState,
+            ThrowingPermissionGrantSwitch @switch)
             : base(dbContext, currentTenant, dataFilterState)
         {
+            _switch = @switch;
         }
 
         Task<List<PermissionGrant>> IPermissionGrantRepository.GetListBySubjectAsync(
             SubjectRef subject,
             CancellationToken cancellationToken)
-            => throw new InvalidOperationException("injected EF permission repository read failure");
+            => _switch.Armed
+                ? throw new InvalidOperationException("injected EF permission repository read failure")
+                : base.GetListBySubjectAsync(subject, cancellationToken);
     }
 
     private sealed class PermissionPrefixThrowingCacheService : ICrestCacheService

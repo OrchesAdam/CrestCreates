@@ -32,6 +32,34 @@ public sealed class ErpPermissionDefinitionProvider : IPermissionDefinitionProvi
         sales.AddPermission(ErpPermissions.SalesApproval.Complete, "处理销售审批");
         masterData.AddPermission(ErpPermissions.Dashboard.Get, "查看 ERP 看板");
 
+        var procurement = context.GetGroupOrNull(ErpPermissions.ProcurementGroup)
+                          ?? context.AddGroup(ErpPermissions.ProcurementGroup, "ERP 采购");
+        AddCrud(procurement, ErpPermissions.PurchaseRequisitions.Default, "采购申请");
+        procurement.AddPermission(ErpPermissions.PurchaseRequisitions.Submit, "提交采购申请");
+        procurement.AddPermission(ErpPermissions.PurchaseRequisitions.Convert, "采购申请转订单");
+        AddCrud(procurement, ErpPermissions.PurchaseOrders.Default, "采购订单");
+        procurement.AddPermission(ErpPermissions.PurchaseOrders.Confirm, "确认采购订单");
+        procurement.AddPermission(ErpPermissions.PurchaseOrders.Close, "关闭采购订单");
+        AddCrud(procurement, ErpPermissions.GoodsReceipts.Default, "收货单");
+        procurement.AddPermission(ErpPermissions.GoodsReceipts.Post, "收货过账");
+
+        var inventory = context.GetGroupOrNull(ErpPermissions.InventoryGroup)
+                        ?? context.AddGroup(ErpPermissions.InventoryGroup, "ERP 库存");
+        inventory.AddPermission(ErpPermissions.StockBalances.Get, "查看库存余额");
+        inventory.AddPermission(ErpPermissions.StockBalances.Search, "查询库存余额");
+        inventory.AddPermission(ErpPermissions.StockTransactions.Get, "查看库存流水");
+        inventory.AddPermission(ErpPermissions.StockTransactions.Search, "查询库存流水");
+        AddCrud(inventory, ErpPermissions.StockTransfers.Default, "库存调拨");
+        inventory.AddPermission(ErpPermissions.StockTransfers.Post, "调拨过账");
+        AddCrud(inventory, ErpPermissions.StockCounts.Default, "库存盘点");
+        inventory.AddPermission(ErpPermissions.StockCounts.Post, "盘点过账");
+
+        var approval = context.GetGroupOrNull(ErpPermissions.ApprovalGroup)
+                       ?? context.AddGroup(ErpPermissions.ApprovalGroup, "ERP 审批");
+        approval.AddPermission(ErpPermissions.HumanTasks.Get, "查看审批任务");
+        approval.AddPermission(ErpPermissions.HumanTasks.Search, "查询审批任务列表");
+        approval.AddPermission(ErpPermissions.HumanTasks.Complete, "处理审批任务");
+
         var production = context.GetGroupOrNull(ErpPermissions.ProductionGroup)
                           ?? context.AddGroup(ErpPermissions.ProductionGroup, "ERP 生产");
         AddCrud(production, ErpPermissions.WorkOrders.Default, "工单");

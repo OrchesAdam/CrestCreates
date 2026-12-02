@@ -54,6 +54,7 @@ using Microsoft.Extensions.Hosting;
 using CrestCreates.OpenApi;
 
 using CrestCreates.Capability.Abstractions;
+using CrestCreates.Web.Authorization;
 using CrestCreates.Web.Errors;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -198,8 +199,8 @@ public static class CrestCreatesWebApplicationExtensions
         app.UseRouting();
         app.UseMultiTenancy();
         app.UseAuthentication();
+        app.UseExecutionFrame();
         app.UseAccountabilityHttpOperationScope();
-        app.UseTenantBoundary();
         app.UseAuthorization();
 
         return app;

@@ -136,9 +136,25 @@ public class TicketPermissionBaselineTests : BaseTest
             new Claim("tenantid", tenantId),
             new Claim("is_super_admin", "false"),
         }, "review-direct"));
-        using var frame = scope.ServiceProvider.GetRequiredService<ICurrentPrincipalAccessor>().Change(principal);
+        using var principalChange = scope.ServiceProvider.GetRequiredService<ICurrentPrincipalAccessor>().Change(principal);
         using var tenantFrame = await scope.ServiceProvider
             .GetRequiredService<CrestCreates.MultiTenancy.Abstract.ICurrentTenant>().ChangeAsync(tenantId);
+        // The immutable execution frame is the single admission fact source; build it from the
+        // directory grants the same way the real boundary resolver does.
+        var effective = await scope.ServiceProvider.GetRequiredService<IPermissionGrantManager>()
+            .GetEffectivePermissionsAsync(new SubjectId(userId), Array.Empty<RoleId>(), new TenantId(tenantId));
+        using var executionFrame = scope.ServiceProvider.GetRequiredService<IExecutionFrameAccessor>()
+            .Change(new ExecutionFrame(
+                isAuthenticated: true,
+                isSuperAdmin: false,
+                subjectId: new SubjectId(userId),
+                tenantId: new TenantId(tenantId),
+                subjectTenantId: new TenantId(tenantId),
+                authenticationProvider: null,
+                roleNames: Array.Empty<string>(),
+                roleIds: Array.Empty<RoleId>(),
+                providerRoleKeys: Array.Empty<ProviderRoleKey>(),
+                permissions: effective));
         var checker = scope.ServiceProvider.GetRequiredService<IPermissionChecker>();
         (await checker.IsGrantedAsync(permission)).Should().Be(allowed,
             "the real permission service must establish the target condition before direct invocation");

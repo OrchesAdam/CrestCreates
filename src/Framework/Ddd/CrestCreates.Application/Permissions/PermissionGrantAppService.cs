@@ -431,8 +431,11 @@ public class PermissionGrantAppService : IPermissionGrantAppService
         SubjectId subjectId,
         CancellationToken cancellationToken)
     {
+        // Host-context management targets directory identities; the tenant data filter would
+        // hide every user (currentTenant.Id is null), so existence must come from the
+        // unfiltered directory record.
         return Guid.TryParse(subjectId.Value, out var parsedUserId)
-            ? await _userRepository.GetAsync(parsedUserId, cancellationToken)
+            ? await _userRepository.FindIdentityRecordAsync(parsedUserId, cancellationToken)
             : null;
     }
 

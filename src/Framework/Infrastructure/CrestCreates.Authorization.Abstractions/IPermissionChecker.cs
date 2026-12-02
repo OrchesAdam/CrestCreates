@@ -1,16 +1,18 @@
 using System.Collections.Generic;
-using System.Security.Claims;
 using System.Threading.Tasks;
 using CrestCreates.Core.Abstractions.Identity;
 
 namespace CrestCreates.Authorization.Abstractions;
 
+/// <summary>
+/// Set-checks the current <see cref="ExecutionFrame"/> only. Implementations must not parse claims
+/// or read an authorization store; admission facts (identity, tenant, super-admin, effective
+/// permissions) enter the frame once at the boundary. A missing or anonymous frame denies.
+/// </summary>
 public interface IPermissionChecker
 {
     Task<bool> IsGrantedAsync(PermissionName permissionName);
-    Task<bool> IsGrantedAsync(ClaimsPrincipal principal, PermissionName permissionName);
     Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames);
-    Task<MultiplePermissionGrantResult> IsGrantedAsync(ClaimsPrincipal principal, IReadOnlyCollection<PermissionName> permissionNames);
     Task CheckAsync(PermissionName permissionName);
 }
 

@@ -74,7 +74,8 @@ public class TenantManagementFullChainIntegrationTests : IClassFixture<ErpManage
         currentUser.UserName.Should().Be(defaultAdminUserName);
         currentUser.Email.Should().NotBeNullOrWhiteSpace("tenant admin should have an email");
         currentUser.TenantId.Should().Be(tenantId);
-        currentUser.IsSuperAdmin.Should().BeTrue();
+        currentUser.IsSuperAdmin.Should().BeFalse(
+            "B3-3: tenant bootstrap admins are ordinary subjects; only host directory seeding marks super admins");
     }
 
     [Fact]
@@ -142,25 +143,23 @@ public class TenantManagementFullChainIntegrationTests : IClassFixture<ErpManage
         var tenant2 = tenant2Envelope.Data!;
         var tenant2Id = tenant2.Id.ToString();
 
-        // Login as tenant1 admin (who is super admin)
+        // Login as tenant1 admin (an ordinary tenant-bound subject after B3-3)
         var defaultAdminUserName = "admin";
         var defaultAdminPassword = "Admin123!";
         var (tenant1Client, loginResult) = await CreateAuthenticatedClientAsync(
             defaultAdminUserName, defaultAdminPassword, tenant1Id);
 
-        // Super admins can access any tenant, so changing the header to tenant2 should succeed
+        // Tenant-bound subjects cannot switch the tenant context to another tenant;
+        // admission fails closed with a tenant boundary rejection.
         tenant1Client.DefaultRequestHeaders.Remove("X-Tenant-Id");
         tenant1Client.DefaultRequestHeaders.Add("X-Tenant-Id", tenant2Id);
         tenant1Client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
             "Bearer", loginResult.AccessToken);
 
         var meResponse = await tenant1Client.GetAsync("/connect/userinfo");
-        meResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-
-        var currentUser = await ReadJsonAsync<UserInfoResponse>(meResponse);
-        // The user's tenant_id in the token should still be tenant1, but current tenant context is tenant2
-        // Super admin is allowed this access
-        currentUser.UserName.Should().Be(defaultAdminUserName);
+        meResponse.StatusCode.Should().Be(
+            HttpStatusCode.Forbidden,
+            "a tenant1-bound identity must not admit a tenant2 context even though the token is otherwise valid");
     }
 
     private HttpClient CreateTenantClient(string tenantId)

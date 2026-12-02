@@ -1,7 +1,6 @@
 using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Capability.Abstractions;
 using CrestCreates.Core.Abstractions.Identity;
-using System.Security.Claims;
 
 namespace CrestCreates.Capability;
 
@@ -19,14 +18,6 @@ public sealed class PermissionCapabilityAuthorizationService : ICapabilityAuthor
         string? userId,
         IReadOnlyList<string> requiredPermissions,
         CancellationToken ct)
-        => await AuthorizeAsync(capabilityName, userId, requiredPermissions, ct, principal: null).ConfigureAwait(false);
-
-    public async Task<bool> AuthorizeAsync(
-        string capabilityName,
-        string? userId,
-        IReadOnlyList<string> requiredPermissions,
-        CancellationToken ct,
-        ClaimsPrincipal? principal)
     {
         if (requiredPermissions.Count == 0)
             return true;
@@ -40,9 +31,7 @@ public sealed class PermissionCapabilityAuthorizationService : ICapabilityAuthor
             .Select(permission => PermissionName.Parse(permission))
             .ToArray();
 
-        var result = principal is null
-            ? await _permissionChecker.IsGrantedAsync(permissions)
-            : await _permissionChecker.IsGrantedAsync(principal, permissions);
+        var result = await _permissionChecker.IsGrantedAsync(permissions);
         return result.AllGranted;
     }
 }

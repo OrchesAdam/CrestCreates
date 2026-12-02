@@ -18,6 +18,10 @@ public static class AuthorizationServiceCollectionExtensions
         services.TryAddSingleton<PermissionEvaluationCache>();
         services.TryAddSingleton<IPermissionDefinitionManager, PermissionDefinitionManager>();
         services.TryAddScoped<ICurrentPrincipalAccessor, CurrentPrincipalAccessor>();
+        // Singleton: the AsyncLocal frame must survive child DI scopes (requiresNew units of work)
+        // within one request execution; a scoped registration would hand child scopes an empty holder.
+        services.TryAddSingleton<IExecutionFrameAccessor, ExecutionFrameAccessor>();
+        services.TryAddScoped<IExecutionFrameResolver, ExecutionFrameResolver>();
         services.TryAddScoped<ICurrentUser, CurrentUser>();
         services.TryAddScoped<TenantPermissionScopeValidator>();
         services.TryAddScoped<IPermissionChecker, PermissionChecker>();
@@ -26,6 +30,7 @@ public static class AuthorizationServiceCollectionExtensions
         services.TryAddScoped<IPermissionGrantManager, PermissionGrantManager>();
         services.TryAddScoped<IPermissionGrantPurgeService, PermissionGrantPurgeService>();
         services.TryAddSingleton<IPermissionGrantAuditSink, NullPermissionGrantAuditSink>();
+        services.TryAddSingleton<IPermissionDecisionAuditSink, NullPermissionDecisionAuditSink>();
 
         services.AddAuthorization();
 

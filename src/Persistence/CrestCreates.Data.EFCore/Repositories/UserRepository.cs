@@ -22,6 +22,12 @@ public class UserRepository : EfCoreRepositoryBase<User, Guid>, IUserRepository
     {
     }
 
+    public Task<User?> FindIdentityRecordAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return GetQueryableUnfiltered()
+            .FirstOrDefaultAsync(user => user.Id == id, cancellationToken);
+    }
+
     public Task<User?> FindByUserNameAsync(string userName, CancellationToken cancellationToken = default)
     {
         var queryable = GetQueryable();

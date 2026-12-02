@@ -78,26 +78,33 @@ public class PermissionRevocationSymmetryTests
             new PermissionEvaluationCache());
 
         var roleId = new RoleId(Guid.NewGuid());
-        var roleResolver = new Mock<IPermissionRoleResolver>();
-        roleResolver
-            .Setup(resolver => resolver.ResolveRoleIdAsync("Librarian", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(roleId);
 
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(new[]
-        {
-            new Claim(ClaimTypes.NameIdentifier, "user-1"),
-            new Claim(ClaimTypes.Role, "Librarian")
-        }, "revocation-authority-test"));
-        var accessor = new Mock<ICurrentPrincipalAccessor>();
-        accessor.SetupGet(value => value.Principal).Returns(principal);
-
+        var frameAccessor = new RevocationFrameAccessor();
         var checker = new PermissionChecker(
-            manager,
-            roleResolver.Object,
-            accessor.Object,
-            currentUser.Object,
-            tenant.Object,
+            frameAccessor,
+            Mock.Of<IPermissionDecisionAuditSink>(),
+            TimeProvider.System,
             NullLogger<PermissionChecker>.Instance);
+
+        async Task CheckViewAsync(bool expectGranted)
+        {
+            var permissions = await manager.GetEffectivePermissionsAsync(
+                new SubjectId("user-1"),
+                new[] { roleId },
+                tenantId: null);
+            frameAccessor.Frame = new ExecutionFrame(
+                isAuthenticated: true,
+                isSuperAdmin: false,
+                subjectId: new SubjectId("user-1"),
+                tenantId: null,
+                subjectTenantId: null,
+                authenticationProvider: null,
+                roleNames: Array.Empty<string>(),
+                roleIds: new[] { roleId },
+                providerRoleKeys: Array.Empty<ProviderRoleKey>(),
+                permissions: permissions);
+            (await checker.IsGrantedAsync(new PermissionName("Books.View"))).Should().Be(expectGranted);
+        }
 
         var grant = new PermissionGrantInfo
         {
@@ -107,12 +114,30 @@ public class PermissionRevocationSymmetryTests
         };
 
         await manager.GrantAsync(grant);
-        (await checker.IsGrantedAsync(new PermissionName("Books.View"))).Should().BeTrue();
+        await CheckViewAsync(expectGranted: true);
 
         await manager.RevokeAsync(grant);
-        (await checker.IsGrantedAsync(new PermissionName("Books.View"))).Should().BeFalse();
+        await CheckViewAsync(expectGranted: false);
 
         await manager.RevokeAsync(grant);
         grants.Should().BeEmpty();
+    }
+
+    private sealed class RevocationFrameAccessor : IExecutionFrameAccessor
+    {
+        public ExecutionFrame? Frame { get; set; }
+
+        public IDisposable Change(ExecutionFrame? frame)
+        {
+            Frame = frame;
+            return new NoopDisposable();
+        }
+    }
+
+    private sealed class NoopDisposable : IDisposable
+    {
+        public void Dispose()
+        {
+        }
     }
 }

@@ -9,6 +9,13 @@ namespace CrestCreates.Domain.Repositories.Permission
 {
     public interface IUserRepository : ICrestRepositoryBase<User, Guid>
     {
+        /// <summary>
+        /// Admission-time identity fact lookup. Bypasses tenant data filters so the stored
+        /// identity record (active flag, superadmin fact, tenant binding) decides admission
+        /// instead of a filtered view.
+        /// </summary>
+        Task<User?> FindIdentityRecordAsync(Guid id, CancellationToken cancellationToken = default);
+
         Task<User?> FindByUserNameAsync(string userName, CancellationToken cancellationToken = default);
         Task<User?> FindByUserNameAsync(string userName, string tenantId, CancellationToken cancellationToken = default);
         Task<User?> FindByEmailAsync(string email, CancellationToken cancellationToken = default);

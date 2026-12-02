@@ -287,7 +287,7 @@ internal sealed class FixtureCurrentUser : ICurrentUser
 }
 internal sealed class FixturePermissionChecker : IPermissionChecker
 {
-    public Task<bool> IsGrantedAsync(PermissionName permissionName) => Task.FromResult(true); public Task<bool> IsGrantedAsync(System.Security.Claims.ClaimsPrincipal principal, PermissionName permissionName) => Task.FromResult(true);
+    public Task<bool> IsGrantedAsync(PermissionName permissionName) => Task.FromResult(true);
     public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames) => Task.FromResult(new MultiplePermissionGrantResult(permissionNames.ToDictionary(name => name, _ => true)));
-    public Task<MultiplePermissionGrantResult> IsGrantedAsync(System.Security.Claims.ClaimsPrincipal principal, IReadOnlyCollection<PermissionName> permissionNames) => IsGrantedAsync(permissionNames); public Task CheckAsync(PermissionName permissionName) => Task.CompletedTask;
+    public Task CheckAsync(PermissionName permissionName) => Task.CompletedTask;
 }

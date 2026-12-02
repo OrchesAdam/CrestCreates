@@ -707,11 +707,7 @@ public sealed class McpMemoryToolInvocationE2ETests
     private sealed class AllowAllPermissionChecker : IPermissionChecker
     {
         public Task<bool> IsGrantedAsync(PermissionName permissionName) => Task.FromResult(true);
-        public Task<bool> IsGrantedAsync(ClaimsPrincipal principal, PermissionName permissionName) => Task.FromResult(true);
         public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames)
-            => Task.FromResult(new MultiplePermissionGrantResult(
-                permissionNames.ToDictionary(p => p, _ => true)));
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(ClaimsPrincipal principal, IReadOnlyCollection<PermissionName> permissionNames)
             => Task.FromResult(new MultiplePermissionGrantResult(
                 permissionNames.ToDictionary(p => p, _ => true)));
         public Task CheckAsync(PermissionName permissionName) => Task.CompletedTask;

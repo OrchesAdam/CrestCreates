@@ -52,6 +52,7 @@ public sealed class ErpManagementWebApplicationFactory : WebApplicationFactory<P
     internal const string AuditTenantName = "tenant-a";
     internal Guid AuditTenantId { get; } = Guid.NewGuid();
     internal Guid HostTenantId { get; private set; }
+    internal Guid SuperAdminUserId { get; private set; }
     internal InMemoryAuditSink AuditSink { get; } = new();
     internal Exception? FailNextErpSaveChanges { get; set; }
 
@@ -118,7 +119,7 @@ public sealed class ErpManagementWebApplicationFactory : WebApplicationFactory<P
             LifecycleState = TenantLifecycleState.Active,
             CreationTime = now
         });
-        dbContext.Users.Add(new User(Guid.NewGuid(), "admin", "audit-admin@example.test", AuditTenantId.ToString())
+        var superAdmin = new User(Guid.NewGuid(), "admin", "audit-admin@example.test", AuditTenantId.ToString())
         {
             PasswordHash = passwordHasher.HashPassword(config["SeedIdentity:Password"]!),
             IsActive = true,
@@ -126,7 +127,9 @@ public sealed class ErpManagementWebApplicationFactory : WebApplicationFactory<P
             LockoutEnabled = true,
             CreationTime = now,
             LastPasswordChangeTime = now
-        });
+        };
+        SuperAdminUserId = superAdmin.Id;
+        dbContext.Users.Add(superAdmin);
         await dbContext.SaveChangesAsync();
 
         await using var connection = new NpgsqlConnection(ConnectionString);

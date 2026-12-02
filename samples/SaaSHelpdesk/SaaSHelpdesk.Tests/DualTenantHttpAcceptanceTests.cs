@@ -1,4 +1,8 @@
 using System.Net.Http.Headers;
+using CrestCreates.Application.Contracts.Permissions;
+using CrestCreates.Application.Permissions;
+using CrestCreates.Application.Settings;
+using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Permission;
 using CrestCreates.Domain.Shared;
@@ -412,6 +416,30 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Tenant_admin_cannot_reach_global_scope_grants()
+    {
+        var tenantClient = await SignInTenantAdminAsync();
+        var path = $"/api/permission-grants/authentication-provider-role/{Uri.EscapeDataString(HelpdeskPermissions.CustomerPortal.ApiKeyGrantRoleName)}";
+        var payload = new
+        {
+            PermissionName = HelpdeskPermissions.CustomerPortal.Create,
+            Scope = PermissionGrantScope.Global,
+            TenantId = (string?)null,
+        };
+        var denied = await tenantClient.PostAsync(path,
+            new StringContent(System.Text.Json.JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json"));
+        var deniedBody = await denied.Content.ReadAsStringAsync();
+        denied.StatusCode.Should().Be(HttpStatusCode.BadRequest, deniedBody);
+
+        using var scope = _factory.Services.CreateScope();
+        var directory = scope.ServiceProvider.GetRequiredService<HelpdeskDbContext>();
+        (await directory.PermissionGrants.AsNoTracking().AnyAsync(grant =>
+                grant.ProviderType == PermissionGrantProviderType.AuthenticationProviderRole &&
+                grant.Scope == PermissionGrantScope.Global))
+            .Should().BeFalse("a tenant admin must never create Global authorization rows");
+    }
+
+    [Fact]
     public async Task Default_sla_setting_zero_disables_the_fallback_due_date()
     {
         const string settingName = "SaaSHelpdesk.DefaultSLAResponseHours";
@@ -512,7 +540,6 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
         {
             PasswordHash = hasher.HashPassword(TenantPassword),
             IsActive = true,
-            IsSuperAdmin = true,
             CreationTime = DateTime.UtcNow,
             LastPasswordChangeTime = DateTime.UtcNow,
         };
@@ -522,6 +549,31 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
         _tenantCustomerId = Guid.NewGuid();
         tenantDb.Customers.Add(new Customer(_tenantCustomerId, "Tenant HTTP Customer", "tenant-http@test.local", _tenantId));
         await tenantDb.SaveChangesAsync();
+
+        // The tenant admin is a plain subject: business reach comes from explicit, catalog-validated
+        // directory grants on the tenant's Administrators role, never from a superadmin fact.
+        var grantManager = scope.ServiceProvider.GetRequiredService<IPermissionGrantManager>();
+        var subject = SubjectRef.ForRole(new RoleId(role.Id));
+        var tenantId = new TenantId(tenantKey);
+        var tenantAdminPermissions = HelpdeskPermissions.AdministratorPermissions
+            .Concat(new[]
+            {
+                PermissionManagementPermissions.Read,
+                PermissionManagementPermissions.Manage,
+                SettingManagementPermissions.Read,
+                SettingManagementPermissions.Manage,
+                PlatformHttpPermissions.Users.Manage,
+            });
+        foreach (var permissionName in tenantAdminPermissions)
+        {
+            await grantManager.GrantAsync(new PermissionGrantInfo
+            {
+                PermissionName = new PermissionName(permissionName),
+                Subject = subject,
+                Scope = PermissionGrantScope.Tenant,
+                TenantId = tenantId,
+            });
+        }
     }
 
     private async Task RegisterTenantAsync()

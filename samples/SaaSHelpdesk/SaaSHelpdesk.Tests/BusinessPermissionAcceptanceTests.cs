@@ -536,8 +536,21 @@ public class BusinessPermissionAcceptanceTests : BaseTest
                 .AuthenticateAsync(context, "Helpdesk");
             authentication.Succeeded.Should().BeTrue();
             authentication.Principal!.IsInRole(HelpdeskPermissions.CustomerPortal.ApiKeyRoleName).Should().BeTrue();
+
+            var principalAccessor = scope.ServiceProvider.GetRequiredService<ICurrentPrincipalAccessor>();
+            using var principalChange = principalAccessor.Change(authentication.Principal!);
+            var resolution = await scope.ServiceProvider
+                .GetRequiredService<IExecutionFrameResolver>()
+                .ResolveAsync(ExecutionFrameResolutionContext.Default);
+            resolution.Succeeded.Should().BeTrue(
+                "an authentication-provider subject is admitted without a directory identity record");
+            var frame = resolution.Frame!;
+            frame.AuthenticationProvider.Should().Be(HelpdeskPermissions.CustomerPortal.ApiKeyProviderName);
+            frame.IsSuperAdmin.Should().BeFalse();
+
+            using var frameChange = scope.ServiceProvider.GetRequiredService<IExecutionFrameAccessor>().Change(frame);
             var checker = scope.ServiceProvider.GetRequiredService<IPermissionChecker>();
-            (await checker.IsGrantedAsync(authentication.Principal, HelpdeskPermissions.CustomerPortal.Search)).Should().BeTrue();
+            (await checker.IsGrantedAsync(HelpdeskPermissions.CustomerPortal.Search)).Should().BeTrue();
         }
 
         var client = CreateTenantClient(HostTenantId);

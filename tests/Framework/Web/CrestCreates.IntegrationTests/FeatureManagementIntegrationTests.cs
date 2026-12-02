@@ -96,6 +96,7 @@ public class FeatureManagementIntegrationTests : IClassFixture<ErpManagementWebA
         setResponse.StatusCode.Should().Be(HttpStatusCode.OK, await setResponse.Content.ReadAsStringAsync());
 
         var (tenantClient, _) = await CreateAuthenticatedClientAsync(AdminUserName, AdminPassword, tenantId);
+        await GrantTenantPermissionAsync(tenantId, tenantClient, "FeatureManagement.Read");
         var getResponse = await tenantClient.GetAsync("/api/features/current-tenant");
         getResponse.StatusCode.Should().Be(HttpStatusCode.OK, await getResponse.Content.ReadAsStringAsync());
 
@@ -264,6 +265,30 @@ public class FeatureManagementIntegrationTests : IClassFixture<ErpManagementWebA
             record.Action.Name.StartsWith("PUT ") &&
             record.Action.Name.Contains("features/global") &&
             record.Outcome.Status == "succeeded");
+    }
+
+    private async Task GrantTenantPermissionAsync(
+        string tenantId,
+        HttpClient tenantClient,
+        string permissionName)
+    {
+        // B3-3: tenant bootstrap admins are ordinary subjects; platform permissions must be
+        // granted explicitly through the official host-directory grant chain.
+        var subjectId = await GetSubjectIdAsync(tenantClient);
+        var (hostClient, _) = await CreateAuthenticatedClientAsync(AdminUserName, AdminPassword, HostTenantId);
+        hostClient.DefaultRequestHeaders.Remove("X-Tenant-Id");
+        var response = await hostClient.PostAsJsonAsync(
+            $"/api/permission-grants/user/{subjectId}",
+            new { permissionName, scope = "Tenant", tenantId });
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+    }
+
+    private static async Task<Guid> GetSubjectIdAsync(HttpClient client)
+    {
+        var response = await client.GetAsync("/connect/userinfo");
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return document.RootElement.GetProperty("sub").GetGuid();
     }
 
     private async Task<string> CreateTenantAndReturnIdAsync()

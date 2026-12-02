@@ -419,7 +419,15 @@ TestBase
   （JIT 宿主，单实例语义，不构成 AOT 声明）：缓存命中 9.8 µs、冷评估 21.5 µs（kernel）/ 508.2 µs（真实 PG）、
   撤销后下一检查 p99 35.2 µs；门禁 `PermissionKernelPerformanceBaselineTests` + `PermissionKernelDirectoryLatencyTests`
   （预算 250 µs / 2 ms / 5 ms / 20 ms）。B2-4 镜像/同步链、B2-5 租户库播种通道已归档 `99_RecycleBin`；
-  B2-5 顺带修复 Helpdesk 迁移基线逐迁移盖戳（PostgreSQL 42701）。B3 未开始；实施细节见 spec §16。
+  B2-5 顺带修复 Helpdesk 迁移基线逐迁移盖戳（PostgreSQL 42701）。B3 准入帧与超管事实已落地
+  （本地完成、未提交）：`ExecutionFrameMiddleware`/`UseExecutionFrame` 为唯一准入点（Authentication 后、
+  Authorization 前），发布 immutable `ExecutionFrame`（AsyncLocal），`PermissionChecker` 帧化（无帧 fail-closed、
+  超管旁路留痕）；超管事实只认目录 `IsSuperAdmin`（claim 不参与），租户引导管理员为普通主体零授予；
+  退役 `TenantBoundaryMiddleware` 归档 `99_RecycleBin`，守卫 `AdmissionDecisionPointArchitectureTests` ADM01–06。
+  B3 串行回归：Application 367/367、SaaSHelpdesk 328/328、Runtime.Persistence.PostgreSql 499/499、
+  OrmProviders 411/411、DependencyBoundaries 313/313、DynamicApi 179/179、Capability 189/189、
+  IntegrationTests 101/101（排除环境缺参的 HealthConnectivity）、ErpManagement 10/10、AssetManagement 29/29、
+  TicketHttpProjection 7/7（含原生 publish/link/run linux-x64）。B4 未开始；实施细节见 spec §16/§17。
 - ERP 示例可靠性与测试基础设施（#190，已合并：PR #190 → master `976ec0fa`，四提交 `3a893fa1`/`13397296`/
   `51e8ccf8`/`7cb4fdb2`）：ERP 出站唯一主链（业务 EF UoW 内借受管 Npgsql 事务追加 Outbox，正式
   `AddRabbitMqEventBus` 发布等 confirm，订阅提交 Inbox 后 ACK）+ 报工/结算/MES 持久幂等（操作 ID+指纹+可回放

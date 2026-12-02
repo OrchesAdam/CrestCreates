@@ -158,6 +158,9 @@ public sealed class MemorySettingRepository : ISettingRepository
 /// </summary>
 public sealed class FixtureUserRepository : IUserRepository
 {
+    public Task<User?> FindIdentityRecordAsync(Guid id, CancellationToken cancellationToken = default)
+        => throw Unsupported();
+
     public Task<User?> FindByUserNameAsync(string userName, CancellationToken cancellationToken = default)
         => throw Unsupported();
 
