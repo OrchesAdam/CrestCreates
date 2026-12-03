@@ -25,6 +25,14 @@ public sealed class PermissionDecisionAuditEvent
     public SubjectId? SubjectId { get; init; }
     public TenantId? TenantId { get; init; }
     public DateTimeOffset OccurredAt { get; init; }
+
+    /// <summary>Set when the decision was instance-level; batch decisions leave the resource pair unset.</summary>
+    public ResourceTypeRef? ResourceType { get; init; }
+
+    public ResourceId? ResourceId { get; init; }
+
+    /// <summary>The closed resource-decision code when the event came from the resource kernel.</summary>
+    public ResourceAuthorizationDecisionCode? ResourceDecisionCode { get; init; }
 }
 
 public interface IPermissionDecisionAuditSink

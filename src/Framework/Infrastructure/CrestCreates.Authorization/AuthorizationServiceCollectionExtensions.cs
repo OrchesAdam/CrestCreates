@@ -31,6 +31,8 @@ public static class AuthorizationServiceCollectionExtensions
         services.TryAddScoped<IPermissionGrantPurgeService, PermissionGrantPurgeService>();
         services.TryAddSingleton<IPermissionGrantAuditSink, NullPermissionGrantAuditSink>();
         services.TryAddSingleton<IPermissionDecisionAuditSink, NullPermissionDecisionAuditSink>();
+        services.TryAddSingleton<ResourceAuthorizationRegistry>();
+        services.TryAddScoped<IResourceAuthorizationService, ResourceAuthorizationService>();
 
         services.AddAuthorization();
 
@@ -41,6 +43,13 @@ public static class AuthorizationServiceCollectionExtensions
         where TProvider : class, IPermissionDefinitionProvider
     {
         services.AddTransient<IPermissionDefinitionProvider, TProvider>();
+        return services;
+    }
+
+    public static IServiceCollection AddResourceAuthorizationDefinitionProvider<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TProvider>(this IServiceCollection services)
+        where TProvider : class, IResourceAuthorizationDefinitionProvider
+    {
+        services.AddTransient<IResourceAuthorizationDefinitionProvider, TProvider>();
         return services;
     }
 }
