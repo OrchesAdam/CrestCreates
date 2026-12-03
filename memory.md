@@ -1,6 +1,13 @@
 # CrestCreates platform status — 2026-12-03
 
-## 2026-12-03 — 工具链升级 .NET 11（net11.0 / SDK 11.0.100 / EF Core 11）（本地完成，未提交）
+## 2026-12-03 — #197 PalORM 路线设计 + P0 证据归档（设计 PR，未合并）
+
+- **裁定**：PalORM（fork `OrchesAdam/PalORM`，7.1.0@6360a997，net11 单目标）作为 NativeAOT 业务持久化主 ORM 进入正式路线；EF Core 保留 JIT-only 维护线（#198）；P6 前默认宿主不变、PalORM opt-in、PostgreSQL 优先。
+- **文档**：[P0 ADR](docs/review/2026-12-03-issue-197-p0-adr.md)（net11 重基线版：冻结基线表、TFM/驱动历史证据、API 缺口、包发行/CI、G0 剩余清单）；[路线设计](docs/superpowers/specs/2026-12-03-issue-197-palorm-native-persistence-route-design.md)（P0–P6/G0–G6、adapter `src/Persistence/CrestCreates.Data.PalORM`、PORM-I01..I10 落点、测试骨架）；[P0 证据归档](docs/review/2026-12-03-issue-197-p0-evidence/README.md)（2026-12-01 net10 契约基线日志 71 文件，net11 重跑前不得引用为 net11 结论）。
+- **关键设计决策**：① `OrmProvider` 枚举新增 `PalOrm` 成员，生成器分派同批更新；② 三 Provider 触发矩阵 §5 共享内核重评估 → 显式裁定 PalORM 仓储独立实现（无表达式翻译/无伪 IQueryable，与两 SDK 共同点不足；第二处同构缺陷才重开）；③ Generated CRUD typed adapter emitter 按 Provider 参数化（EF 零 diff；PalORM 输出 PalOrmQueryableBuilder 静态调用，不实现通用 LINQ）；④ 数据权限以 builder 形状提供，RED 才向 fork 提强制谓词能力；⑤ 单工具链 net11 取代 P0 初版双 TFM 候选宿主。
+- **诚实边界**：设计阶段零生产代码；P0 日志为 net10 契约基线历史证据；G0（fork 冻结候选提交/net11 重跑组合与包资格/P1 RED net11 复验/上游 CI 失败根因/证据归档勾稽）未完成前不激活 P1。
+
+## 2026-12-03 — 工具链升级 .NET 11（net11.0 / SDK 11.0.100 / EF Core 11）（已合并 PR #201，merge f999b048）
 
 - **升级面**：`global.json` SDK `10.0.100` → `11.0.100`（`rollForward: latestMinor`，实际解析 SDK 11.0.100 / MSBuild 18.12.2）；`Directory.Build.props` 默认 TFM `net10.0` → `net11.0`（324 个文件变更，其中 276 个 csproj + 构建 props/targets/workflows；+450/−420 行；CodeGenerator 保持 `netstandard2.0`，BuildTasks 升 `net11.0`）。`Directory.Packages.props`：`RuntimePackageVersion`(EF Core/ASP.NET 栈) → 11.0.0、Npgsql / Npgsql.EntityFrameworkCore.PostgreSQL → 11.0.0、Microsoft.OpenApi → 3.11.1、Microsoft.CodeAnalysis.* → 5.12.0、Microsoft.Build.* → 18.12.2、Microsoft.AspNetCore.WebUtilities → `$(RuntimePackageVersion)`；MySql.EntityFrameworkCore 10.0.7、Scalar、Quartz、OpenIddict 等保持既有线。CI 三个 workflow 的 `dotnet-version` 统一 11.0.100。
 - **兼容修复**：① EF Core 11 移除 `ExecuteSqlInterpolatedAsync` → 4 文件改 `ExecuteSqlAsync`（HelpdeskPermissionSeeder、HelpdeskTenantMigrationTargetGuard、HelpdeskTenantTargetBackfill、TenantDatabaseIsolationStore）；② `GetColumnName()` 收窄到 `IReadOnlyProperty` → 2 文件显式 cast（HelpdeskDbContext、EfCoreUniqueConstraintTarget）；③ SDK 11 默认注入 HotReload/JSModules 运行时配置导致开发宿主差异 → `CrestCreates.Web.csproj` 设 `EnableHotReloadInRuntimeConfigDevFile=false`；④ NU1510（net11 共享框架内置包）集中 NoWarn（刻意版本对齐）；NU1608（EF Design 11.0.0 精确约束 CodeAnalysis.CSharp 5.9.0 vs 我方 5.12.0）**保留为真实信号不抑制**；⑤ 构建期工具路径（BuildTasks.targets、JsonContracts Build props/Repository.props）net10.0 → net11.0。
