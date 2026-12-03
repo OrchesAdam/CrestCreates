@@ -2,10 +2,13 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using CrestCreates.Authorization;
 using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Shared.Permissions;
 using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Xunit;
 
 namespace CrestCreates.Application.Tests.Permissions;
@@ -28,6 +31,34 @@ public class ResourceAuthorizationRegistryTests
 
         registryBuild.Should().Throw<InvalidOperationException>()
             .WithMessage("*registered more than once*");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AuthorizationStartupValidatesTheDeclaredOwnerProvider(bool registerProvider)
+    {
+        var services = new ServiceCollection();
+        services.AddCrestAuthorization();
+        services.AddSingleton<IResourceAuthorizationDefinitionProvider>(new DelegateDefinitionProvider(
+            context => context.AddResource(AssetType, ResourceDataScopeMode.Owner).WithOwnerProvider<StubOwnerProvider>()));
+        if (registerProvider)
+        {
+            services.AddScoped<StubOwnerProvider>();
+        }
+
+        using var provider = services.BuildServiceProvider();
+        var startup = provider.GetServices<IHostedService>().Single();
+        var start = () => startup.StartAsync(CancellationToken.None);
+        if (registerProvider)
+        {
+            await start();
+        }
+        else
+        {
+            await start.Should().ThrowAsync<InvalidOperationException>()
+                .WithMessage("*StubOwnerProvider*AssetManagement.Asset*");
+        }
     }
 
     [Fact]

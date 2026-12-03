@@ -26,7 +26,7 @@ public sealed class ExecutionFrameResolver : IExecutionFrameResolver
     private readonly ICurrentPrincipalAccessor _principalAccessor;
     private readonly IUserRepository _userRepository;
     private readonly IPermissionGrantManager _permissionGrantManager;
-    private readonly IPermissionRoleResolver _permissionRoleResolver;
+    private readonly IRoleRepository _roleRepository;
     private readonly ICurrentTenant _currentTenant;
     private readonly ILogger<ExecutionFrameResolver> _logger;
 
@@ -34,14 +34,14 @@ public sealed class ExecutionFrameResolver : IExecutionFrameResolver
         ICurrentPrincipalAccessor principalAccessor,
         IUserRepository userRepository,
         IPermissionGrantManager permissionGrantManager,
-        IPermissionRoleResolver permissionRoleResolver,
+        IRoleRepository roleRepository,
         ICurrentTenant currentTenant,
         ILogger<ExecutionFrameResolver> logger)
     {
         _principalAccessor = principalAccessor;
         _userRepository = userRepository;
         _permissionGrantManager = permissionGrantManager;
-        _permissionRoleResolver = permissionRoleResolver;
+        _roleRepository = roleRepository;
         _currentTenant = currentTenant;
         _logger = logger;
     }
@@ -70,7 +70,7 @@ public sealed class ExecutionFrameResolver : IExecutionFrameResolver
         var authenticationProvider = principal
             .FindFirst(AuthenticationProviderClaimTypes.AuthenticationProvider)?.Value?.Trim();
         var isProviderSubject = !string.IsNullOrEmpty(authenticationProvider);
-        var roleNames = ReadRoleNames(principal);
+        var roleNames = Array.Empty<string>();
 
         // Authentication-provider subjects (e.g. portal API keys) are established by their
         // handler against the resolved tenant's data and are never superadmin; identity grants
@@ -118,25 +118,23 @@ public sealed class ExecutionFrameResolver : IExecutionFrameResolver
             // no grants and every permission check fails closed.
             if (!authenticationProvider!.Contains(':', StringComparison.Ordinal))
             {
+                roleNames = ReadRoleNames(principal);
                 providerRoleKeys = roleNames
                     .Select(roleName => new ProviderRoleKey(authenticationProvider, roleName))
                     .Distinct()
                     .ToArray();
             }
         }
-        else
+        else if (identity is not null && subjectTenantId == tenantId)
         {
-            var resolvedRoleIds = new List<RoleId>();
-            foreach (var roleName in roleNames)
-            {
-                var roleId = await _permissionRoleResolver.ResolveRoleIdAsync(roleName, cancellationToken);
-                if (roleId is not null)
-                {
-                    resolvedRoleIds.Add(roleId.Value);
-                }
-            }
-
-            roleIds = resolvedRoleIds.Distinct().ToArray();
+            // A token may outlive role removal or recreation. Resolve current memberships by
+            // directory subject id and only admit roles belonging to this execution tenant.
+            var memberships = await _roleRepository.GetByUserIdAsync(identity.Id, cancellationToken);
+            var roles = memberships
+                .Where(role => role.IsActive && TenantId.From(role.TenantId) == tenantId)
+                .ToArray();
+            roleIds = roles.Select(role => new RoleId(role.Id)).Distinct().ToArray();
+            roleNames = roles.Select(role => role.Name).Distinct(StringComparer.Ordinal).ToArray();
         }
 
         IReadOnlyList<PermissionName> permissions;
@@ -164,7 +162,7 @@ public sealed class ExecutionFrameResolver : IExecutionFrameResolver
             subjectId: subjectId,
             tenantId: tenantId,
             subjectTenantId: subjectTenantId,
-            authenticationProvider: authenticationProvider,
+            authenticationProvider: isProviderSubject ? authenticationProvider : null,
             roleNames: roleNames,
             roleIds: roleIds,
             providerRoleKeys: providerRoleKeys,

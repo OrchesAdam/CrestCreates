@@ -275,6 +275,30 @@ public class ResourceAuthorizationServiceTests
         result.IsAllowed.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData(ResourceAclEffect.Allow, ResourceAuthorizationDecisionCode.DeniedByAcl)]
+    [InlineData(ResourceAclEffect.Deny, ResourceAuthorizationDecisionCode.Allowed)]
+    public async Task AclMode_SeparatesDirectoryUsersAndProviderSubjectsWithTheSameId(
+        ResourceAclEffect userEffect,
+        ResourceAuthorizationDecisionCode expected)
+    {
+        var providerRole = new ProviderRoleKey("portal", "customer");
+        var resource = Asset("asset-1");
+        var service = CreateService(context => context.AddResource(AssetType, ResourceDataScopeMode.Acl));
+        _frameAccessor.Frame = CreateTenantFrame(
+            permissions: [CompleteMaintenance], providerRoleKeys: [providerRole], authenticationProvider: "portal");
+        _aclStore.Add(resource, SubjectRef.ForUser("user-1"), userEffect);
+        if (userEffect == ResourceAclEffect.Deny)
+            _aclStore.Add(resource, SubjectRef.ForProviderRole(providerRole), ResourceAclEffect.Allow);
+
+        var single = await service.AuthorizeAsync(Request(CompleteMaintenance, Tenant, resource));
+        var batch = await service.AuthorizeManyAsync(new ResourceAuthorizationBatchRequest(
+            CompleteMaintenance, Tenant, [resource]));
+
+        single.Code.Should().Be(expected);
+        batch.Select(result => result.Code).Should().Equal(expected);
+    }
+
     [Fact]
     public async Task AuthorizeAsync_AclMode_WithRoleAllowEntryForAnotherRole_Denies()
     {
@@ -542,14 +566,15 @@ public class ResourceAuthorizationServiceTests
         bool isSuperAdmin = false,
         PermissionName[]? permissions = null,
         RoleId[]? roleIds = null,
-        ProviderRoleKey[]? providerRoleKeys = null)
+        ProviderRoleKey[]? providerRoleKeys = null,
+        string? authenticationProvider = null)
         => new(
             isAuthenticated: true,
             isSuperAdmin: isSuperAdmin,
             subjectId: new SubjectId("user-1"),
             tenantId: Tenant,
             subjectTenantId: Tenant,
-            authenticationProvider: null,
+            authenticationProvider: authenticationProvider,
             roleNames: Array.Empty<string>(),
             roleIds: roleIds ?? Array.Empty<RoleId>(),
             providerRoleKeys: providerRoleKeys ?? Array.Empty<ProviderRoleKey>(),

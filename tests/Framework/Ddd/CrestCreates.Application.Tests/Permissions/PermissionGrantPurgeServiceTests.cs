@@ -126,7 +126,8 @@ public class PermissionGrantPurgeServiceTests
         var cache = new PermissionEvaluationCache();
         var permissions = new[] { new PermissionName("Books.View") };
         var epoch = cache.Epoch;
-        cache.Set(epoch, "user-1|identity", permissions, DateTimeOffset.UtcNow.AddMinutes(1));
+        var utcNow = DateTimeOffset.UtcNow;
+        cache.Set(epoch, "user-1|identity", permissions, utcNow, utcNow.AddMinutes(1));
         cache.TryGet(epoch, "user-1|identity", DateTimeOffset.UtcNow, out _).Should().BeTrue();
 
         var grants = new List<PermissionGrant> { Grant("Books.View", subject) };

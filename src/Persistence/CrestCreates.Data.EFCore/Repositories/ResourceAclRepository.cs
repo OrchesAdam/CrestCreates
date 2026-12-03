@@ -69,6 +69,7 @@ public class ResourceAclRepository : EfCoreRepositoryBase<ResourceAclEntry, Guid
             .ThenBy(entry => entry.Id)
             .ToListAsync(effective);
         return candidates.FindAll(entry =>
+            string.Equals(entry.TenantId, canonicalTenantId, StringComparison.Ordinal) &&
             string.Equals(entry.ResourceType, canonicalType, StringComparison.Ordinal) &&
             string.Equals(entry.ResourceId, canonicalId, StringComparison.Ordinal) &&
             IsCanonicalRow(entry));
@@ -98,6 +99,7 @@ public class ResourceAclRepository : EfCoreRepositoryBase<ResourceAclEntry, Guid
             .OrderBy(entry => entry.Id)
             .ToListAsync(effective);
         return matches.FirstOrDefault(entry =>
+            string.Equals(entry.TenantId, canonicalTenantId, StringComparison.Ordinal) &&
             string.Equals(entry.ResourceType, canonicalType, StringComparison.Ordinal) &&
             string.Equals(entry.ResourceId, canonicalId, StringComparison.Ordinal) &&
             string.Equals(entry.PermissionName, canonicalPermissionName, StringComparison.Ordinal) &&

@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Domain.Shared.Permissions;
 
@@ -39,9 +43,9 @@ public sealed class ResourceAuthorizationRegistry
         }
 
         _definitions = index;
-        _orderedDefinitions = index.Values
+        _orderedDefinitions = Array.AsReadOnly(index.Values
             .OrderBy(definition => definition.ResourceType.Value, StringComparer.Ordinal)
-            .ToArray();
+            .ToArray());
     }
 
     public IReadOnlyList<ResourceAuthorizationDefinition> Definitions => _orderedDefinitions;
@@ -78,4 +82,35 @@ internal sealed class ResourceAuthorizationDefinitionContext : IResourceAuthoriz
 
     public IReadOnlyList<ResourceAuthorizationDefinition> GetDefinitions()
         => _builders.Select(builder => builder.Build()).ToArray();
+}
+
+internal sealed class ResourceAuthorizationRegistryStartupValidator(
+    ResourceAuthorizationRegistry registry,
+    IServiceProviderIsService registeredServices) : IHostedService
+{
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        foreach (var definition in registry.Definitions)
+        {
+            EnsureRegistered(definition, definition.OwnerProviderType);
+            EnsureRegistered(definition, definition.AttributeProviderType);
+            foreach (var policy in definition.Policies)
+            {
+                EnsureRegistered(definition, policy.PolicyType);
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    private void EnsureRegistered(ResourceAuthorizationDefinition definition, Type? serviceType)
+    {
+        if (serviceType is not null && !registeredServices.IsService(serviceType))
+        {
+            throw new InvalidOperationException(
+                $"Authorization service '{serviceType.FullName}' for resource '{definition.ResourceType}' is not registered.");
+        }
+    }
 }

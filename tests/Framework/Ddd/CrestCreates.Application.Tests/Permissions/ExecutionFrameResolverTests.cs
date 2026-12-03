@@ -23,13 +23,16 @@ public class ExecutionFrameResolverTests
     private readonly Mock<ICurrentPrincipalAccessor> _principalAccessor = new();
     private readonly Mock<IUserRepository> _userRepository = new();
     private readonly Mock<IPermissionGrantManager> _grantManager = new();
-    private readonly Mock<IPermissionRoleResolver> _roleResolver = new();
+    private readonly Mock<IRoleRepository> _roleRepository = new();
     private readonly Mock<ICurrentTenant> _currentTenant = new();
     private readonly ExecutionFrameResolver _resolver;
 
     public ExecutionFrameResolverTests()
     {
         _currentTenant.SetupGet(tenant => tenant.Id).Returns("tenant-a");
+        _roleRepository.Setup(repository => repository.GetByUserIdAsync(
+                It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Role>());
         _grantManager
             .Setup(manager => manager.GetEffectivePermissionsAsync(
                 It.IsAny<SubjectId>(),
@@ -49,7 +52,7 @@ public class ExecutionFrameResolverTests
             _principalAccessor.Object,
             _userRepository.Object,
             _grantManager.Object,
-            _roleResolver.Object,
+            _roleRepository.Object,
             _currentTenant.Object,
             NullLogger<ExecutionFrameResolver>.Instance);
     }
@@ -111,13 +114,20 @@ public class ExecutionFrameResolverTests
         var roleId = new RoleId(Guid.NewGuid());
         var permission = new PermissionName("Tickets.View");
         _principalAccessor.SetupGet(accessor => accessor.Principal)
-            .Returns(AuthenticatedPrincipal(subjectId, ("role", "Administrators")));
+            .Returns(AuthenticatedPrincipal(subjectId,
+                ("role", "Administrators"), (AuthenticationProviderClaimTypes.AuthenticationProvider, "  ")));
         _userRepository
             .Setup(repository => repository.FindIdentityRecordAsync(subjectId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new User(subjectId, "admin", "admin@test.local", "tenant-a"));
-        _roleResolver
-            .Setup(resolver => resolver.ResolveRoleIdAsync("Administrators", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(roleId);
+        var membership = _roleRepository.SetupSequence(repository =>
+            repository.GetByUserIdAsync(subjectId, It.IsAny<CancellationToken>()));
+        membership.ReturnsAsync(new List<Role>
+        {
+            new(roleId.Value, "Administrators", "tenant-a"),
+            new(Guid.NewGuid(), "Foreign", "tenant-b"),
+            new(Guid.NewGuid(), "Inactive", "tenant-a") { IsActive = false }
+        });
+        membership.ReturnsAsync(new List<Role>());
         _grantManager
             .Setup(manager => manager.GetEffectivePermissionsAsync(
                 It.IsAny<SubjectId>(),
@@ -131,10 +141,18 @@ public class ExecutionFrameResolverTests
         resolution.Succeeded.Should().BeTrue();
         var frame = resolution.Frame!;
         frame.IsSuperAdmin.Should().BeFalse();
+        frame.AuthenticationProvider.Should().BeNull();
         frame.SubjectId.Should().Be(new SubjectId(subjectId.ToString()));
         frame.SubjectTenantId.Should().Be(new TenantId("tenant-a"));
         frame.RoleIds.Should().Equal(roleId);
+        frame.RoleNames.Should().Equal("Administrators");
         frame.IsGranted(permission).Should().BeTrue();
+
+        var afterRemoval = await _resolver.ResolveAsync(ExecutionFrameResolutionContext.Default);
+
+        afterRemoval.Frame!.RoleIds.Should().BeEmpty();
+        afterRemoval.Frame.RoleNames.Should().BeEmpty();
+        afterRemoval.Frame.IsGranted(permission).Should().BeFalse();
     }
 
     [Fact]

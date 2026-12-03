@@ -198,6 +198,50 @@ public class PermissionGrantManagerTests
     }
 
     [Fact]
+    public async Task GetEffectivePermissionsAsync_SeparatesProviderRoleSetsContainingDelimiters()
+    {
+        var firstRole = new ProviderRoleKey("portal", "a");
+        var secondRole = new ProviderRoleKey("portal", "b");
+        var combinedRole = new ProviderRoleKey("portal", "a|portal:b");
+        foreach (var role in new[] { firstRole, secondRole })
+        {
+            _permissionGrantStoreMock
+                .Setup(store => store.GetGrantsAsync(SubjectRef.ForProviderRole(role), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new[] { GrantInfo("Books.View") });
+        }
+        _permissionGrantStoreMock
+            .Setup(store => store.GetGrantsAsync(SubjectRef.ForProviderRole(combinedRole), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<PermissionGrantInfo>());
+
+        var subject = new SubjectId("portal-user");
+        var tenant = new TenantId("tenant-1");
+        var allowed = await _permissionGrantManager.GetEffectivePermissionsAsync(subject, [firstRole, secondRole], tenant);
+        var denied = await _permissionGrantManager.GetEffectivePermissionsAsync(subject, [combinedRole], tenant);
+
+        allowed.Should().Equal(new PermissionName("Books.View"));
+        denied.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetEffectivePermissionsAsync_ExcludesGrantsThatExpireDuringDirectoryRead()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var expiry = clock.GetUtcNow().UtcDateTime.AddSeconds(5);
+        var store = new Mock<IPermissionGrantStore>();
+        store.Setup(value => value.GetGrantsAsync(SubjectRef.ForUser("user-1"), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() =>
+            {
+                clock.Advance(TimeSpan.FromSeconds(5));
+                return new[] { GrantInfo("Books.View", expiresAt: expiry) };
+            });
+        var (manager, _) = CreateManager(null, false, store: store, timeProvider: clock);
+
+        var permissions = await manager.GetEffectivePermissionsAsync(new SubjectId("user-1"), Array.Empty<RoleId>(), null);
+
+        permissions.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task GetEffectivePermissionsAsync_AfterEntryLifetime_ReReadsDirectory()
     {
         var clock = new MutableTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));

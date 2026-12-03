@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 
 namespace CrestCreates.Authorization;
 
@@ -35,6 +36,7 @@ public static class AuthorizationServiceCollectionExtensions
         services.TryAddScoped<IResourceAclStore, ResourceAclStore>();
         services.TryAddScoped<IResourceAclManager, ResourceAclManager>();
         services.TryAddSingleton<ResourceAuthorizationRegistry>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, ResourceAuthorizationRegistryStartupValidator>());
         services.TryAddScoped<IResourceAuthorizationService, ResourceAuthorizationService>();
 
         services.AddAuthorization();

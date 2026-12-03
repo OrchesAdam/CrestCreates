@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Core.Abstractions.Identity;
@@ -158,37 +159,18 @@ public class PermissionGrantManager : IPermissionGrantManager
             return cached;
         }
 
-        var permissions = new HashSet<PermissionName>();
-        DateTime? nearestExpiry = null;
-
-        void AbsorbGrants(IReadOnlyList<PermissionGrantInfo> grants)
-        {
-            foreach (var grant in grants)
-            {
-                if (!PermissionGrantScopeMatcher.Matches(grant, tenantId))
-                {
-                    continue;
-                }
-
-                permissions.Add(grant.PermissionName);
-
-                if (grant.ExpiresAt is { } expiry && (nearestExpiry is null || expiry < nearestExpiry))
-                {
-                    nearestExpiry = expiry;
-                }
-            }
-        }
+        var grants = new List<PermissionGrantInfo>();
 
         // Authentication-provider subjects are evaluated exclusively through their provider role
         // keys; identity (user and role) grants are not read on this path.
         if (providerRoleKeys is null)
         {
-            AbsorbGrants(await _permissionGrantStore.GetGrantsAsync(
+            grants.AddRange(await _permissionGrantStore.GetGrantsAsync(
                 SubjectRef.ForUser(subjectId), cancellationToken));
 
             foreach (var roleId in roleIds.Distinct())
             {
-                AbsorbGrants(await _permissionGrantStore.GetGrantsAsync(
+                grants.AddRange(await _permissionGrantStore.GetGrantsAsync(
                     SubjectRef.ForRole(roleId), cancellationToken));
             }
         }
@@ -196,27 +178,38 @@ public class PermissionGrantManager : IPermissionGrantManager
         {
             foreach (var providerRoleKey in providerRoleKeys.Distinct())
             {
-                AbsorbGrants(await _permissionGrantStore.GetGrantsAsync(
+                grants.AddRange(await _permissionGrantStore.GetGrantsAsync(
                     SubjectRef.ForProviderRole(providerRoleKey), cancellationToken));
             }
         }
 
-        var result = permissions
-            .OrderBy(permissionName => permissionName.Value, StringComparer.Ordinal)
-            .ToArray();
-
-        // An entry must never outlive the nearest contributing grant expiry.
+        // A grant can expire while the directory reads are in flight.
+        utcNow = _timeProvider.GetUtcNow();
         var entryExpiresAt = utcNow + PermissionEvaluationCache.DefaultEntryLifetime;
-        if (nearestExpiry is { } nearest)
+        var permissions = new HashSet<PermissionName>();
+        foreach (var grant in grants)
         {
-            var expiryInstant = new DateTimeOffset(DateTime.SpecifyKind(nearest, DateTimeKind.Utc));
-            if (expiryInstant < entryExpiresAt)
+            if (!PermissionGrantScopeMatcher.Matches(grant, tenantId) ||
+                grant.ExpiresAt <= utcNow.UtcDateTime)
             {
-                entryExpiresAt = expiryInstant;
+                continue;
+            }
+
+            permissions.Add(grant.PermissionName);
+            if (grant.ExpiresAt is { } expiresAt)
+            {
+                var expiryInstant = new DateTimeOffset(DateTime.SpecifyKind(expiresAt, DateTimeKind.Utc));
+                if (expiryInstant < entryExpiresAt)
+                {
+                    entryExpiresAt = expiryInstant;
+                }
             }
         }
 
-        _evaluationCache.Set(epoch, cacheKey, result, entryExpiresAt);
+        var result = Array.AsReadOnly(permissions
+            .OrderBy(permissionName => permissionName.Value, StringComparer.Ordinal)
+            .ToArray());
+        _evaluationCache.Set(epoch, cacheKey, result, utcNow, entryExpiresAt);
         return result;
     }
 
@@ -227,7 +220,8 @@ public class PermissionGrantManager : IPermissionGrantManager
         TenantId? tenantId)
     {
         var builder = new StringBuilder();
-        builder.Append(tenantId?.Value ?? "-").Append('|').Append(subjectId.Value);
+        AppendKeyPart(builder, tenantId?.Value ?? string.Empty);
+        AppendKeyPart(builder, subjectId.RequireValue());
 
         if (providerRoleKeys is null)
         {
@@ -237,7 +231,7 @@ public class PermissionGrantManager : IPermissionGrantManager
                          .Distinct(StringComparer.Ordinal)
                          .OrderBy(value => value, StringComparer.Ordinal))
             {
-                builder.Append('|').Append(role);
+                AppendKeyPart(builder, role);
             }
         }
         else
@@ -248,12 +242,15 @@ public class PermissionGrantManager : IPermissionGrantManager
                          .Distinct(StringComparer.Ordinal)
                          .OrderBy(value => value, StringComparer.Ordinal))
             {
-                builder.Append('|').Append(key);
+                AppendKeyPart(builder, key);
             }
         }
 
         return builder.ToString();
     }
+
+    private static void AppendKeyPart(StringBuilder builder, string value)
+        => builder.Append(value.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(value);
 
     /// <summary>
     /// Grant-only write validation: the permission name must exist in the frozen catalog and the

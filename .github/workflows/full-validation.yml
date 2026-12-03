@@ -16,6 +16,7 @@ jobs:
       CREST_RUNTIME_PG_CONNECTION: &shared-pg 'Host=127.0.0.1;Port=5432;Database=crest_test;Username=test;Password=test'
       CREST_GENERATED_CRUD_TEST_PG_CONNECTION: *shared-pg
       CREST_ERP_TEST_PG_CONNECTION: *shared-pg
+      CREST_HELPDESK_TEST_PG_CONNECTION: *shared-pg
       CREST_ERP_TEST_AMQP_CONNECTION: 'amqp://test:test@127.0.0.1:5672/'
       CREST_ERP_TEST_RABBIT_CONTAINER: crest-test-rabbitmq
       CREST_CAP_TEST_PG_CONNECTION: 'Host=127.0.0.1;Port=5433;Database=cap_test;Username=test;Password=test'
@@ -87,6 +88,9 @@ jobs:
           dotnet test tests/Framework/Api/CrestCreates.CompatibilityProjection.E2E.Tests --no-build
           dotnet test tests/Framework/Api/CrestCreates.GeneratedCrud.AotFixture.Tests --no-build --filter "Category!=NativeAotGate"
           dotnet test tests/Framework/Api/CrestCreates.TicketHttpProjection.AotFixture.Tests --no-build --filter "Category!=NativeAotGate"
+
+      - name: Test — Helpdesk directory authorization over HTTP
+        run: dotnet test samples/SaaSHelpdesk/SaaSHelpdesk.Tests --no-build --filter "FullyQualifiedName~DualTenantHttpAcceptanceTests"
 
       - name: Test — Framework / Web
         run: |
@@ -242,6 +246,9 @@ jobs:
 
       - name: Test — Ticket formal HTTP projection native gate (NativeAOT publish/link/run)
         run: dotnet test tests/Framework/Api/CrestCreates.TicketHttpProjection.AotFixture.Tests --filter "Category=NativeAotGate"
+
+      - name: Test — Authorization native gate (NativeAOT publish/link/run)
+        run: dotnet test tests/Framework/Infrastructure/CrestCreates.Authorization.AotFixture.Tests
 
       - name: Test — MCP native pipeline gate (NativeAOT publish/link/run)
         run: dotnet test tests/Integrations/CrestCreates.Mcp.AotFixture.Tests

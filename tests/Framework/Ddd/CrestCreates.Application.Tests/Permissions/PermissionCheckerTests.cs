@@ -164,6 +164,32 @@ public class PermissionCheckerTests
         result.Should().BeTrue("decision audit is observability and must not flip a bypass");
     }
 
+    [Fact]
+    public async Task DisposingTheFrameScopeClearsAdmissionFromACapturedExecutionContext()
+    {
+        var accessor = new CrestCreates.Authorization.ExecutionFrameAccessor();
+        var releaseChild = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<ExecutionFrame?> captured;
+        using (accessor.Change(CreateFrame(isSuperAdmin: true)))
+        {
+            captured = Task.Run(async () =>
+            {
+                await releaseChild.Task;
+                return accessor.Frame;
+            });
+            using (accessor.Change(ExecutionFrame.Anonymous))
+            {
+                accessor.Frame.Should().BeSameAs(ExecutionFrame.Anonymous);
+            }
+
+            accessor.Frame!.IsSuperAdmin.Should().BeTrue();
+        }
+
+        releaseChild.SetResult();
+        (await captured).Should().BeNull();
+        accessor.Frame.Should().BeNull();
+    }
+
     private static ExecutionFrame CreateFrame(
         bool isSuperAdmin = false,
         PermissionName[]? permissions = null)

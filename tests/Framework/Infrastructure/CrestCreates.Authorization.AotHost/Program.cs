@@ -187,6 +187,17 @@ static async Task<int> RunScenariosAsync()
         new ResourceAuthorizationRequest(read, tenant, aclResource));
     Require(aclAllowed.Code == ResourceAuthorizationDecisionCode.Allowed,
         "Acl mode must allow a matching user allow row");
+    var portalRole = new ProviderRoleKey("portal", "customer");
+    frameAccessor.Frame = CreateFrame(tenant, subject, [], [read],
+        providerRoleKeys: [portalRole]);
+    var portalRequest = new ResourceAuthorizationRequest(read, tenant, aclResource);
+    Require((await service.AuthorizeAsync(portalRequest)).Code == ResourceAuthorizationDecisionCode.DeniedByAcl,
+        "a provider subject must not inherit the ACL of a directory user with the same id");
+    aclStore.Rows.Add((tenant, new ResourceAclRecord(
+        aclResource, read, SubjectRef.ForProviderRole(portalRole), ResourceAclEffect.Allow)));
+    Require((await service.AuthorizeAsync(portalRequest)).Code == ResourceAuthorizationDecisionCode.Allowed,
+        "a provider subject can use its provider-role ACL");
+    frameAccessor.Frame = frame;
     aclStore.Rows.Add((tenant, new ResourceAclRecord(
         aclResource, read, SubjectRef.ForRole(maintainerRole), ResourceAclEffect.Allow)));
     aclStore.Rows.Add((tenant, new ResourceAclRecord(
@@ -333,6 +344,15 @@ static async Task<int> RunScenariosAsync()
         read, tenant, new ResourceRef(tenantType, ResourceId.FromCanonical("t-3"))));
     Require(noPermission.Code == ResourceAuthorizationDecisionCode.DeniedPermission,
         "a missing action permission must deny before the data scope mode");
+    var ambientAccessor = new ExecutionFrameAccessor();
+    ExecutionContext captured;
+    using (ambientAccessor.Change(frame))
+    {
+        captured = ExecutionContext.Capture()!;
+    }
+
+    ExecutionContext.Run(captured, _ => Require(ambientAccessor.Frame is null,
+        "captured request work must lose admission when the request scope ends"), null);
     Console.WriteLine("CRESTCREATES_AUTHORIZATION_BASELINE_FAIL_CLOSED_OK");
 
     Console.WriteLine("CRESTCREATES_AUTHORIZATION_NATIVE_OK");
@@ -344,16 +364,17 @@ static ExecutionFrame CreateFrame(
     SubjectId subject,
     IReadOnlyList<RoleId> roles,
     IReadOnlyList<PermissionName> permissions,
-    bool isSuperAdmin = false) => new(
+    bool isSuperAdmin = false,
+    IReadOnlyList<ProviderRoleKey>? providerRoleKeys = null) => new(
         isAuthenticated: true,
         isSuperAdmin: isSuperAdmin,
         subjectId: subject,
         tenantId: tenant,
         subjectTenantId: tenant,
-        authenticationProvider: null,
+        authenticationProvider: providerRoleKeys is null ? null : "portal",
         roleNames: Array.Empty<string>(),
         roleIds: roles,
-        providerRoleKeys: Array.Empty<ProviderRoleKey>(),
+        providerRoleKeys: providerRoleKeys,
         permissions: permissions);
 
 static void Require(bool condition, string message)

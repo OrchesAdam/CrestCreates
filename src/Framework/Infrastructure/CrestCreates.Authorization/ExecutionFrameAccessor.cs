@@ -8,29 +8,40 @@ namespace CrestCreates.Authorization;
 /// </summary>
 public sealed class ExecutionFrameAccessor : IExecutionFrameAccessor
 {
-    private readonly AsyncLocal<ExecutionFrame?> _currentFrame = new();
+    private readonly AsyncLocal<FrameScope?> _current = new();
 
-    public ExecutionFrame? Frame => _currentFrame.Value;
+    public ExecutionFrame? Frame => _current.Value?.Frame;
 
     public IDisposable Change(ExecutionFrame? frame)
     {
-        var previous = _currentFrame.Value;
-        _currentFrame.Value = frame;
-
-        return new FrameRestore(previous, this);
+        var scope = new FrameScope(this, _current.Value, frame);
+        _current.Value = scope;
+        return scope;
     }
 
-    private sealed class FrameRestore : IDisposable
+    private sealed class FrameScope(
+        ExecutionFrameAccessor accessor, FrameScope? previous, ExecutionFrame? frame) : IDisposable
     {
-        private readonly ExecutionFrame? _previous;
-        private readonly ExecutionFrameAccessor _accessor;
+        private ExecutionFrameAccessor? _accessor = accessor;
+        private ExecutionFrame? _frame = frame;
 
-        public FrameRestore(ExecutionFrame? previous, ExecutionFrameAccessor accessor)
+        public ExecutionFrame? Frame => Volatile.Read(ref _frame);
+
+        public void Dispose()
         {
-            _previous = previous;
-            _accessor = accessor;
-        }
+            var owner = Interlocked.Exchange(ref _accessor, null);
+            if (owner is null)
+            {
+                return;
+            }
 
-        public void Dispose() => _accessor._currentFrame.Value = _previous;
+            // Captured execution contexts share this scope. Clearing its frame also ends
+            // admission in work that outlives the request.
+            Volatile.Write(ref _frame, null);
+            if (ReferenceEquals(owner._current.Value, this))
+            {
+                owner._current.Value = previous;
+            }
+        }
     }
 }

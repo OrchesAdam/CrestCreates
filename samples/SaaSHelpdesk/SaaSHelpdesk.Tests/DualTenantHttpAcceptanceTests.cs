@@ -452,6 +452,29 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Role_membership_removal_takes_effect_with_the_same_access_token()
+    {
+        using var client = await SignInTenantAdminAsync();
+        using var beforeRemoval = await client.GetAsync("/api/ticket/all");
+        beforeRemoval.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        await using (var directory = new HelpdeskDbContext(OptionsFor(_hostConnection)))
+        {
+            var tenantKey = _tenantId.ToString();
+            var userId = await directory.Users
+                .Where(user => user.TenantId == tenantKey && user.UserName == TenantUserName)
+                .Select(user => user.Id)
+                .SingleAsync();
+            var membership = await directory.UserRoles.SingleAsync(link => link.UserId == userId);
+            directory.UserRoles.Remove(membership);
+            await directory.SaveChangesAsync();
+        }
+
+        using var afterRemoval = await client.GetAsync("/api/ticket/all");
+        afterRemoval.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task ResourceAcl_management_round_trip_persists_in_the_host_directory()
     {
         const string resourceType = "Ticket";
