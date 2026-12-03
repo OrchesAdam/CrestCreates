@@ -190,12 +190,15 @@ public class TicketPermissionBaselineTests : BaseTest
     }
 
     private async Task GrantAsync(string userId, string permissionName)
-        => await Factory.Services.GetRequiredService<IPermissionGrantManager>().GrantAsync(new PermissionGrantInfo
+    {
+        using var scope = Factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IPermissionGrantManager>().GrantAsync(new PermissionGrantInfo
         {
             PermissionName = new PermissionName(permissionName),
             Subject = SubjectRef.ForUser(userId),
             Scope = PermissionGrantScope.Global,
         });
+    }
 
     private async Task InsertLegacyGrantAsync(string userId, string permissionName)
     {
@@ -210,12 +213,15 @@ public class TicketPermissionBaselineTests : BaseTest
     }
 
     private async Task RevokeAsync(string userId, string permissionName)
-        => await Factory.Services.GetRequiredService<IPermissionGrantManager>().RevokeAsync(new PermissionGrantInfo
+    {
+        using var scope = Factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IPermissionGrantManager>().RevokeAsync(new PermissionGrantInfo
         {
             PermissionName = new PermissionName(permissionName),
             Subject = SubjectRef.ForUser(userId),
             Scope = PermissionGrantScope.Global,
         });
+    }
 
     private async Task<string> CreatePlainUserAsync()
     {

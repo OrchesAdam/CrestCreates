@@ -43,7 +43,8 @@ public sealed class HostIdentityPasswordRotationTests : BaseTest
         {
             await using var db = new HelpdeskDbContext(OptionsFor(connection));
             await db.Database.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-            var hasher = Factory.Services.GetRequiredService<IPasswordHasher>();
+            using var hasherScope = Factory.Services.CreateScope();
+            var hasher = hasherScope.ServiceProvider.GetRequiredService<IPasswordHasher>();
 
             await SeedAsync(db, connection, InitialPassword);
 
@@ -151,7 +152,8 @@ public sealed class HostIdentityPasswordRotationTests : BaseTest
         {
             await using var db = new HelpdeskDbContext(OptionsFor(connection));
             await db.Database.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-            var hasher = Factory.Services.GetRequiredService<IPasswordHasher>();
+            using var hasherScope = Factory.Services.CreateScope();
+            var hasher = hasherScope.ServiceProvider.GetRequiredService<IPasswordHasher>();
             await SeedAsync(db, connection, InitialPassword);
             var oldHash = (await db.Users.AsNoTracking().SingleAsync(entry => entry.UserName == "admin")).PasswordHash!;
 
@@ -209,7 +211,8 @@ public sealed class HostIdentityPasswordRotationTests : BaseTest
         {
             await using var db = new HelpdeskDbContext(OptionsFor(connection));
             await db.Database.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-            var hasher = Factory.Services.GetRequiredService<IPasswordHasher>();
+            using var hasherScope = Factory.Services.CreateScope();
+            var hasher = hasherScope.ServiceProvider.GetRequiredService<IPasswordHasher>();
             await SeedAsync(db, connection, InitialPassword);
 
             var user = await db.Users.SingleAsync(entry => entry.UserName == "admin");
@@ -236,7 +239,8 @@ public sealed class HostIdentityPasswordRotationTests : BaseTest
         {
             await using var db = new HelpdeskDbContext(OptionsFor(connection));
             await db.Database.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-            var hasher = Factory.Services.GetRequiredService<IPasswordHasher>();
+            using var hasherScope = Factory.Services.CreateScope();
+            var hasher = hasherScope.ServiceProvider.GetRequiredService<IPasswordHasher>();
             await SeedAsync(db, connection, InitialPassword);
             var origin = await OriginRecordAsync(db);
             var trackedOrigin = await db.SettingValues.SingleAsync(setting => setting.Id == origin!.Id);
@@ -266,7 +270,8 @@ public sealed class HostIdentityPasswordRotationTests : BaseTest
         {
             await using var db = new HelpdeskDbContext(OptionsFor(connection));
             await db.Database.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-            var hasher = Factory.Services.GetRequiredService<IPasswordHasher>();
+            using var hasherScope = Factory.Services.CreateScope();
+            var hasher = hasherScope.ServiceProvider.GetRequiredService<IPasswordHasher>();
             await SeedAsync(db, connection, InitialPassword);
             var origin = await OriginRecordAsync(db);
             var trackedOrigin = await db.SettingValues.SingleAsync(setting => setting.Id == origin!.Id);
@@ -296,7 +301,8 @@ public sealed class HostIdentityPasswordRotationTests : BaseTest
         {
             await using var db = new HelpdeskDbContext(OptionsFor(connection));
             await db.Database.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-            var hasher = Factory.Services.GetRequiredService<IPasswordHasher>();
+            using var hasherScope = Factory.Services.CreateScope();
+            var hasher = hasherScope.ServiceProvider.GetRequiredService<IPasswordHasher>();
             await SeedAsync(db, connection, InitialPassword);
             await RemoveOriginAndSetHashAsync(db, hasher.HashPassword(legacyPublicPassword));
 
@@ -322,7 +328,8 @@ public sealed class HostIdentityPasswordRotationTests : BaseTest
         {
             await using var db = new HelpdeskDbContext(OptionsFor(connection));
             await db.Database.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-            var hasher = Factory.Services.GetRequiredService<IPasswordHasher>();
+            using var hasherScope = Factory.Services.CreateScope();
+            var hasher = hasherScope.ServiceProvider.GetRequiredService<IPasswordHasher>();
             await SeedAsync(db, connection, InitialPassword);
             await RemoveOriginAndSetHashAsync(db, hasher.HashPassword(OperatorPassword));
 
@@ -371,10 +378,11 @@ public sealed class HostIdentityPasswordRotationTests : BaseTest
                 ["ConnectionStrings:Default"] = connection,
             })
             .Build();
+        using var scope = Factory.Services.CreateScope();
         var seeder = new HostIdentityDataSeeder(
             db,
-            hasher ?? Factory.Services.GetRequiredService<IPasswordHasher>(),
-            Factory.Services.GetRequiredService<IPasswordPolicyValidator>(),
+            hasher ?? scope.ServiceProvider.GetRequiredService<IPasswordHasher>(),
+            scope.ServiceProvider.GetRequiredService<IPasswordPolicyValidator>(),
             configuration,
             NullLogger<HostIdentityDataSeeder>.Instance);
         await seeder.SeedAsync();

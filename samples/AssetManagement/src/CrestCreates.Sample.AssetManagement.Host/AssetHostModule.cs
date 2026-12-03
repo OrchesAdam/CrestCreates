@@ -176,6 +176,7 @@ internal sealed class AssetHostModule : ModuleBase
         services.AddScoped<IAuditedMethodAccountabilityRuntime, AuditedMethodAccountabilityRuntime>();
         services.AddSingleton<ICapabilityHandlerModule>(new AssetCapabilityModule());
         services.AddSingleton<CrestCreates.Metadata.Abstractions.DescriptorCapability.ICapabilityHandlerRegistry>(new AssetCapabilityHandlerRegistry());
+        services.AddCapabilityDescriptorGovernance();
         services.AddSingleton<ICapabilityHandlerModule>(new ProductionRelease.AssetProductionCapabilityModule());
         services.AddAssetMes(_configuration);
         if (productionRelease is not null)

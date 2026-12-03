@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using CrestCreates.Aop.Abstractions;
 using CrestCreates.Aop.Abstractions.Options;
 using CrestCreates.Authorization.Abstractions;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Rougamo;
 using Rougamo.Context;
@@ -32,8 +31,8 @@ public class PermissionMoAttribute : AsyncMoAttribute
                 + $"'{context.Target?.GetType().Name}.{context.Method?.Name}' requires "
                 + $"{nameof(IPermissionChecker)} in the target's service provider; the permission gate "
                 + "fails closed instead of skipping the check. Ensure the authorization kernel is "
-                + $"registered and the target implements {nameof(IServiceProviderAccessor)} or the host "
-                + "pins the Rougamo scope (UsePinnedScopeServiceProvider).");
+                + $"registered and the target implements {nameof(IServiceProviderAccessor)} exposing "
+                + "its owning scope's service provider.");
         }
 
         var options = ResolveService<IOptions<PermissionOptions>>(context)?.Value;
@@ -41,16 +40,9 @@ public class PermissionMoAttribute : AsyncMoAttribute
         await permissionChecker.CheckAsync(permissionName);
     }
 
-    /// <summary>
-    /// The accessor contract is authoritative when the target opts in; the pinned Rougamo scope
-    /// remains the fallback for framework-owned targets that do not expose their provider.
-    /// </summary>
     private static T? ResolveService<T>(MethodContext context) where T : class
     {
-        var accessorProvider = (context.Target as IServiceProviderAccessor)?.ServiceProvider;
-        return accessorProvider is not null
-            ? accessorProvider.GetService<T>()
-            : context.GetService<T>();
+        return (context.Target as IServiceProviderAccessor).ResolveService<T>();
     }
 
     public override ValueTask OnSuccessAsync(MethodContext context)

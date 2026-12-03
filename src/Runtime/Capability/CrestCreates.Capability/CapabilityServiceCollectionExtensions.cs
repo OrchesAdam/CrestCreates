@@ -122,10 +122,8 @@ public static class CapabilityServiceCollectionExtensions
         services.TryAddSingleton<ICapabilityResolver, DefaultCapabilityResolver>();
         services.TryAddSingleton<ICapabilityVersionResolver, DefaultCapabilityVersionResolver>();
 
-        // Bootstrap Validators
-        services.AddSingleton<IBootstrapValidator, CapabilityHandlerValidator>();
-        services.AddSingleton<IBootstrapValidator, CapabilitySchemaValidator>();
-        // Capability Registry (for binding status contributors)
+        // Capability registry for descriptor-facing tooling. Handler dispatch itself is
+        // registry-free; generated handlers register through CapabilityHandlerResolverProvider.
         services.TryAddSingleton<ICapabilityRegistry, CapabilityRegistry>();
         services.TryAddSingleton<IRegistryValidationEngine<CapabilityDescriptor>,
             RegistryValidationEngine<CapabilityDescriptor>>();
@@ -135,12 +133,25 @@ public static class CapabilityServiceCollectionExtensions
         // generated consumers during migration and is never selected by the
         // Memory Tool module.
 
-        // Binding Status Contributor
-        services.AddSingleton<IDescriptorBindingStatusContributor, CapabilityBindingStatusContributor>();
-
         // Relationship Extractor
         services.AddSingleton<IDescriptorRelationshipExtractor, CapabilityRelationshipExtractor>();
 
+        return services;
+    }
+
+    /// <summary>
+    /// Registers the descriptor-governance members of the Capability stack: the handler/schema
+    /// bootstrap validators and the descriptor binding status contributor. This is deliberately
+    /// opt-in because the members require the host to own a descriptor governance composition
+    /// (<see cref="ICapabilityHandlerRegistry"/>, <see cref="IDescriptorLookup"/>,
+    /// <c>ISchemaRegistry</c>). Hosts that only run the handler pipeline must not call it.
+    /// </summary>
+    public static IServiceCollection AddCapabilityDescriptorGovernance(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddSingleton<IBootstrapValidator, CapabilityHandlerValidator>();
+        services.AddSingleton<IBootstrapValidator, CapabilitySchemaValidator>();
+        services.AddSingleton<IDescriptorBindingStatusContributor, CapabilityBindingStatusContributor>();
         return services;
     }
 

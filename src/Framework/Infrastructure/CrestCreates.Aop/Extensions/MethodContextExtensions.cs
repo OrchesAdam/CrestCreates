@@ -1,6 +1,5 @@
 using System;
 using CrestCreates.Aop.Abstractions;
-using Microsoft.Extensions.DependencyInjection;
 using Rougamo.Context;
 
 namespace CrestCreates.Aop.Extensions;
@@ -19,7 +18,7 @@ public static class MethodContextExtensions
 
     public static T? GetService<T>(this MethodContext context) where T : class
     {
-        return context.GetServiceProvider()?.GetService<T>();
+        return (context.Target as IServiceProviderAccessor).ResolveService<T>();
     }
 
     public static object? GetService(this MethodContext context, Type serviceType)

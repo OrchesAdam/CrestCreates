@@ -20,10 +20,10 @@ public class MultiTenantMoAttribute : AsyncMoAttribute
     {
         try
         {
-            var currentUser = context.GetService<ICurrentUser>();
-            var currentTenant = context.GetService<ICurrentTenant>();
-            var httpContext = context.GetService<IHttpContextAccessor>()?.HttpContext;
-            var tenantResolver = context.GetService<ITenantResolver>();
+            var currentUser = ResolveService<ICurrentUser>(context);
+            var currentTenant = ResolveService<ICurrentTenant>(context);
+            var httpContext = ResolveService<IHttpContextAccessor>(context)?.HttpContext;
+            var tenantResolver = ResolveService<ITenantResolver>(context);
 
             if (currentTenant != null)
             {
@@ -50,9 +50,14 @@ public class MultiTenantMoAttribute : AsyncMoAttribute
         }
         catch (Exception exception)
         {
-            var logger = context.GetService<ILogger<MultiTenantMoAttribute>>();
+            var logger = ResolveService<ILogger<MultiTenantMoAttribute>>(context);
             logger?.LogWarning(exception, "多租户处理失败");
         }
+    }
+
+    private static T? ResolveService<T>(MethodContext context) where T : class
+    {
+        return (context.Target as IServiceProviderAccessor).ResolveService<T>();
     }
 
     public override ValueTask OnSuccessAsync(MethodContext context)

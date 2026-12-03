@@ -38,7 +38,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="DependencyInjection.StaticAccessor.Hosting" />
     <ProjectReference Include="../../Framework/Api/CrestCreates.OpenApi/CrestCreates.OpenApi.csproj" />
   </ItemGroup>
 

@@ -536,6 +536,20 @@ TestBase
   警告（闭包内 `CrestCreates.Caching/RedisCrestCache` 的既有 IL2026/IL3050 属既有债务、fixture 不触达 Redis），
   不推导 EF/PG ACL 存储、管理 HTTP、真实认证/租户链、其他 RID；Policy 无批量属性预取；业务 Handler 接入不在
   R 轨道；R 轨道 R1–R3 至此全部落地。实施细节见 spec §22。
+- #55 pinned-scope 依赖消除（本地完成、未提交，2026-12-03）：interceptor provider 解析唯一路径收口为
+  `IServiceProviderAccessor` 契约（`Aop.Abstractions` 新增 null-safe `ResolveService<T>`；`MethodContextExtensions`
+  与 `PermissionMo`/`CacheMo`/`MultiTenantMo`/`AuditedMo` 四拦截器同口径，权限门缺 accessor 仍 fail-closed）；
+  删除 `builder.Host.UsePinnedScopeServiceProvider()` 宿主钩子与 `DependencyInjection.StaticAccessor`/
+  `Rougamo.Extensions.DependencyInjection.*` 包引用（AOP 项目改引 `Rougamo.Fody`）。移除后 Development 真实
+  DI 校验（`ValidateScopes/ValidateOnBuild`）生效：SaaSHelpdesk 测试侧根 provider scoped 解析全部改为
+  `CreateScope()`；`AddCapabilityRuntime()` 拆出 opt-in `AddCapabilityDescriptorGovernance()`（校验器 + binding
+  status contributor 依赖描述符治理组合），Asset/Procurement 描述符宿主显式调用。证据（SDK 10.0.114，linux-x64，
+  严格串行）：构建 0 错误；SaaSHelpdesk 333/333、Application 443/443 等 10 套件全绿；六套原生 publish/link/run
+  门禁复跑全绿（Authorization 1/1、CapabilityEndpoint 13/13、GeneratedCrud 28/28、Ticket 7/7、Asset 3/3、
+  Procurement 9/9）。诚实边界：SaaSHelpdesk.Web 原生 publish/link 成功（EXIT 0）且 pinned replacer exit 134
+  消失（日志零 pinned 痕迹），但原生启动被既有开放泛型仓储 DI AOT 限制阻断（`IRepository<T, Guid>` 值类型
+  泛型无法在 AOT 建 call site），EF 全宿主原生执行仍未验证；六套门禁为既有 fixture 复跑，不新增 NativeAOT
+  声明，不推导其他 RID/Provider/认证链组合。
 - ERP 示例可靠性与测试基础设施（#190，已合并：PR #190 → master `976ec0fa`，四提交 `3a893fa1`/`13397296`/
   `51e8ccf8`/`7cb4fdb2`）：ERP 出站唯一主链（业务 EF UoW 内借受管 Npgsql 事务追加 Outbox，正式
   `AddRabbitMqEventBus` 发布等 confirm，订阅提交 Inbox 后 ACK）+ 报工/结算/MES 持久幂等（操作 ID+指纹+可回放

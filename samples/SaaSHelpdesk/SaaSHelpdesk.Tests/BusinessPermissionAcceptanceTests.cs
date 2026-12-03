@@ -469,11 +469,15 @@ public class BusinessPermissionAcceptanceTests : BaseTest
                 await seeder.SeedAsync();
             }
 
-            var store = Factory.Services.GetRequiredService<IPermissionGrantStore>();
-            var permissions = await store.GetGrantedPermissionsAsync(
-                SubjectRef.ForProviderRole(
-                    ProviderRoleKey.Parse(HelpdeskPermissions.CustomerPortal.ApiKeyGrantRoleName)),
-                new TenantId(hostTenantId));
+            IReadOnlyList<PermissionName> permissions;
+            using (var storeScope = Factory.Services.CreateScope())
+            {
+                permissions = await storeScope.ServiceProvider.GetRequiredService<IPermissionGrantStore>()
+                    .GetGrantedPermissionsAsync(
+                        SubjectRef.ForProviderRole(
+                            ProviderRoleKey.Parse(HelpdeskPermissions.CustomerPortal.ApiKeyGrantRoleName)),
+                        new TenantId(hostTenantId));
+            }
             permissions.Should().NotContain(HelpdeskPermissions.CustomerPortal.Search);
             permissions.Should().Contain(HelpdeskPermissions.CustomerPortal.Create);
         }
@@ -518,11 +522,16 @@ public class BusinessPermissionAcceptanceTests : BaseTest
         }
 
         var hostTenantId = (await HostTenantIdAsync()).ToString();
-        var portalPermissions = await Factory.Services.GetRequiredService<CrestCreates.Authorization.Abstractions.IPermissionGrantStore>()
-            .GetGrantedPermissionsAsync(
-                SubjectRef.ForProviderRole(
-                    ProviderRoleKey.Parse(HelpdeskPermissions.CustomerPortal.ApiKeyGrantRoleName)),
-                new TenantId(hostTenantId));
+        IReadOnlyList<PermissionName> portalPermissions;
+        using (var storeScope = Factory.Services.CreateScope())
+        {
+            portalPermissions = await storeScope.ServiceProvider
+                .GetRequiredService<CrestCreates.Authorization.Abstractions.IPermissionGrantStore>()
+                .GetGrantedPermissionsAsync(
+                    SubjectRef.ForProviderRole(
+                        ProviderRoleKey.Parse(HelpdeskPermissions.CustomerPortal.ApiKeyGrantRoleName)),
+                    new TenantId(hostTenantId));
+        }
         portalPermissions.Should().Contain(HelpdeskPermissions.CustomerPortal.Search);
         portalPermissions.Should().Contain(HelpdeskPermissions.CustomerPortal.Create);
 
@@ -677,7 +686,8 @@ public class BusinessPermissionAcceptanceTests : BaseTest
         (await revokedList.Content.ReadAsStringAsync()).Should().NotContain(HelpdeskPermissions.CustomerPortal.Search);
 
         var otherTenantId = await CreateTenantAsync("provider_other_" + Guid.NewGuid().ToString("N")[..10]);
-        var manager = Factory.Services.GetRequiredService<IPermissionGrantManager>();
+        using var managerScope = Factory.Services.CreateScope();
+        var manager = managerScope.ServiceProvider.GetRequiredService<IPermissionGrantManager>();
         await manager.GrantAsync(new PermissionGrantInfo
         {
             PermissionName = new PermissionName(HelpdeskPermissions.CustomerPortal.Create),
@@ -738,11 +748,15 @@ public class BusinessPermissionAcceptanceTests : BaseTest
                     db, repository, hostTenantGuid, CancellationToken.None);
             }
 
-            var store = Factory.Services.GetRequiredService<IPermissionGrantStore>();
-            var permissions = await store.GetGrantedPermissionsAsync(
-                SubjectRef.ForProviderRole(
-                    ProviderRoleKey.Parse(HelpdeskPermissions.CustomerPortal.ApiKeyGrantRoleName)),
-                new TenantId(hostTenantGuid.ToString()));
+            IReadOnlyList<PermissionName> permissions;
+            using (var storeScope = Factory.Services.CreateScope())
+            {
+                permissions = await storeScope.ServiceProvider.GetRequiredService<IPermissionGrantStore>()
+                    .GetGrantedPermissionsAsync(
+                        SubjectRef.ForProviderRole(
+                            ProviderRoleKey.Parse(HelpdeskPermissions.CustomerPortal.ApiKeyGrantRoleName)),
+                        new TenantId(hostTenantGuid.ToString()));
+            }
             permissions.Select(permission => permission.RequireValue()).Should().BeEquivalentTo(new[]
             {
                 HelpdeskPermissions.CustomerPortal.Create,
@@ -780,7 +794,8 @@ public class BusinessPermissionAcceptanceTests : BaseTest
             Scope = PermissionGrantScope.Tenant,
             TenantId = new TenantId(tenantId.ToString()),
         };
-        var manager = Factory.Services.GetRequiredService<IPermissionGrantManager>();
+        using var managerScope = Factory.Services.CreateScope();
+        var manager = managerScope.ServiceProvider.GetRequiredService<IPermissionGrantManager>();
         await manager.RevokeAsync(grantInfo);
         try
         {
@@ -794,9 +809,13 @@ public class BusinessPermissionAcceptanceTests : BaseTest
 
             (await contributor.SeedAsync(context)).Success.Should().BeTrue();
 
-            var store = Factory.Services.GetRequiredService<IPermissionGrantStore>();
-            var permissions = await store.GetGrantedPermissionsAsync(
-                portalSubject, new TenantId(tenantId.ToString()));
+            IReadOnlyList<PermissionName> permissions;
+            using (var storeScope = Factory.Services.CreateScope())
+            {
+                permissions = await storeScope.ServiceProvider.GetRequiredService<IPermissionGrantStore>()
+                    .GetGrantedPermissionsAsync(
+                        portalSubject, new TenantId(tenantId.ToString()));
+            }
             permissions.Should().NotContain(HelpdeskPermissions.CustomerPortal.Search);
             permissions.Should().Contain(HelpdeskPermissions.CustomerPortal.Create);
         }
@@ -1066,7 +1085,8 @@ public class BusinessPermissionAcceptanceTests : BaseTest
 
     private async Task ChangeUserGrantAsync(string userId, string permission, bool grant)
     {
-        var manager = Factory.Services.GetRequiredService<IPermissionGrantManager>();
+        using var managerScope = Factory.Services.CreateScope();
+        var manager = managerScope.ServiceProvider.GetRequiredService<IPermissionGrantManager>();
         var info = new PermissionGrantInfo
         {
             PermissionName = new PermissionName(permission),
@@ -1102,7 +1122,8 @@ public class BusinessPermissionAcceptanceTests : BaseTest
     private async Task ChangeRoleGrantAsync(string roleName, string? tenantId, string permission, bool grant)
     {
         var roleId = await EnsureRoleAsync(roleName, tenantId);
-        var manager = Factory.Services.GetRequiredService<IPermissionGrantManager>();
+        using var managerScope = Factory.Services.CreateScope();
+        var manager = managerScope.ServiceProvider.GetRequiredService<IPermissionGrantManager>();
         var info = new PermissionGrantInfo
         {
             PermissionName = new PermissionName(permission),

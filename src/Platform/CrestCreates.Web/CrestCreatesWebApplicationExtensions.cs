@@ -81,7 +81,6 @@ public static class CrestCreatesWebApplicationExtensions
         CrestWebOptions options)
     {
         builder.Host.UseCrestSerilog();
-        builder.Host.UsePinnedScopeServiceProvider();
 
         var services = builder.Services;
         var configuration = builder.Configuration;

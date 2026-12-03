@@ -25,29 +25,29 @@ public class CacheMoAttribute : AsyncMoAttribute
     {
         try
         {
-            var cacheOptions = context.GetService<IOptions<CacheOptions>>()?.Value;
+            var cacheOptions = ResolveService<IOptions<CacheOptions>>(context)?.Value;
             if (cacheOptions?.Enabled != true)
             {
                 return;
             }
 
-            var cache = context.GetService<ICrestCacheService>();
+            var cache = ResolveService<ICrestCacheService>(context);
             if (cache == null)
             {
-                var logger = context.GetService<ILogger<CacheMoAttribute>>();
+                var logger = ResolveService<ILogger<CacheMoAttribute>>(context);
                 logger?.LogWarning("ICrestCacheService 未注册，跳过缓存");
                 return;
             }
 
-            var keyGenerator = context.GetService<ICrestCacheKeyGenerator>();
+            var keyGenerator = ResolveService<ICrestCacheKeyGenerator>(context);
             if (keyGenerator == null)
             {
-                var logger = context.GetService<ILogger<CacheMoAttribute>>();
+                var logger = ResolveService<ILogger<CacheMoAttribute>>(context);
                 logger?.LogWarning("ICrestCacheKeyGenerator 未注册，跳过缓存");
                 return;
             }
 
-            var tenantId = context.GetService<ICurrentTenant>()?.Id;
+            var tenantId = ResolveService<ICurrentTenant>(context)?.Id;
             var cachedValue = string.IsNullOrWhiteSpace(tenantId)
                 ? await cache.GetAsync<object>(_prefix, context.Arguments!)
                 : await cache.GetAsync<object>(_prefix, tenantId, context.Arguments!);
@@ -58,22 +58,27 @@ public class CacheMoAttribute : AsyncMoAttribute
         }
         catch (Exception exception)
         {
-            var logger = context.GetService<ILogger<CacheMoAttribute>>();
+            var logger = ResolveService<ILogger<CacheMoAttribute>>(context);
             logger?.LogWarning(exception, "缓存读取失败");
         }
+    }
+
+    private static T? ResolveService<T>(MethodContext context) where T : class
+    {
+        return (context.Target as IServiceProviderAccessor).ResolveService<T>();
     }
 
     public override async ValueTask OnSuccessAsync(MethodContext context)
     {
         try
         {
-            var cacheOptions = context.GetService<IOptions<CacheOptions>>()?.Value;
+            var cacheOptions = ResolveService<IOptions<CacheOptions>>(context)?.Value;
             if (cacheOptions?.Enabled != true)
             {
                 return;
             }
 
-            var cache = context.GetService<ICrestCacheService>();
+            var cache = ResolveService<ICrestCacheService>(context);
             if (cache == null)
             {
                 return;
@@ -84,7 +89,7 @@ public class CacheMoAttribute : AsyncMoAttribute
                 var expiration = _expirationMinutes > 0 
                     ? TimeSpan.FromMinutes(_expirationMinutes) 
                     : cacheOptions.DefaultExpiration;
-                var tenantId = context.GetService<ICurrentTenant>()?.Id;
+                var tenantId = ResolveService<ICurrentTenant>(context)?.Id;
 
                 if (string.IsNullOrWhiteSpace(tenantId))
                 {
@@ -98,7 +103,7 @@ public class CacheMoAttribute : AsyncMoAttribute
         }
         catch (Exception exception)
         {
-            var logger = context.GetService<ILogger<CacheMoAttribute>>();
+            var logger = ResolveService<ILogger<CacheMoAttribute>>(context);
             logger?.LogWarning(exception, "缓存写入失败");
         }
     }

@@ -233,3 +233,28 @@ B5 gate 要求全量串行回归（spec §19），其中对全部既有原生门
 说明：AssetManagement/Procurement 两门禁此前按升级前工具链列账，本轮在 10.0.114 下完成补验；
 其余门禁此前已于 10.0.114 复验（见上两节），本轮为 B5 回归中的全量复跑。证据边界不变：仅 linux-x64、
 仅实际执行的样本场景，不推导其他 RID/Provider/认证链组合。
+
+## #55 pinned-scope 移除后的原生门禁复跑（2026-12-03，本地，~/.dotnet 10.0.114 + 长驻 PG16 `cc-s1-pg`，linux-x64，严格串行）
+
+#55 将 AOP/权限/缓存/租户/审计拦截器的 provider 解析收口为 `IServiceProviderAccessor` 契约，并删除
+`UsePinnedScopeServiceProvider()` 宿主钩子与 `DependencyInjection.StaticAccessor`/`Rougamo.Extensions.*`
+包引用。下列既有门禁在改动后按真实 publish/link/run 复跑，全部通过；本轮不新增门禁、不扩大任何
+`NativeAOT-verified` 声明：
+
+| 门禁 | 结果 |
+| --- | --- |
+| Authorization AotFixture | 1/1（36s） |
+| CapabilityEndpoint AotFixture | 13/13（1m29s） |
+| GeneratedCrud AotFixture | 28/28（1m43s，`CREST_GENERATED_CRUD_TEST_PG_CONNECTION` 指向 `cc-s1-pg`） |
+| TicketHttpProjection AotFixture | 7/7（3m34s） |
+| AssetManagement AotFixture | 3/3（4m28s） |
+| Procurement AotFixture | 9/9（2m24s） |
+
+SaaSHelpdesk.Web（EF 全宿主）附带的原生探索结果：`-p:CrestCreatesPublishMode=aot` publish/link 成功
+（EXIT 0）；Development 原生启动中，原 `ServiceScopeFactoryPinnedReplacer` "The ServiceProvider
+implementation has changed" 崩溃（exit 134）消失，日志零 pinned 痕迹；现阻断为既有的 NativeAOT DI
+组合限制——开放泛型仓储 `IRepository<T, Guid>`/`ICrestRepositoryBase<T, Guid>` 的 `Guid` 为值类型，
+`CallSiteFactory.VerifyOpenGenericAotCompatibility` 无法在 AOT 下为开放泛型生成 call site（`ValidateOnBuild`
+与运行期解析同因）。该限制属 EF 全宿主原生链未验证边界，与 pinned scope 无关，不在 #55 范围；
+SaaSHelpdesk.Web 全宿主原生执行仍未验证。证据边界不变：仅 linux-x64、仅实际执行的样本场景，不推导
+其他 RID/Provider/认证链组合。

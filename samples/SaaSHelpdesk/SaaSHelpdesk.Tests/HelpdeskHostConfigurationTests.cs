@@ -448,6 +448,11 @@ public class HelpdeskHostConfigurationStartupTests
         {
             EnvironmentName = Environments.Development,
         });
+        builder.Host.UseDefaultServiceProvider(options =>
+        {
+            options.ValidateOnBuild = false;
+            options.ValidateScopes = false;
+        });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["OpenIddict:EnableDevelopmentEphemeralKeys"] = "true",

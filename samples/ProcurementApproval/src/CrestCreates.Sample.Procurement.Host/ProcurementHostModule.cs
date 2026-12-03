@@ -130,6 +130,7 @@ internal sealed class ProcurementHostModule : ModuleBase
                 .Append(ProcurementDescriptorCatalog.ApprovalForm)
                 .Append(ProcurementDescriptorCatalog.ApprovalHumanTask)
                 .Append(ProcurementDescriptorCatalog.ApprovalWorkflow)));
+        services.AddCapabilityDescriptorGovernance();
         services.AddSingleton<ISchemaValidator, SchemaValidator>();
         services.AddHttpContextAccessor();
         services.AddAuthorization();
