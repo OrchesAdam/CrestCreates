@@ -18,7 +18,7 @@
 | Crest net10 契约和两个生成器 | Crest Core.Abstractions 和 CodeGenerator 使用 SDK 10 编译，SDK 11 主机消费该契约并在同一次编译运行两套生成器。Trim 和真实 PostgreSQL NativeAOT 执行均通过 | [Trim 发布](logs/composition-trim-publish.log) · [Trim 执行](logs/composition-trim.log) · [原生发布](logs/composition-native-publish.log) · [原生执行](logs/composition-native.log) |
 | P1 受管事务探针 | JIT 和原生都拒绝借入另一物理连接上的活事务，退出 10。JIT 同连接正向对照回滚后观察为零，失效事务在 JIT 和原生都连续两次拒绝写入 | [JIT RED](logs/probe-external-connection.log) · [原生 RED](logs/consumer-native-external-red.log) · [回滚](logs/probe-same-session-rollback.log) · [失效](logs/consumer-native-expired.log) |
 
-[独立包锁文件](candidate-consumer/packages.lock.json) · [独立包校验和](logs/candidate-package-sha256.txt) · [原生校验和](logs/native-sha256.txt) · [SDK 校验](logs/sdk-checksum.log) · [本地证据汇总](logs/local-evidence-verified.log)
+[独立包锁文件](candidate-consumer/packages.lock.json) · [独立包校验和](logs/candidate-package-sha256.txt) · [原生校验和](logs/native-sha256.txt) · [SDK 校验](logs/sdk-tarball-hash.txt) · [本地证据汇总](logs/local-evidence-verified.log)
 
 ## 复跑
 
@@ -34,13 +34,13 @@ python verify-evidence.py
 
 脚本按 `env.sh` 的 `P0_DIR` 布局读取工作区（`fork/`、`inherited/`、`candidate/`、`consumer/`、`candidate-consumer/`、`composition/`、`crest-contracts/`、`feed/`、`logs/`、`sdk/`）。归档提供复跑脚本与消费者/夹具源码；其余按固定输入重建：
 
-1. 钉版 SDK 11.0.100：安装包哈希见 [sdk-checksum.log](logs/sdk-checksum.log)，解压到 `$P0_DIR/sdk` 并创建 `.ready`。
+1. 钉版 SDK 11.0.100：官方 `dotnet-sdk-11.0.100-linux-x64.tar.gz` 的 SHA-512（已与 .NET 11 release metadata 核对）见 [sdk-tarball-hash.txt](logs/sdk-tarball-hash.txt)；解压到 `$P0_DIR/sdk` 并创建 `.ready`。原始 `sdk-checksum.log` 只是当时 `sha256sum -c` 的 OK 记录，不作为重建依据。
 2. PalORM 源：克隆 `OrchesAdam/PalORM` 并检出 `6360a997`。`fork/` 为原树（产出 `PalORM.*` 原包 ID 包）；`candidate/` 叠加 [包身份差异](logs/package-identity.diff)（包 ID/RepositoryUrl/LICENSE/targets 改名，产出 `CrestCreates.PalORM.*`）；`inherited/` 为跑继承套件的树。
 3. Crest 契约：检出 `d0505d77` 到 `crest-contracts/`；组合脚本另需 `~/.dotnet` SDK 10.0.114（历史证据身份的一部分）。
 4. 数据库：专用 loopback PostgreSQL 16.16（`palorm` 与 `palorm_composition` 两库）与 MySQL 8.4.13。
 5. 包缓存：新建 `nuget/`、`nuget-http/`、`feed/`，不复用同版本旧包。
 
-`qualify.sh` 显式聚合必需步骤：除既知 RED（`consumer-net10-runtime-red`=1、`probe-external-connection`=10、`consumer-native-external-red`=10）外均期望 0；任一偏差或必需步骤被跳过时打印 `QUALIFY_FAILED` 命名清单并以非零退出（沙箱注入分包 19 / 继承构建 17 均已验证会被捕获）。`qualify-candidate.sh` 与 `qualify-composition.sh` 以 `set -euo pipefail` + sentinel grep 收口。
+`qualify.sh` 对必需步骤做**双重断言**：既检查退出码（既知 RED：`consumer-net10-runtime-red`=1 且日志必须含 `NU1202`；`probe-external-connection`=10、`consumer-native-external-red`=10），也检查本次运行日志中的诊断/sentinel（`P0_PACKAGE_POSTGRESQL_OK`、`P0_SAME_SESSION_ROLLBACK_OK`、`P0_EXPIRED_TRANSACTION_OK`、`P0_RED_EXTERNAL_CONNECTION`；继承套件 `succeeded: 824/278/727` + `failed: 0` + `skipped: 0`）；原生产物必须为 ELF（magic + `file` 输出）。任一偏差、错误原因的 RED（如 `NU1301` 顶替 `NU1202`）或静默无 sentinel 都会打印 `QUALIFY_FAILED` 命名清单并非零退出。沙箱已验证四类注入全部被捕获：分包 19、继承构建 17、恢复失败 `NU1301`、原生 exit 10 无输出。`qualify-candidate.sh` 与 `qualify-composition.sh` 以 `set -euo pipefail` + sentinel grep + ELF magic 收口。
 
 ```bash
 bash qualify.sh

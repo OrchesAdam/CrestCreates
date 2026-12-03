@@ -19,5 +19,7 @@ dotnet restore Consumer.csproj -r linux-x64 -p:PublishAot=true -p:PublishTrimmed
 dotnet msbuild Consumer.csproj -getItem:CompilerVisibleProperty > "$P0_DIR/logs/candidate-imported-build-items.log"
 grep -q PalORMTargetDialects "$P0_DIR/logs/candidate-imported-build-items.log"
 file "$P0_DIR/candidate-native/Consumer" > "$P0_DIR/logs/candidate-native-file.log"
+grep -q 'ELF 64-bit' "$P0_DIR/logs/candidate-native-file.log"
+[[ "$(head -c4 "$P0_DIR/candidate-native/Consumer" | od -An -tx1 | tr -d ' \n')" == "7f454c46" ]]
 "$P0_DIR/candidate-native/Consumer" > "$P0_DIR/logs/candidate-native.log" 2>&1
 grep -Fxq P0_PACKAGE_POSTGRESQL_OK "$P0_DIR/logs/candidate-native.log"

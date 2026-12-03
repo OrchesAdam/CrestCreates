@@ -81,7 +81,7 @@ tests/Persistence/CrestCreates.Data.PalORM.AotHost/           Runtime.Persistenc
 - `GetQueryable()`：**确定性 `NotSupportedException`**（沿用矩阵「伪 IQueryable unsupported」条款）；`IQueryableBuilder` 由 `PalOrmQueryableBuilder` 实现，映射到 PalORM 链式构建器（参数化条件、稳定排序、`ToPagedResultAsync`、投影、count）。
 - 租户/软删/审计/并发在仓储内强制执行：租户列谓词（读/写归属）、`[SoftDelete]` live-row、`[ConcurrencyCheck]` 版本化写入、审计 stamp；普通受管入口不暴露 `Raw`/`IgnoreFilters`/hard-delete。
 - 数据权限（读路径）：`IDataPermissionFilter`（`Domain.Shared/DataFilter`）当前以 `IQueryable` 为形状、由生成 CRUD 服务与 `CrestAppServiceBase` 调用，不在仓储内部。P3 提供 builder 形状的过滤应用（`PalOrmQueryableBuilder` 上等价 Self/Org/租户谓词），并证明与 EF 差分等价；若 RED 证明需要独立强制谓词 seam（混合 OR/JOIN/count/分页/投影/批量无法用现有 builder 表达），才向 fork 提 `MandatoryPredicateContractTests` 对应能力。
-- **写入路径强制点（评审 P1，必须随 P3/P4 交付）**：生成 CRUD 的 Update/Delete 是 `Repository.GetAsync(id)` → `ValidateDataOwnershipAsync`（默认仅租户匹配，`CrudServiceImplementationEmitter.cs:309-324`）→ `Repository.UpdateAsync/DeleteAsync`（同文件 `:157-216`），**不经过查询 builder 的数据权限过滤**；只给查询侧加 Self/Org 谓词不会约束按键写入。P3/P4 必须把数据权限约束下沉到最终写命令：按键读改写走「带数据权限谓词的读」或条件写入/删除（谓词包含租户 + Self/Org + 软删 + 并发标记），或在该形状无法安全表达时执行前 fail-closed 拒绝，禁止依赖查询侧过滤。验收：同租户内超出 Self/Org 范围的按键 Update/Delete 负控，断言业务入口/仓储写入调用计数为 0 且真实 DB 零写入。
+- **写入路径强制点（评审 P1，必须随 P3/P4 交付）**：生成 CRUD 的 Update/Delete 是 `Repository.GetAsync(id)` → `ValidateDataOwnershipAsync`（默认仅租户匹配，`CrudServiceImplementationEmitter.cs:309-324`）→ `Repository.UpdateAsync/DeleteAsync`（同文件 `:157-216`），**不经过查询 builder 的数据权限过滤**；只给查询侧加 Self/Org 谓词不会约束按键写入。**预读（包括带权限谓词的读）不构成写入授权**：ReadCommitted 下预读与写入之间目标行的租户/归属可被并发修改，`ValidateDataOwnershipAsync` 通过也不代表写命令执行时仍满足约束。因此 P3/P4 必须以**最终写命令原子校验**承载数据权限——Update/Delete 编译为条件写入，WHERE 同时包含主键、租户、Self/Org 归属、软删状态与并发标记，受影响行数为 0 即按「目标不存在或不可见」fail-closed（不回读放行、不降级为无谓词写入、不重试掩盖）。唯一例外是给出证据的锁/隔离级别 + 事务边界等价保证（写命令持有覆盖归属列的锁且归属在事务内不可变，并以真实数据库并发测试证明），否则一律按原子校验实现。验收两条负控：(1) 同租户内超出 Self/Org 范围的按键 Update/Delete，断言业务入口/仓储写入调用计数为 0 且真实 DB 零写入；(2) **预读后归属变更并发负控**——在预读与写命令之间并发修改目标行的租户/归属（或置为软删），断言写命令受影响行为 0、数据库零越权写入、对外表现为「不存在或不可见」。
 - 差分与负控：`PalOrmRepositoryContractTests`（对照 EF 的 observable semantics，而非语法）、`PalOrmTenantDataPermissionContractTests`（跨租户/JOIN/count/page/aggregate/update/delete/upsert 负控矩阵，fail-closed）。
 
 ### 3.5 P4：映射、SourceGen 与 Generated CRUD 接入
@@ -142,7 +142,9 @@ CrestCreates（新增，P2–P5 逐步激活）：
   PalOrmCommitOutcomeAndResourceOwnershipTests P2
   PalOrmRepositoryContractTests             P3  （对照 EF observable semantics）
   PalOrmTenantDataPermissionContractTests   P3  （负隔离矩阵 + 同租户越权按键写负控：零写入口调用/零 DB 写入）
-  PalOrmWritePathScopeTests                 P3/P4（Update/Delete 最终命令的租户+Self/Org+软删+并发约束）
+  PalOrmWritePathScopeTests                 P3/P4（Update/Delete 最终命令原子约束：租户+Self/Org+软删+并发 WHERE；
+                                             含「预读后归属变更」并发负控——预读与写命令之间并发改归属/软删，
+                                             断言受影响行 0、零越权 DB 写入、对外按不可见处理）
   PalOrmDependencyBoundaryTests             P2  （或并入 DependencyBoundaries 守卫）
   PalOrmGeneratedCrudNativePipelineTests    P4  （独立包 + 原生 publish/link/run）
   PalOrmBusinessOutboxCompositionTests      P5

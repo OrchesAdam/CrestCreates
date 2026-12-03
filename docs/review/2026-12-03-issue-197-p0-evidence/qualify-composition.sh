@@ -17,6 +17,8 @@ dotnet publish Consumer.csproj -c Release -r linux-x64 --self-contained true \
     -p:PublishAot=true -p:PublishTrimmed=true -o "$P0_DIR/composition-native" \
     > "$P0_DIR/logs/composition-native-publish.log" 2>&1
 file "$P0_DIR/composition-native/Consumer" > "$P0_DIR/logs/composition-native-file.log"
+grep -q 'ELF 64-bit' "$P0_DIR/logs/composition-native-file.log"
+[[ "$(head -c4 "$P0_DIR/composition-native/Consumer" | od -An -tx1 | tr -d ' \n')" == "7f454c46" ]]
 "$P0_DIR/composition-native/Consumer" > "$P0_DIR/logs/composition-native.log" 2>&1
 grep -Fxq P0_CREST_NET10_CONTRACT_AND_GENERATOR_OK "$P0_DIR/logs/composition-native.log"
 grep -Fxq P0_PACKAGE_POSTGRESQL_OK "$P0_DIR/logs/composition-native.log"
