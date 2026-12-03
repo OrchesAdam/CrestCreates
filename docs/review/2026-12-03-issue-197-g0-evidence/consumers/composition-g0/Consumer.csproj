@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework Condition="'$(TargetFramework)' == ''">net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PalORMTargetDialects>postgresql</PalORMTargetDialects>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CrestCreates.PalORM.Core" Version="[7.1.0-crest.1]" />
+    <PackageReference Include="CrestCreates.PalORM.PostgreSql" Version="[7.1.0-crest.1]" />
+    <PackageReference Include="CrestCreates.PalORM.SourceGen" Version="[7.1.0-crest.1]" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="CrestCreates.Core.Abstractions">
+      <HintPath>../crest-contracts-net11/src/Core/CrestCreates.Core.Abstractions/bin/Release/net11.0/CrestCreates.Core.Abstractions.dll</HintPath>
+    </Reference>
+    <Analyzer Include="../crest-contracts-net11/src/Tooling/CrestCreates.CodeGenerator/bin/Release/netstandard2.0/CrestCreates.CodeGenerator.dll" />
+    <Compile Include="../crest-contracts-net11/src/Framework/Ddd/CrestCreates.Domain.Shared/Attributes/EnumDisplayAttribute.cs" />
+  </ItemGroup>
+</Project>

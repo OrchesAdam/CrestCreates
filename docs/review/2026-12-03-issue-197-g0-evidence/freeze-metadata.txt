@@ -1,0 +1,50 @@
+# G0 冻结身份记录（2026-12-03）
+
+fork:           OrchesAdam/PalORM（parent yuebo119/PalORM）
+upstream base:  6360a997b1a8e760eb1684453b8e686c40138697（yuebo119/PalORM main）
+freeze commit:  f311974924febc56ca31df6a29b11dfe6b6ab76b
+branch:         refs/heads/crest/freeze-7.1.0-crest.1 -> f3119749...
+tag:            refs/tags/crest/7.1.0-crest.1（annotated；tag 对象 217b03c22e62d3f862531a2999683b90d602d81a -> commit f3119749...）
+fork main:      6360a997...（未触碰；tag 用 crest/ 前缀，非 v*，不触发上游 release.yml）
+package version: 7.1.0-crest.1
+
+## 包哈希（本地 feed-g0）
+
+SHA256 / SHA512 清单见 packages/logs-g0-package-sha256.txt 与 packages/logs-g0-package-sha512.txt。
+
+- CrestCreates.PalORM.Core.7.1.0-crest.1.nupkg
+  sha256 ef6df8f90219560a7f9b04169f4259644fe53666d37ba014dd3eeabe06ee402f
+  sha512 753e7f06b4014db15b0462cc124cc245e9dc62595f32c0fde0f13aaad4a26db7bcd8c21d769587ebcc469fe26d33a4937ce340cecfd7d4f38029db6361c4eecd
+- CrestCreates.PalORM.PostgreSql.7.1.0-crest.1.nupkg
+  sha256 63e15bd6f2901c35345937f525ce2c4fa589ea372ef7cd4ac602e654f82d5b1a
+  sha512 39269243fac719992186be721d71379fa60575c42f4ca4b22700e1263bab9a23dd608d89afbd865ba3b5ca58bfa824df2fd3c5e3d63a820d0aa7df13df7db5ce
+- CrestCreates.PalORM.SourceGen.7.1.0-crest.1.nupkg
+  sha256 938b2b53885c51566dbd8d2ecd4847ecb11404b7372fcb70a45f8db7d5f80e06
+  sha512 752e238e7f7695f0eaeaf9e0be44ed2416d1059ef2d41a6dbefbe4009f2eceb72642074dd7f8a069677e034fb88f5bd10ec7c5371dd38e3205eb54177ad6e118
+
+包内容断言：scripts/check-packages-g0.py（3/3 OK；nuspec id/version/license/repository
+url+commit、LICENSE/LICENSE、README.md、SourceGen analyzers + buildTransitive 改名 + 无 lib/、
+PostgreSql 依赖 {CrestCreates.PalORM.Core: 7.1.0-crest.1, Npgsql: 11.0.0}）。
+
+## SBOM
+
+Microsoft.Sbom.DotNetTool 4.1.13（DOTNET_ROLL_FORWARD=LatestMajor），SPDX 2.2，33 files / 11 packages。
+manifest sha256 f67dac1d32c5ae3da1a4d9ad54ec9ea01b065374be18df7f4e98d9f5d12e5946
+（sbom/manifest.spdx.json 与 sbom/sbom-manifest-sha256.txt）。
+
+## 冻结 diff（相对上游基线）
+
+3 files changed, +12/-2（logs/freeze-diff-g0.stat.txt；完整 patch logs/freeze-diff-g0.patch）：
+
+- Directory.Build.props：Version 7.1.0-crest.1（含 fork 注释）
+- Directory.Build.targets：PackageId=CrestCreates.$(MSBuildProjectName)、PackageValidationBaselineName、
+  RepositoryUrl=https://github.com/OrchesAdam/PalORM.git、LICENSE 打包
+- buildTransitive/PalORM.SourceGen.targets -> CrestCreates.PalORM.SourceGen.targets（修 NU5129）
+
+## 运行环境
+
+- SDK 11.0.100（$P0_DIR/sdk 钉版；官方 linux-x64 tarball SHA-512 见
+  docs/review/2026-12-03-issue-197-p0-evidence/logs/sdk-tarball-hash.txt）
+- PostgreSQL 16.16（alpine/musl 构建；专属容器 cc-197-pg，127.0.0.1:38645，trust；
+  logs/logs-g0-pg-version.txt）。与 P0 的 16.16 debian 镜像 server_version 相同、镜像风味不同。
+- linux-x64（logs/environment.txt）

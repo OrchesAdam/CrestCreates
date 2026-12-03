@@ -1,0 +1,8 @@
+jit-external-connection	10
+jit-same-session-rollback	0
+jit-expired-transaction	0
+jit-unknown-control	2
+native-external-connection	10
+native-same-session-rollback	0
+native-expired-transaction	0
+native-unknown-control	2
