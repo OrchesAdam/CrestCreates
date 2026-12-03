@@ -1,0 +1,117 @@
+/home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Framework/Web/CrestCreates.IntegrationTests/bin/Debug/net11.0/CrestCreates.IntegrationTests.dll (.NETCoreApp,Version=v11.0)的测试运行
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.36]     CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Declared_isolation_levels_reach_the_actual_transaction(isolationLevel: Serializable, expected: "serializable") [FAIL]
+[xUnit.net 00:00:00.37]     CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Declared_isolation_levels_reach_the_actual_transaction(isolationLevel: ReadCommitted, expected: "read committed") [FAIL]
+[xUnit.net 00:00:00.39]     CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Declared_isolation_levels_reach_the_actual_transaction(isolationLevel: RepeatableRead, expected: "repeatable read") [FAIL]
+[xUnit.net 00:00:00.40]     CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Uncompleted_dispose_terminates_the_transaction_and_reports_rolled_back [FAIL]
+[xUnit.net 00:00:00.42]     CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Rollback_discards_writes_and_reports_rolled_back [FAIL]
+[xUnit.net 00:00:00.44]     CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Commit_persists_writes_and_reports_committed [FAIL]
+[xUnit.net 00:00:00.46]     CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Commit_after_backend_termination_reports_unknown_instead_of_committed_or_rolled_back [FAIL]
+[xUnit.net 00:00:00.47]     CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Join_rollback_marks_the_owner_rollback_only_and_discards_all_writes [FAIL]
+[xUnit.net 00:00:00.49]     CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Join_participant_completes_inside_the_owner_transaction [FAIL]
+  Failed CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Declared_isolation_levels_reach_the_actual_transaction(isolationLevel: Serializable, expected: "serializable") [24 ms]
+  Error Message:
+   CrestCreates.Data.Abstractions.UnitOfWorkCleanupException : The unit of work released with cleanup failures in phases: abandon. The primary business exception (if any) is preserved separately.
+---- System.NotImplementedException : The method or operation is not implemented.
+  Stack Trace:
+     at CrestCreates.Data.Abstractions.UnitOfWorkScopeRelease.Dispose(UnitOfWorkScope scope) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScopeRelease.cs:line 79
+   at CrestCreates.Data.Abstractions.UnitOfWorkScope.DisposeAsync() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScope.cs:line 347
+   at CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Declared_isolation_levels_reach_the_actual_transaction(IsolationLevel isolationLevel, String expected) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Framework/Web/CrestCreates.IntegrationTests/PalOrmUnitOfWorkPostgresTests.cs:line 154
+--- End of stack trace from previous location ---
+----- Inner Stack Trace -----
+   at CrestCreates.Data.PalORM.UnitOfWork.PalOrmUnitOfWork`1.AbandonPendingWork() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.PalORM/UnitOfWork/PalOrmUnitOfWork.cs:line 53
+   at CrestCreates.Data.Abstractions.UnitOfWorkScopeRelease.TryAbandonOwner(UnitOfWorkScope scope, List`1 failures) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScopeRelease.cs:line 90
+  Failed CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Declared_isolation_levels_reach_the_actual_transaction(isolationLevel: ReadCommitted, expected: "read committed") [< 1 ms]
+  Error Message:
+   CrestCreates.Data.Abstractions.UnitOfWorkCleanupException : The unit of work released with cleanup failures in phases: abandon. The primary business exception (if any) is preserved separately.
+---- System.NotImplementedException : The method or operation is not implemented.
+  Stack Trace:
+     at CrestCreates.Data.Abstractions.UnitOfWorkScopeRelease.Dispose(UnitOfWorkScope scope) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScopeRelease.cs:line 79
+   at CrestCreates.Data.Abstractions.UnitOfWorkScope.DisposeAsync() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScope.cs:line 347
+   at CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Declared_isolation_levels_reach_the_actual_transaction(IsolationLevel isolationLevel, String expected) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Framework/Web/CrestCreates.IntegrationTests/PalOrmUnitOfWorkPostgresTests.cs:line 154
+--- End of stack trace from previous location ---
+----- Inner Stack Trace -----
+   at CrestCreates.Data.PalORM.UnitOfWork.PalOrmUnitOfWork`1.AbandonPendingWork() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.PalORM/UnitOfWork/PalOrmUnitOfWork.cs:line 53
+   at CrestCreates.Data.Abstractions.UnitOfWorkScopeRelease.TryAbandonOwner(UnitOfWorkScope scope, List`1 failures) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScopeRelease.cs:line 90
+  Failed CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Declared_isolation_levels_reach_the_actual_transaction(isolationLevel: RepeatableRead, expected: "repeatable read") [< 1 ms]
+  Error Message:
+   CrestCreates.Data.Abstractions.UnitOfWorkCleanupException : The unit of work released with cleanup failures in phases: abandon. The primary business exception (if any) is preserved separately.
+---- System.NotImplementedException : The method or operation is not implemented.
+  Stack Trace:
+     at CrestCreates.Data.Abstractions.UnitOfWorkScopeRelease.Dispose(UnitOfWorkScope scope) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScopeRelease.cs:line 79
+   at CrestCreates.Data.Abstractions.UnitOfWorkScope.DisposeAsync() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScope.cs:line 347
+   at CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Declared_isolation_levels_reach_the_actual_transaction(IsolationLevel isolationLevel, String expected) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Framework/Web/CrestCreates.IntegrationTests/PalOrmUnitOfWorkPostgresTests.cs:line 154
+--- End of stack trace from previous location ---
+----- Inner Stack Trace -----
+   at CrestCreates.Data.PalORM.UnitOfWork.PalOrmUnitOfWork`1.AbandonPendingWork() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.PalORM/UnitOfWork/PalOrmUnitOfWork.cs:line 53
+   at CrestCreates.Data.Abstractions.UnitOfWorkScopeRelease.TryAbandonOwner(UnitOfWorkScope scope, List`1 failures) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScopeRelease.cs:line 90
+  Failed CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Uncompleted_dispose_terminates_the_transaction_and_reports_rolled_back [1 ms]
+  Error Message:
+   System.NotImplementedException : The method or operation is not implemented.
+  Stack Trace:
+     at CrestCreates.Data.PalORM.UnitOfWork.PalOrmUnitOfWork`1.BeginTransactionAsync(UnitOfWorkBeginOptions options, CancellationToken cancellationToken) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.PalORM/UnitOfWork/PalOrmUnitOfWork.cs:line 37
+   at CrestCreates.Data.Abstractions.UnitOfWorkScope.BeginProviderTransactionAsync() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScope.cs:line 293
+   at CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Uncompleted_dispose_terminates_the_transaction_and_reports_rolled_back() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Framework/Web/CrestCreates.IntegrationTests/PalOrmUnitOfWorkPostgresTests.cs:line 277
+--- End of stack trace from previous location ---
+  Failed CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Rollback_discards_writes_and_reports_rolled_back [1 ms]
+  Error Message:
+   CrestCreates.Data.Abstractions.UnitOfWorkCleanupException : The unit of work released with cleanup failures in phases: abandon. The primary business exception (if any) is preserved separately.
+---- System.NotImplementedException : The method or operation is not implemented.
+  Stack Trace:
+     at CrestCreates.Data.Abstractions.UnitOfWorkScopeRelease.Dispose(UnitOfWorkScope scope) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScopeRelease.cs:line 79
+   at CrestCreates.Data.Abstractions.UnitOfWorkScope.DisposeAsync() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScope.cs:line 347
+   at CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Rollback_discards_writes_and_reports_rolled_back() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Framework/Web/CrestCreates.IntegrationTests/PalOrmUnitOfWorkPostgresTests.cs:line 127
+--- End of stack trace from previous location ---
+----- Inner Stack Trace -----
+   at CrestCreates.Data.PalORM.UnitOfWork.PalOrmUnitOfWork`1.AbandonPendingWork() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.PalORM/UnitOfWork/PalOrmUnitOfWork.cs:line 53
+   at CrestCreates.Data.Abstractions.UnitOfWorkScopeRelease.TryAbandonOwner(UnitOfWorkScope scope, List`1 failures) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScopeRelease.cs:line 90
+  Failed CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Commit_persists_writes_and_reports_committed [1 ms]
+  Error Message:
+   CrestCreates.Data.Abstractions.UnitOfWorkCleanupException : The unit of work released with cleanup failures in phases: abandon. The primary business exception (if any) is preserved separately.
+---- System.NotImplementedException : The method or operation is not implemented.
+  Stack Trace:
+     at CrestCreates.Data.Abstractions.UnitOfWorkScopeRelease.Dispose(UnitOfWorkScope scope) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScopeRelease.cs:line 79
+   at CrestCreates.Data.Abstractions.UnitOfWorkScope.DisposeAsync() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScope.cs:line 347
+   at CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Commit_persists_writes_and_reports_committed() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Framework/Web/CrestCreates.IntegrationTests/PalOrmUnitOfWorkPostgresTests.cs:line 102
+--- End of stack trace from previous location ---
+----- Inner Stack Trace -----
+   at CrestCreates.Data.PalORM.UnitOfWork.PalOrmUnitOfWork`1.AbandonPendingWork() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.PalORM/UnitOfWork/PalOrmUnitOfWork.cs:line 53
+   at CrestCreates.Data.Abstractions.UnitOfWorkScopeRelease.TryAbandonOwner(UnitOfWorkScope scope, List`1 failures) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScopeRelease.cs:line 90
+  Failed CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Commit_after_backend_termination_reports_unknown_instead_of_committed_or_rolled_back [1 ms]
+  Error Message:
+   CrestCreates.Data.Abstractions.UnitOfWorkCleanupException : The unit of work released with cleanup failures in phases: abandon. The primary business exception (if any) is preserved separately.
+---- System.NotImplementedException : The method or operation is not implemented.
+  Stack Trace:
+     at CrestCreates.Data.Abstractions.UnitOfWorkScopeRelease.Dispose(UnitOfWorkScope scope) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScopeRelease.cs:line 79
+   at CrestCreates.Data.Abstractions.UnitOfWorkScope.DisposeAsync() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScope.cs:line 347
+   at CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Commit_after_backend_termination_reports_unknown_instead_of_committed_or_rolled_back() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Framework/Web/CrestCreates.IntegrationTests/PalOrmUnitOfWorkPostgresTests.cs:line 261
+--- End of stack trace from previous location ---
+----- Inner Stack Trace -----
+   at CrestCreates.Data.PalORM.UnitOfWork.PalOrmUnitOfWork`1.AbandonPendingWork() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.PalORM/UnitOfWork/PalOrmUnitOfWork.cs:line 53
+   at CrestCreates.Data.Abstractions.UnitOfWorkScopeRelease.TryAbandonOwner(UnitOfWorkScope scope, List`1 failures) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScopeRelease.cs:line 90
+  Failed CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Join_rollback_marks_the_owner_rollback_only_and_discards_all_writes [1 ms]
+  Error Message:
+   CrestCreates.Data.Abstractions.UnitOfWorkCleanupException : The unit of work released with cleanup failures in phases: abandon. The primary business exception (if any) is preserved separately.
+---- System.NotImplementedException : The method or operation is not implemented.
+  Stack Trace:
+     at CrestCreates.Data.Abstractions.UnitOfWorkScopeRelease.Dispose(UnitOfWorkScope scope) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScopeRelease.cs:line 79
+   at CrestCreates.Data.Abstractions.UnitOfWorkScope.DisposeAsync() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScope.cs:line 347
+   at CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Join_rollback_marks_the_owner_rollback_only_and_discards_all_writes() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Framework/Web/CrestCreates.IntegrationTests/PalOrmUnitOfWorkPostgresTests.cs:line 227
+--- End of stack trace from previous location ---
+----- Inner Stack Trace -----
+   at CrestCreates.Data.PalORM.UnitOfWork.PalOrmUnitOfWork`1.AbandonPendingWork() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.PalORM/UnitOfWork/PalOrmUnitOfWork.cs:line 53
+   at CrestCreates.Data.Abstractions.UnitOfWorkScopeRelease.TryAbandonOwner(UnitOfWorkScope scope, List`1 failures) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScopeRelease.cs:line 90
+  Failed CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Join_participant_completes_inside_the_owner_transaction [1 ms]
+  Error Message:
+   CrestCreates.Data.Abstractions.UnitOfWorkCleanupException : The unit of work released with cleanup failures in phases: abandon. The primary business exception (if any) is preserved separately.
+---- System.NotImplementedException : The method or operation is not implemented.
+  Stack Trace:
+     at CrestCreates.Data.Abstractions.UnitOfWorkScopeRelease.Dispose(UnitOfWorkScope scope) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScopeRelease.cs:line 79
+   at CrestCreates.Data.Abstractions.UnitOfWorkScope.DisposeAsync() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScope.cs:line 347
+   at CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests.Join_participant_completes_inside_the_owner_transaction() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Framework/Web/CrestCreates.IntegrationTests/PalOrmUnitOfWorkPostgresTests.cs:line 191
+--- End of stack trace from previous location ---
+----- Inner Stack Trace -----
+   at CrestCreates.Data.PalORM.UnitOfWork.PalOrmUnitOfWork`1.AbandonPendingWork() in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.PalORM/UnitOfWork/PalOrmUnitOfWork.cs:line 53
+   at CrestCreates.Data.Abstractions.UnitOfWorkScopeRelease.TryAbandonOwner(UnitOfWorkScope scope, List`1 failures) in /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/UnitOfWorkBase/UnitOfWorkScopeRelease.cs:line 90
+
+Failed!  - Failed:     9, Passed:     0, Skipped:     0, Total:     9, Duration: 308 ms - CrestCreates.IntegrationTests.dll (net11.0)

@@ -209,6 +209,15 @@ S3 之后，新增生产 csproj 必须同时在下面的项目索引中登记并
 - 支持级别与维护：技术责任 Persistence / 多租户平台。支持声明按实际执行的原生门禁逐项登记（#123 证据矩阵）；DbContext 入口与 EF 拦截器适配器为 JIT 覆盖，不推导 EF Core 原生能力。
 - 退出条件：若协议核心重新引入 EF Core/ORM 依赖，或消费方绕过平台目录另建第二套目标真相来源，则本准入失效，必须回退拆分而不是维持双轨。
 
+### CrestCreates.Data.PalORM 项目准入
+
+- 定位与依赖：Persistence 层的可选 PalORM UoW Provider（#197 P2 候选项），实现正式 UoW Provider 契约（`IUnitOfWork` + Abandonable/CommittedNotifier/ManagedResource/DomainEventTracker），复用既有 `AddUnitOfWorkProvider` 装配、能力声明、受管资源与结算内核。单向依赖 `CrestCreates.Data.Abstractions` + `CrestCreates.Domain` 与冻结 PalORM 包（`CrestCreates.PalORM.Core`，vendored feed `third_party/palorm-feed/`，版本在 `Directory.Packages.props` 集中管理）；adapter 不引用 EF Core、FreeSql、SqlSugar 或其他 ORM 兄弟项目，PalORM 不反向依赖本 adapter（PORM-I01）。
+- 拆分理由：PalORM 目标是 Main ORM 路线且 NativeAOT-first 是其存在前提（#197），adapter 必须独立于 EF 全宿主（JIT-only，#198）；把 PalORM 装配放进 Data.EFCore 会把 EF 反射/动态代码路径拉进原生候选编译图，而既有 FreeSql/SqlSugar 项目承载各自 ORM 语义，不能承载 PalORM 包依赖。
+- 消费者与装配：唯一装配入口 `AddPalOrmUnitOfWork<TProvider>(optionsFactory, capabilities?)`（内部即 `AddUnitOfWorkProvider(OrmProvider.PalORM, …)`，`supportsRequiresNew: false`）；当前消费者为 `CrestCreates.OrmProviders.Tests` 的 JIT 契约套件与 `CrestCreates.IntegrationTests` 的真实 PostgreSQL 故障套件。尚无 src 宿主接线（P3/P5 前不得接线）。
+- 验证方式：`PalOrmUnitOfWorkBehaviorTests` + `PalOrmProviderRegistrationTests`（JIT，无 DB）与 `PalOrmUnitOfWorkPostgresTests`（真实 PostgreSQL 16，提交/回滚/隔离/join/取消/连接回收/SQL 失败/后端终止 Unknown 分类，G2 证据见 [logs/issue-197-p2/g2/README.md](../../logs/issue-197-p2/g2/README.md)）；依赖边界由 `PalOrmAdapterArchitectureTests` 守卫。
+- 支持级别与维护：**JIT-only，未宣称 NativeAOT 或 trimming 状态**（P2 不新增原生门禁，原生执行属 P5/G5）；仅 PostgreSQL 16 / linux-x64 已执行，不推导其他 Provider/RID；lease provider/borrower 与 CAP 组合未交付。技术责任 Persistence / ORM Provider。
+- 退出条件：若 PalORM 路线被否决（#197 未完成 P5 全链验收），本项目整体归档，不保留双轨；若 adapter 反向被 PalORM 引用、引入 ORM 兄弟项目依赖、或绕过 `AddUnitOfWorkProvider` 另建 UoW 装配，本准入失效。
+
 ### AssetManagement MES 与 Microsoft Agent 样例项目准入
 
 - `samples/AssetManagement/src/CrestCreates.Sample.AssetManagement.Mes`：独立 MES 样例宿主，承载设备生产锁、试运行证据与幂等复产回执。它不是框架 Runtime 组件，消费者为 AssetManagement 关键设备复产验收与外部 MES 集成示例。
@@ -287,6 +296,7 @@ S3 之后，新增生产 csproj 必须同时在下面的项目索引中登记并
 | src/Persistence/CrestCreates.Data.EFCore.SqlServer/CrestCreates.Data.EFCore.SqlServer.csproj | Persistence | 导航（本轮未重评，不背书） | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
 | src/Persistence/CrestCreates.Data.EFCore/CrestCreates.Data.EFCore.csproj | Persistence | 导航（本轮未重评，不背书） | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
 | src/Persistence/CrestCreates.Data.FreeSql/CrestCreates.Data.FreeSql.csproj | Persistence | 导航（本轮未重评，不背书） | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
+| src/Persistence/CrestCreates.Data.PalORM/CrestCreates.Data.PalORM.csproj | Persistence | #197 P2 候选 UoW Provider，JIT-only，见项目准入 | [2026-12-03 #197 设计](../../docs/superpowers/specs/2026-12-03-issue-197-palorm-native-persistence-route-design.md) |
 | src/Persistence/CrestCreates.Data.SqlSugar/CrestCreates.Data.SqlSugar.csproj | Persistence | 导航（本轮未重评，不背书） | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
 | src/Persistence/CrestCreates.Data.TenantTarget/CrestCreates.Data.TenantTarget.csproj | Persistence | S1 租户目标平台协议核心，见项目准入 | [2026-12-01-S1 附录](../../docs/superpowers/specs/2026-12-01-s1-tenant-target-directory-protocol-addendum.md) |
 | src/Persistence/CrestCreates.DbContextProvider.Abstract/CrestCreates.DbContextProvider.Abstract.csproj | Persistence | 导航（本轮未重评，不背书） | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |

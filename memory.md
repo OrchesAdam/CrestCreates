@@ -1,5 +1,14 @@
 # CrestCreates platform status — 2026-12-03
 
+## 2026-12-03 — #197 P2：PalORM UoW Provider adapter + G2 真实 PG 故障证据（本地完成，未提交）
+
+- **范围**：Issue #197 §4 P2（Crest 消费面 adapter，G2 依赖 G1）。新增 `src/Persistence/CrestCreates.Data.PalORM`：`PalOrmUnitOfWork<TProvider>`（sealed，实现 `IUnitOfWork` + Abandonable/CommittedNotifier/ManagedResource/DomainEventTracker，零跟踪形态——SaveChanges=0、无实体跟踪/LINQ/表达式翻译，查询面属 P3）与唯一装配入口 `AddPalOrmUnitOfWork<TProvider>(optionsFactory, capabilities?)`（内部 `AddUnitOfWorkProvider(OrmProvider.PalORM, …, supportsRequiresNew: false)`）；`OrmProvider` 枚举增 `PalORM`。
+- **冻结包消费**：`CrestCreates.PalORM.Core`/`.PostgreSql` **7.1.0-crest.1**（vendored feed `third_party/palorm-feed/` nupkg 入库 + `nuget.config` 本地源/source mapping + `Directory.Packages.props` 集中锁定）。adapter 不依赖 fork clone、不引用 P1 seam（冻结包 f3119749 无该 seam）；契约蓝本 = FreeSql 零跟踪形态（操作门/ReferenceEquals 去重/同步 Abandon/Dispose 尽力回滚）+ EF 受管资源四属性。
+- **测试与 G2 证据**：夹具先行 RED（OrmProviders 11 failed/3 passed；PG 9 failed）→ GREEN：行为 **15/15**（无 DB）+ 真实 PG **13/13**（`cc-197-pg` 38645，PG 16.16）。G2 场景：提交持久/回滚丢弃/隔离级别×3（`SHOW transaction_isolation` 实测）/join 完成时 owner 未提前结算/join rollback-only 全量丢弃/取消无半开会话/连接回收（pg_stat_activity 1→0，`Pooling=false`）/SQL 失败（23505 透传 `Npgsql.PostgresException`，PalORM 不翻译驱动异常）/`pg_terminate_backend` 后 commit 与未提交 dispose 均判 **Unknown+Failed**（PORM-I04），未提交 dispose 上抛 `UnitOfWorkCleanupException`（phases: abandon）。证据：`logs/issue-197-p2/{red,green,g2/README.md}`。
+- **边界守卫**：`PalOrmAdapterArchitectureTests` 3 件——adapter ProjectReference 仅 `Data.Abstractions`+`Domain`（禁 ORM 兄弟/上层，PORM-I01 编译期强制）、`CrestCreates.PalORM.Core` 仅经中央版本钉住 `7.1.0-crest.N`、P3/P5 接线前 src 中仅 `src/Persistence` 可引用 adapter。CapabilityMap 项目准入 + 索引登记（**JIT-only 候选，未宣称 NativeAOT/trim**）。
+- **串行回归**（SDK 11.0.100，linux-x64，长驻 `cc-s1-pg` + `cc-s1-rabbitmq` + 专属 cap/health/kafka/mongo，一次一个套件）：解决方案构建 0 错误；DependencyBoundaries **323/323**、OrmProviders **430/430**（415+15）、IntegrationTests **116/116**（103+13，含 HealthConnectivity——Redis/专属容器本次在运行）、SaaSHelpdesk **334/334**。
+- **诚实边界**：JIT-only，P2 不新增原生门禁（原生执行属 P5/G5）；commit 确认后清理失败路径（`UnitOfWorkCommitCleanupFailureException` → 内核固定 Committed 不回滚，`UnitOfWorkScopeSettlement.cs:88`）无法以真实 PG 制造，仅代码审查对齐（P1 评审②的真实 PG 验证要求**未消除**，留后续夹具）；lease provider/borrower 未实现（无验收夹具消费者，留 P3/P5）；CAP 组合未探测；RequiresNew 不支持（BeginScope 期确定性拒绝，FreeSql/SqlSugar 先例）；仅 PostgreSQL 16 / linux-x64，不推导其他 RID/Provider。
+
 ## 2026-12-03 — #197 PalORM 路线设计 + P0 证据归档（设计 PR，未合并）
 
 - **裁定**：PalORM（fork `OrchesAdam/PalORM`，7.1.0@6360a997，net11 单目标）作为 NativeAOT 业务持久化主 ORM 进入正式路线；EF Core 保留 JIT-only 维护线（#198）；P6 前默认宿主不变、PalORM opt-in、PostgreSQL 优先。

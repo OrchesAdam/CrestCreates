@@ -20,6 +20,11 @@ namespace CrestCreates.Data.Abstractions
         /// <summary>
         /// FreeSql ORM
         /// </summary>
-        FreeSql
+        FreeSql,
+
+        /// <summary>
+        /// PalORM（NativeAOT 业务持久化主 ORM，Issue #197）
+        /// </summary>
+        PalORM
     }
 }

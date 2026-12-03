@@ -19,6 +19,7 @@
     <ProjectReference Include="..\..\..\src\Persistence\CrestCreates.Data.FreeSql\CrestCreates.Data.FreeSql.csproj" />
     <ProjectReference Include="..\..\..\src\Persistence\CrestCreates.Data.EFCore.SqlServer\CrestCreates.Data.EFCore.SqlServer.csproj" />
     <ProjectReference Include="..\..\..\src\Persistence\CrestCreates.Data.SqlSugar\CrestCreates.Data.SqlSugar.csproj" />
+    <ProjectReference Include="..\..\..\src\Persistence\CrestCreates.Data.PalORM\CrestCreates.Data.PalORM.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -34,6 +35,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <PackageReference Include="FreeSql.Provider.Sqlite" />
+    <PackageReference Include="CrestCreates.PalORM.PostgreSql" />
     <PackageReference Include="Rougamo.Fody" />
     <PackageReference Include="coverlet.collector">
       <PrivateAssets>all</PrivateAssets>
