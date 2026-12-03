@@ -1,5 +1,11 @@
 # CrestCreates platform status — 2026-12-03
 
+## 2026-12-03 — PR #200 审查修复
+
+- 准入从目录读取当前角色成员关系，与令牌签发时的成员关系解耦。本人有效权限直接投影准入帧；帧只读且请求结束即撤销 ambient 生命周期。
+- 权限缓存键无歧义，设定容量上限，目录读完后再次判定到期。ACL 隔离同 ID 的目录/外部主体，EF 按 Ordinal 复核租户键。资源授权注册表冻结，声明依赖在宿主启动校验。Authorization 原生门禁纳入 CI 与 Full Validation。
+- 证据边界沿用 §23，授权审计持久化、显式系统执行主体、目录故障的 503/readiness 分类仍缺端到端交付。
+
 ## 2026-12-03 — #55：拦截器 provider 解析收口到 IServiceProviderAccessor 契约（本地完成，未提交）
 
 - **#55-1 契约收口**：新增 `ServiceProviderAccessorExtensions.ResolveService<T>`（null-safe，`accessor?.ServiceProvider?.GetService(typeof(T)) as T`）落 `CrestCreates.Aop.Abstractions`；`MethodContextExtensions` 的 `GetServiceProvider`/`GetService<T>`/`GetService(Type)` 全部改由 `context.Target as IServiceProviderAccessor` 契约解析，不再存在 pinned/静态兜底；四个 AOP 拦截器（`PermissionMoAttribute`/`CacheMoAttribute`/`MultiTenantMoAttribute`/`AuditedMoAttribute`）同口径改写。语义保持：权限门仍 fail-closed（缺 accessor 即拒绝并点名契约），缓存/租户/审计维持既有降级或 `AuditedMethodAccountabilityRuntimeContext` 优先路径。

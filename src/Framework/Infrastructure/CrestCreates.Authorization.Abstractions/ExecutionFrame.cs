@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+using System.Collections.Immutable;
 using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Shared.Permissions;
 
@@ -10,7 +12,7 @@ namespace CrestCreates.Authorization.Abstractions;
 /// </summary>
 public sealed class ExecutionFrame
 {
-    private readonly HashSet<PermissionName> _permissions;
+    private readonly FrozenSet<PermissionName> _permissions;
 
     public ExecutionFrame(
         bool isAuthenticated,
@@ -30,12 +32,12 @@ public sealed class ExecutionFrame
         TenantId = tenantId;
         SubjectTenantId = subjectTenantId;
         AuthenticationProvider = authenticationProvider;
-        RoleNames = roleNames ?? Array.Empty<string>();
-        RoleIds = roleIds ?? Array.Empty<RoleId>();
-        ProviderRoleKeys = providerRoleKeys ?? Array.Empty<ProviderRoleKey>();
-        _permissions = permissions is null
-            ? new HashSet<PermissionName>()
-            : new HashSet<PermissionName>(permissions);
+        RoleNames = roleNames is null ? ImmutableArray<string>.Empty : ImmutableArray.CreateRange(roleNames);
+        RoleIds = roleIds is null ? ImmutableArray<RoleId>.Empty : ImmutableArray.CreateRange(roleIds);
+        ProviderRoleKeys = providerRoleKeys is null
+            ? ImmutableArray<ProviderRoleKey>.Empty
+            : ImmutableArray.CreateRange(providerRoleKeys);
+        _permissions = permissions?.ToFrozenSet() ?? FrozenSet<PermissionName>.Empty;
     }
 
     public static ExecutionFrame Anonymous { get; } = CreateAnonymous(tenantId: null);

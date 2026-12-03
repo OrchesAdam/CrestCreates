@@ -299,3 +299,12 @@
 - **原生门禁（R3-4，linux-x64）**：新增 `tests/Framework/Infrastructure/CrestCreates.Authorization.AotHost`（`PublishAot=true`，真实 `ResourceAuthorizationRegistry` + `ResourceAuthorizationService`，仅替换帧访问器/决策 sink/服务提供者/ACL 内存 store/owner/属性端口/策略叶子）与 `CrestCreates.Authorization.AotFixture.Tests` 门禁（JIT 1 条，linux-x64 skip 守卫下真实 publish/link/run）。原生跑 **11 场景、12 sentinel**：`TENANT`/`OWNER`/`ACL`/`POLICY_ALLOW`/`POLICY_DENY`/`POLICY_MISSING`/`POLICY_ERROR`/`DENY_PRIORITY`/`BATCH`/`SUPERADMIN_BYPASS`/`BASELINE_FAIL_CLOSED` + 总 `CRESTCREATES_AUTHORIZATION_NATIVE_OK`；三条组合冻结负控（重复策略、非 Policy 携带策略、非 Policy 携带属性端口）各自 exit 1 + `NEGATIVE_CONTROL_CAUGHT <name>` 且无任何成功 sentinel；未知控制名 exit 2 且在任何 sentinel 之前退出。门禁测试的 IL 警告断言只针对 **fixture 自身源码路径**（`IsFixtureSourcedIlWarning`），不按 csproj tag 过滤——tag 路径包含 fixture 目录名、会把依赖告警误判为 fixture 告警；`WarningsAsErrors` 只含 `SYSLIB1034`（Ticket 先例：`CrestCreates.Caching/RedisCrestCache.cs` 的既有 IL2026/IL3050 属闭包债务，不升级为错误，fixture 运行不触达 Redis）。
 - **R3-5 串行回归**（`~/.dotnet` SDK 10.0.114，linux-x64，一次一个套件）：根解决方案（`CrestCreates.slnx`，含两个新登记项目）构建 0 错误；Application **443/443**；DependencyBoundaries **320/320**（注 `CREST_RUNTIME_PG_CONNECTION` 指向长驻 `cc-s1-pg` 5497，否则 3 个 ControlPlane 用例按环境缺参失败）；Authorization 原生门禁 **1/1（35s，真实 publish/link/run）**。R3 内核变更为纯 additive（新契约 + Policy 分支替换固定拒绝 + DI 新方法），R2-9 已覆盖的宿主/样例矩阵不因 R3 重跑。
 - **诚实边界**：NativeAOT 声明只覆盖该 fixture 实际执行的 11 场景与 12 sentinel（linux-x64，SDK 10.0.114 + 隐式 ILCompiler 10.0.14），且仅限 fixture 自身源码无 IL 警告；不推导 EF/PG ACL 存储、管理 HTTP 面、真实认证/租户链、其他 RID。Policy 模式无批量属性预取（`AuthorizeManyAsync` 对 Policy 资源逐条评估）；策略/端口作用域是 scoped DI，调用方须自行保证不跨请求复用。业务 Handler 接入（如「只能编辑自己的工单」样例）仍不在 R 轨道范围；R3 未提供策略的可观测性输出（除拒绝审计与错误日志）之外的治理面。R 轨道（R1–R3）至此全部落地；后续如启用 `Policy` 资源类型，须同时提供策略单元覆盖与（若进入原生主链）门禁场景扩展。
+
+
+## 23. PR #200 审查修复（2026-12-03）
+
+- 每次请求从宿主目录读取该用户的活跃角色成员关系，按解析租户精确匹配。令牌角色名只用于由认证处理器建立的外部 provider 主体。当前用户和本人有效权限查询消费同一准入帧。准入帧持有只读快照，请求作用域结束时同步清除已捕获执行上下文中的帧。
+- 权限缓存键使用各身份分量的长度编码区分角色集合；缓存至多 4096 个条目，局部撤销和写入仍按 epoch 失效。授权评估在目录读取结束后重新判断授予到期。
+- 资源 ACL 的用户行只匹配目录用户。外部主体使用 provider-role 行，即使主体 ID 恰好相同。EF ACL 按 Ordinal 复核租户键。资源定义与策略列表只读，宿主启动时校验所声明策略与属性、Owner 端口已注册。Authorization NativeAOT 门禁与 Helpdesk 双租户真实 HTTP 验收加入 CI 与 Full Validation。
+- 本轮检查仍确认 §7、§11 的系统执行主体、默认持久化授权审计、目录不可用时的 503/readiness 分类尚无端到端交付证据。目录读取失败会阻止准入，审计端口由宿主接线。
+- §8 的组合优先级与 R2/R3 的互斥模式记载存在差异。当前实现按声明模式选择单一评估器，Policy 模式不读取 ACL。管理面目前仅做通用 ResourceId 解析，尚无资源类型 canonicalizer 或资源存在性校验。

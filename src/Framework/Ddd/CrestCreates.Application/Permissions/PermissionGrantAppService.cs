@@ -19,7 +19,7 @@ namespace CrestCreates.Application.Permissions;
 public class PermissionGrantAppService : IPermissionGrantAppService
 {
     private readonly IPermissionGrantManager _permissionGrantManager;
-    private readonly IPermissionRoleResolver _permissionRoleResolver;
+    private readonly IExecutionFrameAccessor _frameAccessor;
     private readonly IRoleRepository _roleRepository;
     private readonly IUserRepository _userRepository;
     private readonly ICurrentTenant _currentTenant;
@@ -28,7 +28,7 @@ public class PermissionGrantAppService : IPermissionGrantAppService
 
     public PermissionGrantAppService(
         IPermissionGrantManager permissionGrantManager,
-        IPermissionRoleResolver permissionRoleResolver,
+        IExecutionFrameAccessor frameAccessor,
         IRoleRepository roleRepository,
         IUserRepository userRepository,
         ICurrentTenant currentTenant,
@@ -36,7 +36,7 @@ public class PermissionGrantAppService : IPermissionGrantAppService
         ICurrentUser currentUser)
     {
         _permissionGrantManager = permissionGrantManager;
-        _permissionRoleResolver = permissionRoleResolver;
+        _frameAccessor = frameAccessor;
         _roleRepository = roleRepository;
         _userRepository = userRepository;
         _currentTenant = currentTenant;
@@ -183,52 +183,25 @@ public class PermissionGrantAppService : IPermissionGrantAppService
         return await GetEffectivePermissionsAsync(userId, effectiveTenantId, cancellationToken);
     }
 
-    public async Task<UserEffectivePermissionsDto> GetMyEffectivePermissionsAsync(CancellationToken cancellationToken = default)
+    public Task<UserEffectivePermissionsDto> GetMyEffectivePermissionsAsync(CancellationToken cancellationToken = default)
     {
-        if (!_currentUser.IsAuthenticated || string.IsNullOrWhiteSpace(_currentUser.Id))
-            throw new UnauthorizedAccessException();
-
-        var tenantId = TenantId.From(_currentTenant.Id);
-        if (TenantId.From(_currentUser.TenantId) != tenantId)
-            throw new UnauthorizedAccessException();
-
-        if (SubjectId.From(_currentUser.Id) is not { } subjectId)
-            throw new UnauthorizedAccessException();
-
-        var authenticationProvider = _currentUser.FindClaimValue(AuthenticationProviderClaimTypes.AuthenticationProvider);
-        IReadOnlyList<PermissionName> permissions;
-        if (string.IsNullOrWhiteSpace(authenticationProvider))
+        cancellationToken.ThrowIfCancellationRequested();
+        var frame = _frameAccessor.Frame;
+        if (frame is not { IsAuthenticated: true, SubjectId: { } subjectId } ||
+            frame.SubjectTenantId != frame.TenantId)
         {
-            var roleIds = await ResolveRoleIdsAsync(_currentUser.Roles, cancellationToken);
-            permissions = await _permissionGrantManager.GetEffectivePermissionsAsync(
-                subjectId, roleIds, tenantId, cancellationToken);
-        }
-        else
-        {
-            var provider = authenticationProvider.Trim();
-            if (provider.Contains(':', StringComparison.Ordinal))
-            {
-                throw new UnauthorizedAccessException();
-            }
-
-            var providerRoleKeys = _currentUser.Roles
-                .Select(roleName => roleName.Trim())
-                .Where(roleName => roleName.Length > 0)
-                .Distinct(StringComparer.Ordinal)
-                .Select(roleName => new ProviderRoleKey(provider, roleName))
-                .Distinct()
-                .ToArray();
-
-            permissions = await _permissionGrantManager.GetEffectivePermissionsAsync(
-                subjectId, providerRoleKeys, tenantId, cancellationToken);
+            throw new UnauthorizedAccessException();
         }
 
-        return new UserEffectivePermissionsDto
+        return Task.FromResult(new UserEffectivePermissionsDto
         {
-            UserId = subjectId.Value!,
-            TenantId = tenantId?.Value,
-            Permissions = permissions.Select(permissionName => permissionName.RequireValue()).ToArray()
-        };
+            UserId = subjectId.RequireValue(),
+            TenantId = frame.TenantId?.Value,
+            Permissions = frame.Permissions
+                .Select(permission => permission.RequireValue())
+                .Order(StringComparer.Ordinal)
+                .ToArray()
+        });
     }
 
     private async Task<UserEffectivePermissionsDto> GetEffectivePermissionsAsync(
@@ -274,35 +247,17 @@ public class PermissionGrantAppService : IPermissionGrantAppService
 
         var roles = await _roleRepository.GetByUserIdAsync(parsedUserId, cancellationToken);
         return roles
-            .Where(role => tenantId is null || TenantId.From(role.TenantId) == tenantId)
+            .Where(role => role.IsActive && TenantId.From(role.TenantId) == tenantId)
             .Select(role => new RoleId(role.Id))
             .Distinct()
             .ToArray();
-    }
-
-    private async Task<IReadOnlyList<RoleId>> ResolveRoleIdsAsync(
-        IReadOnlyCollection<string> roleNames,
-        CancellationToken cancellationToken)
-    {
-        var roleIds = new List<RoleId>();
-        foreach (var roleName in roleNames)
-        {
-            var roleId = await _permissionRoleResolver.ResolveRoleIdAsync(roleName, cancellationToken);
-            if (roleId is not null)
-            {
-                roleIds.Add(roleId.Value);
-            }
-        }
-
-        return roleIds.Distinct().ToArray();
     }
 
     /// <summary>
     /// Management resolution: operators must still be able to inspect and revoke grants of a role
     /// that has since been deactivated, so active state is not required here. The row is
     /// re-verified with ordinal name and tenant identity because database collations can match
-    /// differently-cased names. Evaluation keeps using <see cref="IPermissionRoleResolver"/>,
-    /// which stays active-only.
+    /// differently-cased names. Admission reads only active directory memberships.
     /// </summary>
     private async Task<SubjectRef> ResolveRoleSubjectForManagementAsync(
         string roleName,

@@ -27,114 +27,43 @@ public class PermissionGrantAppServiceTests
     private static readonly RoleId LibrarianRoleId = new(Guid.Parse("5d4c1e2a-0000-4000-8000-000000000001"));
 
     [Theory]
-    [InlineData("tenant-a", "tenant-a", "tenant-a", "TENANT-A")]
-    [InlineData(CompressedTenantId, CanonicalTenantId, CanonicalTenantId, "tenant-b")]
-    public async Task My_permissions_use_the_authenticated_identity_without_management_permission(
-        string contextTenantId, string principalTenantId, string expectedTenantId, string foreignTenantId)
+    [InlineData(null)]
+    [InlineData("CustomerApiKey")]
+    public async Task My_permissions_use_the_admitted_frame_without_requerying_grants(string? provider)
     {
-        var userId = Guid.NewGuid().ToString();
-        var user = new Mock<ICurrentUser>();
-        user.SetupGet(x => x.Id).Returns(userId);
-        user.SetupGet(x => x.IsAuthenticated).Returns(true);
-        user.SetupGet(x => x.TenantId).Returns(principalTenantId);
-        user.SetupGet(x => x.Roles).Returns(["Approver"]);
-        var tenant = new Mock<ICurrentTenant>();
-        tenant.SetupGet(x => x.Id).Returns(contextTenantId);
-        var roles = new Mock<IRoleRepository>(MockBehavior.Strict);
-        var roleResolver = new Mock<IPermissionRoleResolver>();
-        roleResolver
-            .Setup(resolver => resolver.ResolveRoleIdAsync("Approver", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(StaffRoleId);
-        var grants = new Mock<IPermissionGrantManager>();
-        grants.Setup(x => x.GetEffectivePermissionsAsync(
-                new SubjectId(userId),
-                It.Is<IReadOnlyCollection<RoleId>>(ids => ids.SequenceEqual(new[] { StaffRoleId })),
-                new TenantId(expectedTenantId),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new PermissionName("HumanTask.Search"), new PermissionName("HumanTask.Complete")]);
-        var service = new PermissionGrantAppService(grants.Object, roleResolver.Object, roles.Object,
-            Mock.Of<IUserRepository>(), tenant.Object, Mock.Of<IPermissionChecker>(), user.Object);
+        var frameAccessor = new ExecutionFrameAccessor();
+        var tenantId = new TenantId("tenant-a");
+        var subjectId = new SubjectId("subject-1");
+        using var admission = frameAccessor.Change(new ExecutionFrame(
+            true, false, subjectId, tenantId, tenantId, provider, null, null, null,
+            [new PermissionName("HumanTask.Search"), new PermissionName("HumanTask.Complete")]));
+        var grants = new Mock<IPermissionGrantManager>(MockBehavior.Strict);
+        var service = new PermissionGrantAppService(grants.Object, frameAccessor,
+            Mock.Of<IRoleRepository>(), Mock.Of<IUserRepository>(), Mock.Of<ICurrentTenant>(),
+            Mock.Of<IPermissionChecker>(), Mock.Of<ICurrentUser>());
 
         var result = await service.GetMyEffectivePermissionsAsync();
-        result.UserId.Should().Be(userId);
-        result.TenantId.Should().Be(expectedTenantId);
-        result.Permissions.Should().Equal("HumanTask.Search", "HumanTask.Complete");
 
-        tenant.SetupGet(x => x.Id).Returns(foreignTenantId);
+        result.UserId.Should().Be(subjectId.RequireValue());
+        result.TenantId.Should().Be(tenantId.RequireValue());
+        result.Permissions.Should().Equal("HumanTask.Complete", "HumanTask.Search");
+        grants.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task My_permissions_require_an_admitted_subject_in_its_own_tenant()
+    {
+        var frameAccessor = new ExecutionFrameAccessor();
+        var service = new PermissionGrantAppService(Mock.Of<IPermissionGrantManager>(), frameAccessor,
+            Mock.Of<IRoleRepository>(), Mock.Of<IUserRepository>(), Mock.Of<ICurrentTenant>(),
+            Mock.Of<IPermissionChecker>(), Mock.Of<ICurrentUser>());
+
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.GetMyEffectivePermissionsAsync());
-    }
 
-    [Fact]
-    public async Task My_permissions_use_authentication_provider_claims_instead_of_identity_roles()
-    {
-        const string userId = "customer-1";
-        var user = new Mock<ICurrentUser>();
-        user.SetupGet(x => x.Id).Returns(userId);
-        user.SetupGet(x => x.IsAuthenticated).Returns(true);
-        user.SetupGet(x => x.TenantId).Returns("tenant-a");
-        user.SetupGet(x => x.Roles).Returns(["CustomerPortal.ApiKey"]);
-        user.Setup(x => x.FindClaimValue(AuthenticationProviderClaimTypes.AuthenticationProvider))
-            .Returns("CustomerApiKey");
-        var tenant = new Mock<ICurrentTenant>();
-        tenant.SetupGet(x => x.Id).Returns("tenant-a");
-        var roles = new Mock<IRoleRepository>(MockBehavior.Strict);
-        var roleResolver = new Mock<IPermissionRoleResolver>(MockBehavior.Strict);
-        var grants = new Mock<IPermissionGrantManager>();
-        var expectedProviderRoleKey = new ProviderRoleKey("CustomerApiKey", "CustomerPortal.ApiKey");
-        grants.Setup(x => x.GetEffectivePermissionsAsync(
-                new SubjectId(userId),
-                It.Is<IReadOnlyCollection<ProviderRoleKey>>(keys => keys.SequenceEqual(new[] { expectedProviderRoleKey })),
-                new TenantId("tenant-a"),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new PermissionName("CustomerPortal.Search")]);
-        var service = new PermissionGrantAppService(grants.Object, roleResolver.Object, roles.Object,
-            Mock.Of<IUserRepository>(), tenant.Object, Mock.Of<IPermissionChecker>(), user.Object);
+        using var admission = frameAccessor.Change(new ExecutionFrame(true, false, new SubjectId("subject-1"),
+            new TenantId("tenant-a"), new TenantId("tenant-b"), null, null, null, null, null));
 
-        var result = await service.GetMyEffectivePermissionsAsync();
-
-        result.Permissions.Should().Equal("CustomerPortal.Search");
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.GetUserEffectivePermissionsAsync(userId, "tenant-a"));
-        roles.VerifyNoOtherCalls();
-        roleResolver.VerifyNoOtherCalls();
-    }
-
-    [Fact]
-    public async Task My_permissions_normalize_a_blank_authentication_provider_to_identity_permissions()
-    {
-        const string userId = "staff-1";
-        var user = new Mock<ICurrentUser>();
-        user.SetupGet(x => x.Id).Returns(userId);
-        user.SetupGet(x => x.IsAuthenticated).Returns(true);
-        user.SetupGet(x => x.TenantId).Returns("tenant-a");
-        user.SetupGet(x => x.Roles).Returns(["Staff"]);
-        user.Setup(x => x.FindClaimValue(AuthenticationProviderClaimTypes.AuthenticationProvider))
-            .Returns("  ");
-        var tenant = new Mock<ICurrentTenant>();
-        tenant.SetupGet(x => x.Id).Returns("tenant-a");
-        var roleResolver = new Mock<IPermissionRoleResolver>();
-        roleResolver
-            .Setup(resolver => resolver.ResolveRoleIdAsync("Staff", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(StaffRoleId);
-        var grants = new Mock<IPermissionGrantManager>();
-        grants.Setup(x => x.GetEffectivePermissionsAsync(
-                new SubjectId(userId),
-                It.Is<IReadOnlyCollection<RoleId>>(ids => ids.SequenceEqual(new[] { StaffRoleId })),
-                new TenantId("tenant-a"),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new PermissionName("Ticket.Search")]);
-        var service = new PermissionGrantAppService(
-            grants.Object,
-            roleResolver.Object,
-            Mock.Of<IRoleRepository>(),
-            Mock.Of<IUserRepository>(),
-            tenant.Object,
-            Mock.Of<IPermissionChecker>(),
-            user.Object);
-
-        var result = await service.GetMyEffectivePermissionsAsync();
-
-        result.Permissions.Should().Equal("Ticket.Search");
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.GetMyEffectivePermissionsAsync());
     }
 
     [Theory]
@@ -176,7 +105,7 @@ public class PermissionGrantAppServiceTests
 
         var service = new PermissionGrantAppService(
             permissionGrantManagerMock.Object,
-            Mock.Of<IPermissionRoleResolver>(),
+            Mock.Of<IExecutionFrameAccessor>(),
             roleRepositoryMock.Object,
             userRepositoryMock.Object,
             currentTenantMock.Object,
@@ -312,7 +241,7 @@ public class PermissionGrantAppServiceTests
     [Fact]
     public async Task RoleRoutes_RejectUnresolvedRoleBeforeManager()
     {
-        var (service, manager, _, roles, roleResolver, checker) = CreateService(currentTenantId: "tenant-a");
+        var (service, manager, _, roles, frameAccessor, checker) = CreateService(currentTenantId: "tenant-a");
         checker.Setup(value => value.CheckAsync(It.IsAny<PermissionName>())).Returns(Task.CompletedTask);
         roles
             .Setup(repository => repository.FindByNameAsync("Librarian", "tenant-a", It.IsAny<CancellationToken>()))
@@ -326,13 +255,13 @@ public class PermissionGrantAppServiceTests
         roles.Verify(
             repository => repository.FindByNameAsync("Librarian", "tenant-a", It.IsAny<CancellationToken>()),
             Times.Exactly(2));
-        roleResolver.VerifyNoOtherCalls();
+        frameAccessor.VerifyNoOtherCalls();
     }
 
     [Fact]
     public async Task Role_grants_remain_manageable_after_the_role_is_deactivated()
     {
-        var (service, manager, _, roles, roleResolver, checker) = CreateService(currentTenantId: "tenant-a");
+        var (service, manager, _, roles, frameAccessor, checker) = CreateService(currentTenantId: "tenant-a");
         checker.Setup(value => value.CheckAsync(It.IsAny<PermissionName>())).Returns(Task.CompletedTask);
         roles
             .Setup(repository => repository.FindByNameAsync("Librarian", "tenant-a", It.IsAny<CancellationToken>()))
@@ -358,7 +287,7 @@ public class PermissionGrantAppServiceTests
                     grant.Subject.CanonicalKey == LibrarianRoleId.ToString()),
                 It.IsAny<CancellationToken>()),
             Times.Once);
-        roleResolver.VerifyNoOtherCalls();
+        frameAccessor.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -534,7 +463,7 @@ public class PermissionGrantAppServiceTests
     public async Task TenantScopedMutation_WithEquivalentTenantId_RejectsMissingSubjectBeforeManager(
         string operation, string contextTenantId, string requestedTenantId)
     {
-        var (service, manager, users, roles, roleResolver, checker) = CreateService(currentTenantId: contextTenantId);
+        var (service, manager, users, roles, frameAccessor, checker) = CreateService(currentTenantId: contextTenantId);
         checker
             .Setup(c => c.CheckAsync(PermissionManagementPermissions.Manage))
             .Returns(Task.CompletedTask);
@@ -566,7 +495,7 @@ public class PermissionGrantAppServiceTests
                 repository => repository.FindByNameAsync(
                     "Librarian", It.IsAny<string>(), It.IsAny<CancellationToken>()),
                 Times.Once);
-            roleResolver.VerifyNoOtherCalls();
+            frameAccessor.VerifyNoOtherCalls();
         }
     }
 
@@ -668,14 +597,14 @@ public class PermissionGrantAppServiceTests
             .Setup(repository => repository.FindByNameAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Role?)null);
-        var roleResolver = new Mock<IPermissionRoleResolver>();
+        var frameAccessor = new Mock<IExecutionFrameAccessor>();
         var checker = new Mock<IPermissionChecker>();
         checker
             .Setup(c => c.CheckAsync(PermissionManagementPermissions.Manage))
             .Returns(Task.CompletedTask);
 
         var service = new PermissionGrantAppService(
-            manager, roleResolver.Object, roles.Object, users.Object, tenant.Object, checker.Object, Mock.Of<ICurrentUser>());
+            manager, frameAccessor.Object, roles.Object, users.Object, tenant.Object, checker.Object, Mock.Of<ICurrentUser>());
 
         var action = CreateMutation(service, operation, Guid.NewGuid(), " tenant-a ");
 
@@ -698,7 +627,7 @@ public class PermissionGrantAppServiceTests
         user.SetupGet(value => value.IsAuthenticated).Returns(true);
         user.SetupGet(value => value.TenantId).Returns("tenant-a");
         var service = new PermissionGrantAppService(
-            manager.Object, Mock.Of<IPermissionRoleResolver>(), Mock.Of<IRoleRepository>(), Mock.Of<IUserRepository>(),
+            manager.Object, Mock.Of<IExecutionFrameAccessor>(), Mock.Of<IRoleRepository>(), Mock.Of<IUserRepository>(),
             Mock.Of<ICurrentTenant>(), checker.Object, user.Object);
         var change = TenantScopedChange("tenant-a", "Books.View");
 
@@ -730,7 +659,7 @@ public class PermissionGrantAppServiceTests
         user.SetupGet(value => value.IsSuperAdmin).Returns(false);
         user.SetupGet(value => value.TenantId).Returns((string?)null!);
         var service = new PermissionGrantAppService(
-            manager.Object, Mock.Of<IPermissionRoleResolver>(), Mock.Of<IRoleRepository>(), Mock.Of<IUserRepository>(),
+            manager.Object, Mock.Of<IExecutionFrameAccessor>(), Mock.Of<IRoleRepository>(), Mock.Of<IUserRepository>(),
             Mock.Of<ICurrentTenant>(), checker.Object, user.Object);
 
         var grants = await service.GetAuthenticationProviderRoleGrantsAsync("Provider:Role");
@@ -780,24 +709,24 @@ public class PermissionGrantAppServiceTests
         Mock<IPermissionGrantManager> Manager,
         Mock<IUserRepository> Users,
         Mock<IRoleRepository> Roles,
-        Mock<IPermissionRoleResolver> RoleResolver,
+        Mock<IExecutionFrameAccessor> FrameAccessor,
         Mock<IPermissionChecker> Checker) CreateService(string? currentTenantId = null)
     {
         var manager = new Mock<IPermissionGrantManager>();
         var users = new Mock<IUserRepository>();
         var roles = new Mock<IRoleRepository>();
-        var roleResolver = new Mock<IPermissionRoleResolver>();
+        var frameAccessor = new Mock<IExecutionFrameAccessor>();
         var tenant = new Mock<ICurrentTenant>();
         tenant.SetupGet(currentTenant => currentTenant.Id).Returns(currentTenantId);
         var checker = new Mock<IPermissionChecker>();
 
         return (
-            new PermissionGrantAppService(manager.Object, roleResolver.Object, roles.Object, users.Object,
+            new PermissionGrantAppService(manager.Object, frameAccessor.Object, roles.Object, users.Object,
                 tenant.Object, checker.Object, Mock.Of<ICurrentUser>()),
             manager,
             users,
             roles,
-            roleResolver,
+            frameAccessor,
             checker);
     }
 

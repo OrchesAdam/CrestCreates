@@ -17,27 +17,29 @@ public class CurrentUser : ICurrentUser
         _frameAccessor = frameAccessor;
     }
 
-    public string Id => FirstNonEmptyClaimValue(
-        ClaimTypes.NameIdentifier,
-        "sub",
-        "uid");
+    public string Id => _frameAccessor.Frame is { } frame
+        ? frame.SubjectId?.Value ?? string.Empty
+        : FirstNonEmptyClaimValue(ClaimTypes.NameIdentifier, "sub", "uid");
 
     public string UserName => FirstNonEmptyClaimValue(
         ClaimTypes.Name,
         "preferred_username",
         "name");
 
-    public bool IsAuthenticated => _principalAccessor.Principal?.Identity?.IsAuthenticated ?? false;
+    public bool IsAuthenticated
+        => _frameAccessor.Frame?.IsAuthenticated ?? (_principalAccessor.Principal?.Identity?.IsAuthenticated ?? false);
 
-    public string TenantId => FirstNonEmptyClaimValue(
-        "tenantid",
-        "tenant_id",
-        "TenantId");
+    public string TenantId => _frameAccessor.Frame is { } frame
+        ? frame.SubjectTenantId?.Value ?? string.Empty
+        : FirstNonEmptyClaimValue("tenantid", "tenant_id", "TenantId");
 
     public string[] Roles
     {
         get
         {
+            if (_frameAccessor.Frame is { } frame)
+                return frame.RoleNames.ToArray();
+
             var roles = FindClaimValues(ClaimTypes.Role);
             if (roles.Length > 0)
                 return roles;
@@ -143,7 +145,9 @@ public class CurrentUser : ICurrentUser
 
     public bool IsInRole(string roleName)
     {
-        return _principalAccessor.Principal?.IsInRole(roleName) ?? false;
+        return _frameAccessor.Frame is { } frame
+            ? frame.RoleNames.Contains(roleName, StringComparer.Ordinal)
+            : _principalAccessor.Principal?.IsInRole(roleName) ?? false;
     }
 
     public bool IsInOrganization(Guid orgId)

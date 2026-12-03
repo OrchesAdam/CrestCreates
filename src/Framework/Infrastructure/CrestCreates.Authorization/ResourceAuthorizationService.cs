@@ -275,6 +275,7 @@ public sealed class ResourceAuthorizationService : IResourceAuthorizationService
             var matches = entry.Subject.Kind switch
             {
                 PermissionGrantProviderType.User =>
+                    frame.AuthenticationProvider is null &&
                     frame.SubjectId is { } subjectId && entry.Subject.UserSubject == subjectId,
                 PermissionGrantProviderType.Role => frame.RoleIds.Contains(entry.Subject.Role),
                 PermissionGrantProviderType.AuthenticationProviderRole =>

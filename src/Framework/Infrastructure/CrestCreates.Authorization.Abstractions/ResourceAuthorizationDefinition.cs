@@ -81,7 +81,7 @@ public sealed class ResourceAuthorizationDefinition
         var registrations = new List<ResourcePolicyRegistration>(policies?.Count ?? 0);
         if (policies is not null)
         {
-            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var seen = new HashSet<(PermissionName Permission, Type PolicyType)>();
             foreach (var registration in policies)
             {
                 if (registration is null)
@@ -89,8 +89,7 @@ public sealed class ResourceAuthorizationDefinition
                     throw new ArgumentException("Policy registrations cannot contain null.", nameof(policies));
                 }
 
-                var key = registration.Permission.RequireValue() + "\u0000" + registration.PolicyType.FullName;
-                if (!seen.Add(key))
+                if (!seen.Add((registration.Permission, registration.PolicyType)))
                 {
                     throw new InvalidOperationException(
                         $"Policy '{registration.PolicyType.FullName}' is registered more than once for permission " +
@@ -105,7 +104,7 @@ public sealed class ResourceAuthorizationDefinition
         ScopeMode = scopeMode;
         OwnerProviderType = ownerProviderType;
         AttributeProviderType = attributeProviderType;
-        Policies = registrations;
+        Policies = registrations.AsReadOnly();
     }
 
     public ResourceTypeRef ResourceType { get; }
