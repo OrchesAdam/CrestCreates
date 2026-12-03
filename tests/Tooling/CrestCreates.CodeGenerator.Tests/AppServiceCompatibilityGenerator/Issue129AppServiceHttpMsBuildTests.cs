@@ -298,29 +298,29 @@ public sealed class Issue129AppServiceHttpMsBuildTests
     [Fact]
     public async Task Target_framework_and_runtime_identifier_outputs_stay_isolated()
     {
-        var probe = await Probe.RunAsync(tfms: "net10.0;net10.0-windows", external: true);
+        var probe = await Probe.RunAsync(tfms: "net11.0;net11.0-windows", external: true);
         probe.ExitCode.Should().Be(0, probe.Output);
-        File.ReadAllText(Path.Combine(probe.Directory, "obj", "Debug", "net10.0",
+        File.ReadAllText(Path.Combine(probe.Directory, "obj", "Debug", "net11.0",
                 "CrestCreates.AppServiceHttp.inputs.json"))
-            .Should().Contain("\"targetFramework\":\"net10.0\"");
-        File.ReadAllText(Path.Combine(probe.Directory, "obj", "Debug", "net10.0-windows",
+            .Should().Contain("\"targetFramework\":\"net11.0\"");
+        File.ReadAllText(Path.Combine(probe.Directory, "obj", "Debug", "net11.0-windows",
                 "CrestCreates.AppServiceHttp.inputs.json"))
-            .Should().Contain("\"targetFramework\":\"net10.0-windows\"");
+            .Should().Contain("\"targetFramework\":\"net11.0-windows\"");
 
-        var baseManifest = File.ReadAllText(Path.Combine(probe.Directory, "obj", "Debug", "net10.0",
+        var baseManifest = File.ReadAllText(Path.Combine(probe.Directory, "obj", "Debug", "net11.0",
             "CrestCreates.AppServiceHttp.inputs.json"));
 
         foreach (var rid in new[] { "linux-x64", "linux-arm64" })
         {
             var result = await Probe.BuildAsync(
-                probe.Directory, "-f", "net10.0", "-r", rid, "--self-contained", "false");
+                probe.Directory, "-f", "net11.0", "-r", rid, "--self-contained", "false");
             result.ExitCode.Should().Be(0, result.Output);
-            File.ReadAllText(Path.Combine(probe.Directory, "obj", "Debug", "net10.0", rid,
+            File.ReadAllText(Path.Combine(probe.Directory, "obj", "Debug", "net11.0", rid,
                     "CrestCreates.AppServiceHttp.inputs.json"))
                 .Should().Contain("\"runtimeIdentifier\":\"" + rid + "\"");
         }
 
-        File.ReadAllText(Path.Combine(probe.Directory, "obj", "Debug", "net10.0",
+        File.ReadAllText(Path.Combine(probe.Directory, "obj", "Debug", "net11.0",
             "CrestCreates.AppServiceHttp.inputs.json")).Should().Be(baseManifest,
             "RID-specific builds must not overwrite the RID-less partition");
     }
@@ -709,7 +709,7 @@ public sealed class Issue129AppServiceHttpMsBuildTests
             var project = """
                 <Project Sdk="Microsoft.NET.Sdk">
                   <PropertyGroup>
-                    <TargetFramework>net10.0</TargetFramework>
+                    <TargetFramework>net11.0</TargetFramework>
                     <Nullable>enable</Nullable>
                     <ImplicitUsings>enable</ImplicitUsings>
                     <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
@@ -733,13 +733,13 @@ public sealed class Issue129AppServiceHttpMsBuildTests
                 directory,
                 result.ExitCode,
                 result.Output,
-                Path.Combine(directory, "obj", "Debug", "net10.0"));
+                Path.Combine(directory, "obj", "Debug", "net11.0"));
         }
 
         public static async Task<ProbeResult> RunAsync(
             string? directory = null,
             string? extraProjectXml = null,
-            string tfms = "net10.0",
+            string tfms = "net11.0",
             bool external = false,
             string? source = null)
         {
@@ -788,7 +788,7 @@ public sealed class Issue129AppServiceHttpMsBuildTests
             var contractsProject = """
                 <Project Sdk="Microsoft.NET.Sdk">
                   <PropertyGroup>
-                    <TargetFramework>net10.0</TargetFramework>
+                    <TargetFramework>net11.0</TargetFramework>
                     <Nullable>enable</Nullable>
                     <ImplicitUsings>enable</ImplicitUsings>
                     <AssemblyName>Shop.Contracts</AssemblyName>
@@ -839,7 +839,7 @@ public sealed class Issue129AppServiceHttpMsBuildTests
                 """;
             var project = ProjectTemplate
                 .Replace("__ROOT__", repoRoot.Replace('\\', '/'))
-                .Replace("__TFMS__", "<TargetFramework>net10.0</TargetFramework>")
+                .Replace("__TFMS__", "<TargetFramework>net11.0</TargetFramework>")
                 .Replace("__IMPORTS__", CrudServiceGenerator.CrudJsonContractMsBuildBaselineTests.ToolchainImports
                     .Replace("__ROOT__", repoRoot.Replace('\\', '/')))
                 .Replace("__EXTRA__", probeReference);
@@ -863,7 +863,7 @@ public sealed class Issue129AppServiceHttpMsBuildTests
                 consumerDirectory,
                 result.ExitCode,
                 result.Output,
-                Path.Combine(consumerDirectory, "obj", "Debug", "net10.0"));
+                Path.Combine(consumerDirectory, "obj", "Debug", "net11.0"));
         }
 
         public static async Task<(int ExitCode, string Output)> CleanAsync(string directory)
@@ -871,7 +871,7 @@ public sealed class Issue129AppServiceHttpMsBuildTests
 
         public static async Task ResetProjectAsync(
             string directory,
-            string tfms = "net10.0",
+            string tfms = "net11.0",
             string? extraProjectXml = null)
         {
             var repoRoot = FindRepoRoot();
@@ -933,7 +933,7 @@ public sealed class Issue129AppServiceHttpMsBuildTests
         private static async Task EnsureToolchainAsync(string repoRoot)
         {
             var taskAssembly = Path.Combine(
-                repoRoot, "src", "Tooling", "CrestCreates.JsonContracts.BuildTasks", "bin", "Debug", "net10.0",
+                repoRoot, "src", "Tooling", "CrestCreates.JsonContracts.BuildTasks", "bin", "Debug", "net11.0",
                 "CrestCreates.JsonContracts.BuildTasks.dll");
             if (File.Exists(taskAssembly))
             {

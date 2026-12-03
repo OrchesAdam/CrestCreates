@@ -30,7 +30,7 @@ public sealed class HelpdeskTenantMigrationTargetGuard(
         try
         {
             transaction = await directory.Database.BeginTransactionAsync(cancellationToken);
-            await directory.Database.ExecuteSqlInterpolatedAsync(
+            await directory.Database.ExecuteSqlAsync(
                 $"SELECT pg_advisory_xact_lock(hashtext({"Helpdesk.TenantDatabaseTargets.V1"}))", cancellationToken);
 
             var reservation = await databaseStore.GetTargetAsync(tenantId, cancellationToken)

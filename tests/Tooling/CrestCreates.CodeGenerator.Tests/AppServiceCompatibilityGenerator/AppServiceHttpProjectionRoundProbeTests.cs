@@ -139,7 +139,7 @@ public sealed class AppServiceHttpProjectionRoundProbeTests
 
     private static string[] ReadGeneratedFiles(string probeDirectory, string generatorFolderFragment)
     {
-        var root = Path.Combine(probeDirectory, "obj", "Debug", "net10.0", "source-generators");
+        var root = Path.Combine(probeDirectory, "obj", "Debug", "net11.0", "source-generators");
         if (!Directory.Exists(root))
         {
             return Array.Empty<string>();

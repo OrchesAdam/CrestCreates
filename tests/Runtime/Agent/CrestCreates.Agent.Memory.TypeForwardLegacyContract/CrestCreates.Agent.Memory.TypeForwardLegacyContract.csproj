@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <!--
       CRITICAL: Assembly name MUST match the original Tools.Abstractions assembly identity.
       This ensures consumer DLLs encode references to "CrestCreates.Agent.Memory.Tools.Abstractions"

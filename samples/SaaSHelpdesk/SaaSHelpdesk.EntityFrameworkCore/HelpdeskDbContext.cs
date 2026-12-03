@@ -102,7 +102,7 @@ public class HelpdeskDbContext : HelpdeskBusinessDbContext, ILegacyDatabaseMigra
                 {
                     var table = StoreObjectIdentifier.Table(entity.GetTableName()!, entity.GetSchema());
                     var columns = index.Properties
-                        .Select(property => property.GetColumnName(table)!)
+                        .Select(property => ((IReadOnlyProperty)property).GetColumnName(table)!)
                         .ToArray();
                     var filter = index.GetFilter() ?? string.Empty;
                     var indexName = index.GetDatabaseName();

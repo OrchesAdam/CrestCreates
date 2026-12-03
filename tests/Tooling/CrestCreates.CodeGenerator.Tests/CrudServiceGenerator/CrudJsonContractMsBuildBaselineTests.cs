@@ -28,7 +28,7 @@ public class CrudJsonContractMsBuildBaselineTests
     internal const string ProjectFile = """
         <Project Sdk="Microsoft.NET.Sdk">
           <PropertyGroup>
-            <TargetFramework>net10.0</TargetFramework>
+            <TargetFramework>net11.0</TargetFramework>
             <Nullable>enable</Nullable>
             <ImplicitUsings>enable</ImplicitUsings>
             <OutputType>Library</OutputType>
@@ -314,7 +314,7 @@ public class CrudJsonContractMsBuildBaselineTests
         """;
 
     private static readonly string IntermediateRelativePath =
-        Path.Combine("obj", "Debug", "net10.0");
+        Path.Combine("obj", "Debug", "net11.0");
 
     private sealed record ProbeBuild(
         IReadOnlyList<string> AllGeneratedFiles,
@@ -395,7 +395,7 @@ public class CrudJsonContractMsBuildBaselineTests
     private static async Task EnsureToolchainAsync(string repoRoot)
     {
         var taskAssembly = Path.Combine(
-            repoRoot, "src", "Tooling", "CrestCreates.JsonContracts.BuildTasks", "bin", "Debug", "net10.0",
+            repoRoot, "src", "Tooling", "CrestCreates.JsonContracts.BuildTasks", "bin", "Debug", "net11.0",
             "CrestCreates.JsonContracts.BuildTasks.dll");
         if (File.Exists(taskAssembly))
         {

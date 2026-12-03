@@ -127,7 +127,7 @@ public class CrudServiceRealDeclarationBaselineTests
         // <FrameworkReference Include="Microsoft.AspNetCore.App" />), because the required types are
         // split across physical assemblies (for example HttpContext lives in
         // Microsoft.AspNetCore.Http.Abstractions in .NET 10).
-        referencePaths.AddRange(CrudConsumerFrameworkClosure.AspNetCoreSharedFrameworkAssemblies());
+        referencePaths.AddRange(CrudConsumerFrameworkClosure.SharedFrameworkAssemblies());
 
         return referencePaths
             .Distinct()

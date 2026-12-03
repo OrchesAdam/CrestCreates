@@ -47,7 +47,7 @@ public sealed class SameCompilationContractTests(JsonContractBuildFixture fixtur
         var result = await BuildAsync(project);
 
         result.ExitCode.Should().Be(0, result.StandardError + result.StandardOutput);
-        var assembly = Path.Combine(project.ProjectDirectory, "bin", "Debug", "net10.0", Path.GetFileNameWithoutExtension(project.ProjectFile) + ".dll");
+        var assembly = Path.Combine(project.ProjectDirectory, "bin", "Debug", "net11.0", Path.GetFileNameWithoutExtension(project.ProjectFile) + ".dll");
         File.Exists(assembly).Should().BeTrue();
     }
 
@@ -60,6 +60,6 @@ public sealed class SameCompilationContractTests(JsonContractBuildFixture fixtur
         var result = await BuildAsync(project, "--no-cache", "--force");
 
         result.ExitCode.Should().Be(0, result.StandardError + result.StandardOutput);
-        File.Exists(Path.Combine(project.ProjectDirectory, "obj", "Debug", "net10.0", "CrestCreates.JsonContracts.g.cs")).Should().BeTrue();
+        File.Exists(Path.Combine(project.ProjectDirectory, "obj", "Debug", "net11.0", "CrestCreates.JsonContracts.g.cs")).Should().BeTrue();
     }
 }

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="SelfContained;RuntimeIdentifier;RuntimeIdentifiers">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <AssemblyName>CrestCreates.JsonContracts.BuildTasks</AssemblyName>
     <RootNamespace>CrestCreates.JsonContracts.BuildTasks</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -20,7 +20,7 @@
     <SelfContained>false</SelfContained>
     <RuntimeIdentifier></RuntimeIdentifier>
     <RuntimeIdentifiers></RuntimeIdentifiers>
-    <_BuildTasksCoreOutputPath>..\CrestCreates.JsonContracts.BuildTasks.Core\bin\$(Configuration)\net10.0\</_BuildTasksCoreOutputPath>
+    <_BuildTasksCoreOutputPath>..\CrestCreates.JsonContracts.BuildTasks.Core\bin\$(Configuration)\net11.0\</_BuildTasksCoreOutputPath>
   </PropertyGroup>
 
   <ItemGroup>
@@ -45,12 +45,12 @@
       <_CoreOutputPath>$([System.IO.Path]::GetFullPath('$(_BuildTasksCoreOutputPath)'))</_CoreOutputPath>
     </PropertyGroup>
     <ItemGroup>
-      <None Include="$(_TaskAssemblyPath)" Pack="true" PackagePath="tasks\net10.0" />
-      <None Include="$(_TaskDepsPath)" Pack="true" PackagePath="tasks\net10.0" />
+      <None Include="$(_TaskAssemblyPath)" Pack="true" PackagePath="tasks\net11.0" />
+      <None Include="$(_TaskDepsPath)" Pack="true" PackagePath="tasks\net11.0" />
       <None Include="$(_CoreOutputPath)**\*"
             Exclude="$(_CoreOutputPath)**\*.pdb"
             Pack="true"
-            PackagePath="tools\net10.0\%(RecursiveDir)" />
+            PackagePath="tools\net11.0\%(RecursiveDir)" />
     </ItemGroup>
   </Target>
 

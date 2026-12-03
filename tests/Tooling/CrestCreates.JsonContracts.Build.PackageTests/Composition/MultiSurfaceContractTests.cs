@@ -94,7 +94,7 @@ public class ImportCompositionContractTests(JsonContractBuildFixture fixture) : 
         if (result.ExitCode != 0)
             Assert.Fail($"Build failed:\nSTDOUT: {result.StandardOutput}\nSTDERR: {result.StandardError}");
 
-        var generatedPath = Path.Combine(project.ProjectDirectory, "obj", "Debug", "net10.0", "CrestCreates.JsonContracts.g.cs");
+        var generatedPath = Path.Combine(project.ProjectDirectory, "obj", "Debug", "net11.0", "CrestCreates.JsonContracts.g.cs");
         if (!File.Exists(generatedPath))
             return;
 

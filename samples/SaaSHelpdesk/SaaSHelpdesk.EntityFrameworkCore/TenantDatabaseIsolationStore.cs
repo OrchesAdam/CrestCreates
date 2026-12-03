@@ -119,7 +119,7 @@ public sealed class TenantDatabaseIsolationStore : ITenantDatabaseStore
     {
         await using var db = CreateHostContext();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.Database.ExecuteSqlInterpolatedAsync(
+        await db.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock(hashtext({"Helpdesk.TenantDatabaseTargets.V1"}))", cancellationToken);
         var target = await DatabaseTargetKey.ResolveManagedAsync(connectionString, cancellationToken);
         var conflict = await db.Tenants

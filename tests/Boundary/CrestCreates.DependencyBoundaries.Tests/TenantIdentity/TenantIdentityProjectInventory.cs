@@ -299,7 +299,7 @@ internal static class TenantIdentityProjectInventory
     /// </summary>
     private static IReadOnlyList<TenantSourceFile> CollectGenerated(string projectDirectory, string outputDirectory)
     {
-        // bin/Debug/net10.0 -> obj/Debug/net10.0
+        // bin/Debug/net11.0 -> obj/Debug/net11.0
         var segments = Path.GetRelativePath(projectDirectory, outputDirectory).Split(Path.DirectorySeparatorChar);
         var objDirectory = segments.Length < 3
             ? projectDirectory

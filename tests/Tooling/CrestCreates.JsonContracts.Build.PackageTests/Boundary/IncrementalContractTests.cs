@@ -161,7 +161,7 @@ public class IncrementalContractTests : JsonContractContractTestBase
         var build1 = await BuildAsync(project);
         build1.ExitCode.Should().Be(0, build1.StandardError);
 
-        var generatedPath = Path.Combine(project.ProjectDirectory, "obj", "Debug", "net10.0", "CrestCreates.JsonContracts.g.cs");
+        var generatedPath = Path.Combine(project.ProjectDirectory, "obj", "Debug", "net11.0", "CrestCreates.JsonContracts.g.cs");
         File.Delete(generatedPath);
 
         var build2 = await BuildAsync(project);
@@ -193,7 +193,7 @@ public class IncrementalContractTests : JsonContractContractTestBase
             $"msbuild \"{project.ProjectFile}\" /p:DesignTimeBuild=true /p:BuildingInsideVisualStudio=true /p:SkipCompilerExecution=true /t:CoreCompile",
             timeout: TimeSpan.FromMinutes(1));
 
-        var generatedPath = Path.Combine(project.ProjectDirectory, "obj", "Debug", "net10.0", "CrestCreates.JsonContracts.g.cs");
+        var generatedPath = Path.Combine(project.ProjectDirectory, "obj", "Debug", "net11.0", "CrestCreates.JsonContracts.g.cs");
         if (File.Exists(generatedPath))
         {
             var dtContent = File.ReadAllText(generatedPath);
