@@ -258,3 +258,35 @@ implementation has changed" 崩溃（exit 134）消失，日志零 pinned 痕迹
 与运行期解析同因）。该限制属 EF 全宿主原生链未验证边界，与 pinned scope 无关，不在 #55 范围；
 SaaSHelpdesk.Web 全宿主原生执行仍未验证。证据边界不变：仅 linux-x64、仅实际执行的样本场景，不推导
 其他 RID/Provider/认证链组合。
+
+## #198 EF 全宿主 JIT-only 裁定与组合期 fail-fast（2026-12-03，本地，~/.dotnet 10.0.114 + 长驻 PG16 `cc-s1-pg`，linux-x64，严格串行）
+
+#198 将 EF-backed 全宿主正式裁定为 **JIT-only**（EF Core 官方 AOT 仍实验性；全宿主启动依赖运行时
+迁移/模型构建/OpenIddict EF 存储）。开放泛型仓储注册收口到 `AddCrestEfCoreRepositories()`，AOT 组合期
+以确定性 `NotSupportedException` fail-fast，替代此前 `VerifyOpenGenericAotCompatibility` 的 10 层 DI
+异常墙。原生证据：
+
+- `SaaSHelpdesk.Web`：`-p:CrestCreatesPublishMode=aot` publish/link **EXIT 0**（仅既有 OpenIddict
+  IL2026）；原生二进制运行 **exit 134**，唯一根异常
+  `System.NotSupportedException: EF Core persistence is JIT-only: runtime model building, migrations and
+  open generic repositories require dynamic code, so an EF-backed host cannot start under NativeAOT. ...`
+  栈为 `AddCrestEfCoreRepositories` ← `AddCrestWeb` ← `Program`；`VerifyOpenGenericAotCompatibility`
+  出现 **0 次**。**原生宿主不可运行是设计内 fail-fast，不构成原生执行覆盖。**
+- 六套既有门禁复跑（不新增门禁、不扩大任何 `NativeAOT-verified` 声明）：
+
+| 门禁 | 结果 |
+| --- | --- |
+| Authorization AotFixture | 1/1（35s） |
+| CapabilityEndpoint AotFixture | 13/13（1m26s） |
+| GeneratedCrud AotFixture | 28/28（1m39s，`CREST_GENERATED_CRUD_TEST_PG_CONNECTION` 指向 `cc-s1-pg`） |
+| TicketHttpProjection AotFixture | 7/7（3m28s） |
+| AssetManagement AotFixture | 3/3（4m32s） |
+| Procurement AotFixture | 9/9（2m31s） |
+
+JIT 侧配套（同一轮串行）：构建 0 错误；OrmProviders 415/415（+4 新 guard 单测）、SaaSHelpdesk
+333/333（前两轮为宿主构建期环境失败——`fs.inotify.max_user_instances=128` 耗尽，堆栈在
+`WebApplication.CreateBuilder` 的 FileSystemWatcher，无产品断言失败；以 `DOTNET_USE_POLLING_FILE_WATCHER=1`
+重跑全绿）、ErpManagement 11/11、Web.Tests 184/184、IntegrationTests 101/101（排除环境缺 Redis 的
+HealthConnectivity；ERP 夹具 `CREST_ERP_TEST_RABBIT_CONTAINER=cc-s1-rabbitmq` 仅用于每夹具临时 vhost
+建删，不停止/重建共享实例）。证据边界不变：仅 linux-x64、仅实际执行的样本场景，不推导其他
+RID/Provider/认证链组合；#197 PalORM 原生持久化未开始。

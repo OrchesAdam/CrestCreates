@@ -137,8 +137,7 @@ public static class CrestCreatesWebApplicationExtensions
 
         // Register host identity data seeder
         services.AddScoped<IDataSeeder, HostIdentityDataSeeder>();
-        services.AddScoped(typeof(CrestCreates.Domain.Repositories.IRepository<,>), typeof(DomainRepositoryAdapter<,>));
-        services.AddScoped(typeof(ICrestRepositoryBase<,>), typeof(EfCoreRepository<,>));
+        services.AddCrestEfCoreRepositories();
 
         // #129 S3: the ORM provider binding is owned by the application persistence module
         // (EntityFrameworkCoreModule / AddEfCoreUnitOfWork). The platform never presets a provider.

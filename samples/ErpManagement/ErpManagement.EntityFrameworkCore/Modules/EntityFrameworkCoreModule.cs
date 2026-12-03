@@ -56,8 +56,7 @@ public class EntityFrameworkCoreModule : ModuleBase
             new EfCoreDbContextAdapter(sp.GetRequiredService<ErpManagementDbContext>()));
         services.AddScoped<IDataBaseContext>(sp =>
             sp.GetRequiredService<IEntityFrameworkCoreDbContext>());
-        services.AddScoped(typeof(CrestCreates.Domain.Repositories.IRepository<,>), typeof(DomainRepositoryAdapter<,>));
-        services.AddScoped(typeof(ICrestRepositoryBase<,>), typeof(EfCoreRepository<,>));
+        services.AddCrestEfCoreRepositories();
 
         // Authorization and identity truth live in the host directory; grant, tenant and identity
         // reads and writes must never route through the request tenant's business database.

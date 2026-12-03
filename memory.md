@@ -1,5 +1,13 @@
 # CrestCreates platform status — 2026-12-03
 
+## 2026-12-03 — #198：EF 全宿主 NativeAOT 裁定为 JIT-only + 组合期确定性 fail-fast（本地完成，未提交）
+
+- **#198-1 设计裁定**：EF Core 官方 NativeAOT 支持仍是实验性（需 compiled model/预编译查询，不支持动态 LINQ 与运行时模型构建）；EF 全宿主启动依赖 `HostMigrationAndSeedRunner` → `Database.MigrateAsync`、运行时模型构建与 OpenIddict EF 存储（`Expression.New`）——closed registration 无法交付可运行的 EF 原生宿主。结论：**EF-backed 全宿主正式声明 JIT-only**（JIT/trim 发布），NativeAOT 业务持久化路径归 #197（PalORM）；原生宿主组合必须在启动期 fail-fast 而不是落入 10 层 DI 异常墙。
+- **#198-2 实现**：新增 `EfCoreRepositoryServiceCollectionExtensions.AddCrestEfCoreRepositories()`（`CrestCreates.Data.EFCore.Extensions`）作为开放泛型仓储注册唯一入口；`EnsureDynamicCodeAvailable(RuntimeFeature.IsDynamicCodeSupported)` 在 AOT 下抛确定性 `NotSupportedException`（消息点名 JIT-only / NativeAOT / closed fixture repositories）。5 处注册点收口：`EfCoreOrmModule`、`CrestCreatesWebApplicationExtensions.AddCrestWeb`、ERP/Helpdesk 的 `EntityFrameworkCoreModule`、`HelpdeskWebApplicationFactory` 测试夹具；其余开放泛型注册在 src/samples/tests 中零残留。
+- **#198-3 单测**：新增 `EfCoreRepositoryRegistrationTests` **4/4**（两个 descriptor 均为 Scoped 开放泛型映射、AOT 负路径消息含 "JIT-only"/"NativeAOT"、JIT 正路径、null services 拒绝）。
+- **#198-4 JIT 回归**（`~/.dotnet` SDK 10.0.114，linux-x64，严格串行一次一个套件）：解决方案构建 0 错误；OrmProviders **415/415**（411 + 4 新增）、SaaSHelpdesk **333/333**、ErpManagement **11/11**、Web.Tests **184/184**、IntegrationTests **101/101**（排除环境缺 Redis 的 HealthConnectivity；`CREST_ERP_TEST_RABBIT_CONTAINER=cc-s1-rabbitmq` 仅用于 `rabbitmqctl` 每夹具临时 vhost 建删）。Helpdesk 套件前两轮出现宿主构建期环境失败（`fs.inotify.max_user_instances=128` 耗尽，堆栈在 `WebApplication.CreateBuilder` 的 FileSystemWatcher，无产品断言失败）；以 `DOTNET_USE_POLLING_FILE_WATCHER=1` 重跑 333/333。
+- **#198-5 原生验证**：`-p:CrestCreatesPublishMode=aot` publish/link 成功（EXIT 0，仅既有 OpenIddict IL2026）；原生二进制运行 **exit 134**，输出唯一确定性 `System.NotSupportedException: EF Core persistence is JIT-only: …`（`AddCrestEfCoreRepositories` ← `AddCrestWeb` ← `Program`），`VerifyOpenGenericAotCompatibility` 出现 **0 次**（取代 #55 记录的开放泛型 DI 异常墙）。六套既有原生门禁复跑全绿：Authorization **1/1**（35s）、CapabilityEndpoint **13/13**（1m26s）、GeneratedCrud **28/28**（1m39s，`CREST_GENERATED_CRUD_TEST_PG_CONNECTION` 指向 `cc-s1-pg`）、TicketHttpProjection **7/7**（3m28s）、AssetManagement **3/3**（4m32s）、Procurement **9/9**（2m31s）。
+- **诚实边界**：SaaSHelpdesk.Web 原生宿主仍是**不可运行（设计内 fail-fast）**，本条目不是原生执行覆盖；六套门禁为既有 fixture 复跑，不新增 NativeAOT 声明（linux-x64，仅已执行场景）；EF persistence 自此正式记为 JIT-only，不推导其他 Provider/RID；#197 PalORM 原生持久化未开始。
 ## 2026-12-03 — PR #200 审查修复
 
 - 准入从目录读取当前角色成员关系，与令牌签发时的成员关系解耦。本人有效权限直接投影准入帧；帧只读且请求结束即撤销 ambient 生命周期。
