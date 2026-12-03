@@ -383,8 +383,7 @@ public sealed class HelpdeskWebApplicationFactory
             });
 
             // Generic repository registrations (normally provided by EntityFrameworkCoreModule)
-            services.AddScoped(typeof(CrestCreates.Domain.Repositories.IRepository<,>), typeof(DomainRepositoryAdapter<,>));
-            services.AddScoped(typeof(ICrestRepositoryBase<,>), typeof(EfCoreRepository<,>));
+            services.AddCrestEfCoreRepositories();
             services.AddScoped<ICrestRepositoryBase<SaaSHelpdesk.Domain.Entities.Category, Guid>, HelpdeskCategoryRepository>();
 
             // Unit of Work is owned by the platform preset plus the sample EntityFrameworkCoreModule.

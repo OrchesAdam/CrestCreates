@@ -48,8 +48,7 @@ namespace CrestCreates.Data.EFCore.Modules
 
             // 注册 EF Core 工作单元与 Provider 绑定（具体构造责任在 Data.EFCore 包）
             services.AddEfCoreUnitOfWork();
-            services.AddScoped(typeof(CrestCreates.Domain.Repositories.IRepository<,>), typeof(DomainRepositoryAdapter<,>));
-            services.AddScoped(typeof(ICrestRepositoryBase<,>), typeof(EfCoreRepository<,>));
+            services.AddCrestEfCoreRepositories();
 
             services.AddScoped<IPermissionGrantRepository, PermissionGrantRepository>();
             services.AddScoped<IResourceAclRepository, ResourceAclRepository>();

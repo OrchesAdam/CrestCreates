@@ -86,8 +86,7 @@ public class EntityFrameworkCoreModule : ModuleBase
             new EfCoreDbContextAdapter(sp.GetRequiredService<HelpdeskDbContext>()));
         services.AddScoped<IDataBaseContext>(sp =>
             sp.GetRequiredService<IEntityFrameworkCoreDbContext>());
-        services.AddScoped(typeof(CrestCreates.Domain.Repositories.IRepository<,>), typeof(DomainRepositoryAdapter<,>));
-        services.AddScoped(typeof(ICrestRepositoryBase<,>), typeof(EfCoreRepository<,>));
+        services.AddCrestEfCoreRepositories();
         services.AddScoped<ICrestRepositoryBase<SaaSHelpdesk.Domain.Entities.Category, Guid>, HelpdeskCategoryRepository>();
 
         // Authorization and identity truth live in the host directory; grant, tenant and identity

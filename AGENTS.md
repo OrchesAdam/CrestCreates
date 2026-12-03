@@ -125,7 +125,13 @@ CrestCreates Core:
         仅替换帧访问器/审计 sink/服务提供者/ACL store/owner/属性端口/策略叶子；不推导
         EF/PG ACL 存储、管理 HTTP、真实认证/租户链或其他 RID
 
-EF Core 和部分 Integrations:
+EF Core persistence（EF-backed full hosts）:
+    JIT-only（正式声明，#198）：运行时模型构建、迁移与开放泛型仓储需要动态代码；AOT 组合期由
+    AddCrestEfCoreRepositories 确定性 fail-fast（NotSupportedException，消息点名 JIT-only/NativeAOT），
+    不落入 DI 异常墙。EF 宿主按 JIT/trim 发布；SaaSHelpdesk.Web 原生 publish 成功但运行按设计拒绝。
+    NativeAOT 业务持久化路径归 #197（PalORM）；未经原生 publish/link/run 前不得标 NativeAOT-verified
+
+部分 Integrations:
     AOT capability separately declared
 
 Legacy compatibility:
@@ -536,6 +542,18 @@ TestBase
   警告（闭包内 `CrestCreates.Caching/RedisCrestCache` 的既有 IL2026/IL3050 属既有债务、fixture 不触达 Redis），
   不推导 EF/PG ACL 存储、管理 HTTP、真实认证/租户链、其他 RID；Policy 无批量属性预取；业务 Handler 接入不在
   R 轨道；R 轨道 R1–R3 至此全部落地。实施细节见 spec §22。
+- #198 EF 全宿主 NativeAOT 阻断收口（本地完成、未提交，2026-12-03）：裁定 EF-backed 全宿主为 JIT-only
+  （EF Core 官方 AOT 仍实验性，全宿主启动依赖运行时迁移/模型构建/OpenIddict EF 存储），原生持久化归 #197
+  PalORM。新增 `AddCrestEfCoreRepositories()`（`CrestCreates.Data.EFCore.Extensions`）统一开放泛型仓储注册，
+  并以 `RuntimeFeature.IsDynamicCodeSupported` 在组合期抛确定性 `NotSupportedException` 取代开放泛型 DI 异常墙；
+  5 处注册点收口（`EfCoreOrmModule`、`AddCrestWeb`、ERP/Helpdesk `EntityFrameworkCoreModule`、Helpdesk 测试夹具）。
+  证据（SDK 10.0.114，linux-x64，严格串行）：构建 0 错误；OrmProviders 415/415（+4 新 guard 单测）、
+  SaaSHelpdesk 333/333（前两轮为环境 inotify 耗尽假失败，`DOTNET_USE_POLLING_FILE_WATCHER=1` 重跑全绿）、
+  ErpManagement 11/11、Web.Tests 184/184、IntegrationTests 101/101（排除环境缺 Redis 的 HealthConnectivity）；
+  SaaSHelpdesk.Web AOT publish EXIT 0，原生运行 **exit 134** 且仅输出 JIT-only 守卫消息（`VerifyOpenGenericAotCompatibility`
+  0 次）；六套既有原生门禁复跑全绿（Authorization 1/1、CapabilityEndpoint 13/13、GeneratedCrud 28/28、Ticket 7/7、
+  Asset 3/3、Procurement 9/9）。诚实边界：原生宿主不可运行是设计内 fail-fast，不构成原生执行覆盖；六套门禁为
+  复跑，不新增 NativeAOT 声明，不推导其他 RID/Provider；#197 未开始。
 - #55 pinned-scope 依赖消除（本地完成、未提交，2026-12-03）：interceptor provider 解析唯一路径收口为
   `IServiceProviderAccessor` 契约（`Aop.Abstractions` 新增 null-safe `ResolveService<T>`；`MethodContextExtensions`
   与 `PermissionMo`/`CacheMo`/`MultiTenantMo`/`AuditedMo` 四拦截器同口径，权限门缺 accessor 仍 fail-closed）；
