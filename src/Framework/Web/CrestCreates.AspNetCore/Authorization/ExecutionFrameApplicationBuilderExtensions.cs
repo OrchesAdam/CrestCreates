@@ -1,7 +1,7 @@
 using System;
 using Microsoft.AspNetCore.Builder;
 
-namespace CrestCreates.Web.Authorization;
+namespace CrestCreates.AspNetCore.Authorization;
 
 public static class ExecutionFrameApplicationBuilderExtensions
 {

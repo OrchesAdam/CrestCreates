@@ -54,7 +54,7 @@ using Microsoft.Extensions.Hosting;
 using CrestCreates.OpenApi;
 
 using CrestCreates.Capability.Abstractions;
-using CrestCreates.Web.Authorization;
+using CrestCreates.AspNetCore.Authorization;
 using CrestCreates.Web.Errors;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 

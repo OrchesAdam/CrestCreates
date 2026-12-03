@@ -204,3 +204,31 @@ MemoryCustomerRepository 种子租户对齐 fixture 绑定租户、CapabilityCon
 | --- | --- |
 | TenantTarget AotFixture | 1/1。原生 publish/link/run，7 个成功 sentinel，no-close、second-connection、rebind-bypass 三条独立负控均以 1 退出并输出对应控制标记，无成功 sentinel。未知控制以 2 退出。|
 | PostgreSqlRuntime AotFixture | 1/1。原生 publish/link/run。新增 `CRESTCREATES_DURABLE_CONTROL_PLANE_CAPABILITY_CONTEXT_OK` 断言，经草稿存储真实往返保留 Tenant/Authenticated 字段与两类 canonical hash。 |
+
+## vNext 权限内核 B5 全量回归中的原生门禁复跑（2026-12-03，本地，~/.dotnet 10.0.114 + 长驻 PG16 `cc-s1-pg` + RabbitMQ `cc-s1-rabbitmq`，linux-x64，严格串行）
+
+B5 gate 要求全量串行回归（spec §19），其中对全部既有原生门禁做 publish/link/run 复跑；B4/B5 均未新增
+原生门禁，本轮只复验既有声明，不扩大任何 `NativeAOT-verified` 范围。16 个门禁全部通过：
+
+| 门禁 | 结果 |
+| --- | --- |
+| Core.AotHost | 2/2（16s） |
+| Data.Abstractions AotFixture | 1/1（36s） |
+| TenantTarget AotFixture | 1/1（29s） |
+| Runtime.Persistence.PostgreSql AotFixture | 1/1（2m56s） |
+| GeneratedCrud AotFixture | 28/28（1m41s） |
+| CapabilityEndpoint AotFixture | 13/13（1m30s，§11 指定的 B5 复跑项） |
+| TicketHttpProjection AotFixture | 7/7（3m27s） |
+| Mcp AotFixture | 1/1（35s） |
+| Mcp.Memory AotFixture | 1/1（43s） |
+| Agent.ControlPlane.JsonContracts AotFixture | 11/11（1m12s） |
+| Agent.Memory.Tools AotFixture | 1/1（39s） |
+| Agent.Tools AotFixture | 1/1（27s） |
+| EventBus.Local AotHost | 1/1（34s） |
+| EventBus.RabbitMQ AotHost | 2/2（2m28s） |
+| AssetManagement AotFixture | 3/3（4m13s） |
+| Procurement AotFixture | 9/9（2m25s） |
+
+说明：AssetManagement/Procurement 两门禁此前按升级前工具链列账，本轮在 10.0.114 下完成补验；
+其余门禁此前已于 10.0.114 复验（见上两节），本轮为 B5 回归中的全量复跑。证据边界不变：仅 linux-x64、
+仅实际执行的样本场景，不推导其他 RID/Provider/认证链组合。

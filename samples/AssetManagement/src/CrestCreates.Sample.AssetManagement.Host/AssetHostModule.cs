@@ -39,6 +39,7 @@ using CrestCreates.Runtime.Persistence;
 using CrestCreates.Runtime.Persistence.Abstractions.State;
 using CrestCreates.Runtime.Persistence.PostgreSql;
 using CrestCreates.Sample.AssetManagement.Application;
+using CrestCreates.Sample.AssetManagement.Application.Authorization;
 using CrestCreates.Sample.AssetManagement.Application.Handlers;
 using CrestCreates.Sample.AssetManagement.Contracts;
 using CrestCreates.Sample.AssetManagement.Contracts.Json;
@@ -147,9 +148,12 @@ internal sealed class AssetHostModule : ModuleBase
         services.AddMultiTenancy();
         services.AddInMemoryTenantProvider();
         services.AddDataFilterServices();
-        // Register before AddCrestAuthorization so its TryAdd default (role-repository backed) never
-        // lands a descriptor this host cannot satisfy.
+        // Register before AddCrestAuthorization so its TryAdd defaults (role-repository backed
+        // resolver, directory-backed frame resolver) never land descriptors this host cannot satisfy.
         services.AddScoped<IPermissionRoleResolver, AssetPermissionRoleResolver>();
+        services.AddPermissionDefinitionProvider<AssetPermissionDefinitionProvider>();
+        services.AddAssetExecutionFrameResolver();
+        services.AddScoped<AssetExecutionFrameScope>();
         services.AddCrestAuthorization();
         services.AddAccountability(options => options.RequireAtLeastOneSink = true);
         services.AddRuntimePersistence();

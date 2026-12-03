@@ -6,7 +6,7 @@ using CrestCreates.MultiTenancy.Abstract;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
-namespace CrestCreates.Web.Authorization;
+namespace CrestCreates.AspNetCore.Authorization;
 
 /// <summary>
 /// The single admission point of the request pipeline: resolves the immutable execution frame

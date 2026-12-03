@@ -428,7 +428,7 @@ TestBase
   OrmProviders 411/411、DependencyBoundaries 313/313、DynamicApi 179/179、Capability 189/189、
   IntegrationTests 101/101（排除环境缺参的 HealthConnectivity）、ErpManagement 10/10、AssetManagement 29/29、
   TicketHttpProjection 7/7（含原生 publish/link/run linux-x64）。实施细节见 spec §16/§17。
-- vNext 权限内核 B4 宿主切换（本地完成、未提交，2026-12-03）：Helpdesk/ERP 身份与授权仓储全部宿主绑定
+- vNext 权限内核 B4 宿主切换（已提交 `05917c16`，2026-12-03）：Helpdesk/ERP 身份与授权仓储全部宿主绑定
   （`HelpdeskHostDirectory`/`ErpHostDirectory`，`services.Replace` 到宿主 `ConnectionStrings:Default` 目录上下文；
   `IAuditLogRepository` 保持租户绑定），租户库 context 分离为业务-only（`HelpdeskBusinessDbContext` +
   `HelpdeskTenantDbContext`、`ErpBusinessModelConfiguration` + `ErpTenantDbContext`，独立 `TenantSchema/Migrations`；
@@ -444,6 +444,21 @@ TestBase
   TicketHttpProjection 7/7（1 JIT + 6 原生 publish/link/run linux-x64，证据 JSON 重写：矩阵 gateExit 0、
   五负控非零无 sentinel）。诚实边界：pre-B4 租户库不迁移（无兼容期）；Helpdesk/ERP 上下文仍承载宿主全模型
   （目录库）；身份写为逐写自动保存、无目录事务；B4 未新增原生门禁。实施细节见 spec §18。
+- vNext 权限内核 B5 语料收尾 + 证据同步 + 全量回归（本地完成、未提交，2026-12-03）：active `src/`/`samples/`
+  无归档权限类型引用；§11 八件守卫映射到位（租户 schema 模型守卫、B2-5/B4 归档守卫、
+  `PermissionIdentityArchitectureTests`、ADM01–06、目录/授予校验与 Ticket 元数据负控）。B5 回归暴露并修复
+  两处宿主/夹具缺口（非内核缺陷）：`ExecutionFrameMiddleware`/`UseExecutionFrame` 从 `CrestCreates.Web`
+  迁入 `CrestCreates.AspNetCore.Authorization`（Asset AOT 宿主链不引入 Platform/OpenIddict，ADM 白名单与
+  中间件测试同步）；Asset 非 HTTP 派发在 B3 帧化后缺帧被 fail-closed——`AssetGoldenExecutionFrame` 改委托
+  执行契约 `RunAsync`（AsyncLocal 帧在辅助方法 `await` 后不回流，帧发布与动作必须同处向下传播 scope），
+  outbox 消费者经 scoped `AssetExecutionFrameScope` 执行并规避 CCOCA004；Database.Migrations 冒烟夹具三处
+  修复。B5 gate（SDK 10.0.114 + 长驻 PG16/RabbitMQ，linux-x64，严格串行）：构建 0 错误，**91 套件全部
+  EXIT 0**（Application 367、CodeGenerator 488、PostgreSql 499、OrmProviders 411、ControlPlane 636、
+  Tools 408、SaaSHelpdesk 329、DependencyBoundaries 313、Capability 189、DynamicApi 179、Asset E2E
+  148+2 skip、IntegrationTests 101 排除环境缺 Redis 的 HealthConnectivity 等），16 个原生 publish/link/run
+  门禁全通过（含 §11 指定的 CapabilityEndpoint 13/13；AssetManagement 3/3 与 Procurement 9/9 本轮在
+  10.0.114 补验）。诚实边界：仅 linux-x64；B5 未新增原生门禁、不扩大任何 NativeAOT 声明；本地未提交，
+  等待审查。实施细节见 spec §19。
 - ERP 示例可靠性与测试基础设施（#190，已合并：PR #190 → master `976ec0fa`，四提交 `3a893fa1`/`13397296`/
   `51e8ccf8`/`7cb4fdb2`）：ERP 出站唯一主链（业务 EF UoW 内借受管 Npgsql 事务追加 Outbox，正式
   `AddRabbitMqEventBus` 发布等 confirm，订阅提交 Inbox 后 ACK）+ 报工/结算/MES 持久幂等（操作 ID+指纹+可回放

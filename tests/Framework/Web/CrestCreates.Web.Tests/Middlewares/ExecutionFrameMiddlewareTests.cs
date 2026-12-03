@@ -7,7 +7,7 @@ using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Shared.Permissions;
 using CrestCreates.MultiTenancy.Abstract;
-using CrestCreates.Web.Authorization;
+using CrestCreates.AspNetCore.Authorization;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;

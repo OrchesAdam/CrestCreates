@@ -1,5 +1,6 @@
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Xunit;
 using FluentAssertions;
 using CrestCreates.Data.EFCore.DbContexts;
@@ -12,8 +13,11 @@ namespace CrestCreates.Database.Migrations.Tests
         public async Task Database_Should_Migrate_Successfully()
         {
             // Arrange
+            // The test-local toy migration predates the evolving shared model;
+            // pending-model validation is not what this smoke test exercises.
             var options = new DbContextOptionsBuilder<CrestCreatesDbContext>()
-                .UseSqlite("Data Source=:memory:")
+                .UseSqlite("Data Source=:memory:", b => b.MigrationsAssembly("CrestCreates.Database.Migrations.Tests"))
+                .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning))
                 .Options;
 
             // Act & Assert
@@ -48,7 +52,8 @@ namespace CrestCreates.Database.Migrations.Tests
         {
             // Arrange
             var options = new DbContextOptionsBuilder<CrestCreatesDbContext>()
-                .UseSqlite("Data Source=:memory:")
+                .UseSqlite("Data Source=:memory:", b => b.MigrationsAssembly("CrestCreates.Database.Migrations.Tests"))
+                .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning))
                 .Options;
 
             // Act
@@ -63,8 +68,10 @@ namespace CrestCreates.Database.Migrations.Tests
                     await context.Database.MigrateAsync();
                     
                     // 验证Products表是否存在
-                    var result = await context.Database.ExecuteSqlRawAsync("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='Products'");
-                    var tableExists = result > 0;
+                    var tableCount = await context.Database
+                        .SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM sqlite_master WHERE type='table' AND name='Products'")
+                        .SingleAsync();
+                    var tableExists = tableCount > 0;
                     
                     // Assert
                     tableExists.Should().BeTrue();

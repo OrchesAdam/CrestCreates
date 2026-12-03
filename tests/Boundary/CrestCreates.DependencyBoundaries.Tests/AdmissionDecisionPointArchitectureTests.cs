@@ -10,6 +10,10 @@ namespace CrestCreates.DependencyBoundaries.Tests;
 /// Guards the B3 admission contract: one middleware resolves the execution frame exactly once,
 /// publishes it for downstream consumption, and performs no tenant/permission decisions of its
 /// own. The retired claims-comparison tenant boundary must not come back as a second decision point.
+/// The kernel resolver serves directory-backed hosts; the only allowlisted host-provided resolver
+/// is the Asset golden host, whose header-driven identity has no directory record, and the only
+/// allowlisted non-request publisher is its in-process execution scope (same resolver, explicit
+/// frame scope for MCP/Agent invocations outside HTTP).
 /// </summary>
 public class AdmissionDecisionPointArchitectureTests
 {
@@ -67,7 +71,9 @@ public class AdmissionDecisionPointArchitectureTests
             "src/Framework/Infrastructure/CrestCreates.Authorization.Abstractions/IExecutionFrameResolver.cs",
             "src/Framework/Infrastructure/CrestCreates.Authorization/AuthorizationServiceCollectionExtensions.cs",
             "src/Framework/Infrastructure/CrestCreates.Authorization/ExecutionFrameResolver.cs",
-            "src/Platform/CrestCreates.Web/Authorization/ExecutionFrameMiddleware.cs"
+            "src/Framework/Web/CrestCreates.AspNetCore/Authorization/ExecutionFrameMiddleware.cs",
+            "samples/AssetManagement/src/CrestCreates.Sample.AssetManagement.Host/AssetExecutionFrameResolver.cs",
+            "samples/AssetManagement/src/CrestCreates.Sample.AssetManagement.Host/AssetGoldenExecutionFrame.cs"
         };
 
         var actual = s_sources.Value
@@ -84,7 +90,8 @@ public class AdmissionDecisionPointArchitectureTests
     {
         var allowed = new[]
         {
-            "src/Platform/CrestCreates.Web/Authorization/ExecutionFrameMiddleware.cs"
+            "src/Framework/Web/CrestCreates.AspNetCore/Authorization/ExecutionFrameMiddleware.cs",
+            "samples/AssetManagement/src/CrestCreates.Sample.AssetManagement.Host/AssetGoldenExecutionFrame.cs"
         };
 
         var publishers = s_sources.Value
@@ -102,7 +109,7 @@ public class AdmissionDecisionPointArchitectureTests
     {
         var middleware = s_sources.Value.Single(source =>
             source.Relative.EndsWith(
-                "src/Platform/CrestCreates.Web/Authorization/ExecutionFrameMiddleware.cs", StringComparison.Ordinal)).Text;
+                "src/Framework/Web/CrestCreates.AspNetCore/Authorization/ExecutionFrameMiddleware.cs", StringComparison.Ordinal)).Text;
 
         // The middleware transports the resolver's decision; it must not re-decide tenant, identity
         // or permission admission from claims or ambient state.
