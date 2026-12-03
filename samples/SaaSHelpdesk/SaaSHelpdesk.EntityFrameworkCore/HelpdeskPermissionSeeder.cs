@@ -123,7 +123,7 @@ public static class HelpdeskPermissionDefaults
         await using var transaction = ownsTransaction
             ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
             : null;
-        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+        await dbContext.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock(hashtext({stateKey}))", cancellationToken);
         if (await dbContext.SettingValues.AnyAsync(
                 setting => setting.Name == stateKey && setting.Scope == SettingScope.Global,

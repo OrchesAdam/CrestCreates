@@ -22,7 +22,7 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: |
-            10.0.x
+            11.0.x
 
       # ── CapabilityEndpoint AotFixture ──
       - name: Publish — CapabilityEndpoint AotFixture (NativeAOT)
@@ -30,7 +30,7 @@ jobs:
 
       - name: Run — CapabilityEndpoint AotFixture
         run: |
-          ./tests/Framework/Api/CrestCreates.CapabilityEndpoint.AotFixture/bin/Release/net10.0/linux-x64/publish/CrestCreates.CapabilityEndpoint.AotFixture
+          ./tests/Framework/Api/CrestCreates.CapabilityEndpoint.AotFixture/bin/Release/net11.0/linux-x64/publish/CrestCreates.CapabilityEndpoint.AotFixture
 
       # ── MCP AotFixture ──
       - name: Publish — MCP AotFixture (NativeAOT)
@@ -38,7 +38,7 @@ jobs:
 
       - name: Run — MCP AotFixture
         run: |
-          ./tests/Integrations/CrestCreates.Mcp.AotFixture/bin/Release/net10.0/linux-x64/publish/CrestCreates.Mcp.AotFixture
+          ./tests/Integrations/CrestCreates.Mcp.AotFixture/bin/Release/net11.0/linux-x64/publish/CrestCreates.Mcp.AotFixture
 
       # ── Agent.Tools AotFixture ──
       - name: Publish — Agent.Tools AotFixture (NativeAOT)
@@ -46,7 +46,7 @@ jobs:
 
       - name: Run — Agent.Tools AotFixture
         run: |
-          ./tests/Runtime/Agent/CrestCreates.Agent.Tools.AotFixture/bin/Release/net10.0/linux-x64/publish/CrestCreates.Agent.Tools.AotFixture
+          ./tests/Runtime/Agent/CrestCreates.Agent.Tools.AotFixture/bin/Release/net11.0/linux-x64/publish/CrestCreates.Agent.Tools.AotFixture
 
       # ── MCP Memory AotFixture ──
       - name: Publish — MCP Memory AotFixture (NativeAOT)
@@ -54,7 +54,7 @@ jobs:
 
       - name: Run — MCP Memory AotFixture
         run: |
-          ./tests/Integrations/CrestCreates.Mcp.Memory.AotFixture/bin/Release/net10.0/linux-x64/publish/CrestCreates.Mcp.Memory.AotFixture
+          ./tests/Integrations/CrestCreates.Mcp.Memory.AotFixture/bin/Release/net11.0/linux-x64/publish/CrestCreates.Mcp.Memory.AotFixture
 
   # PublishTrimmed validation — default mode for sample projects
   trimmed-publish:
@@ -68,7 +68,7 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: |
-            10.0.x
+            11.0.x
 
       # LibraryManagement.Web archived (ERP sample is the primary sample; ErpManagement.Web
       # has approval runtime/Quartz/integration adapters and has NOT been trim-verified per
@@ -100,7 +100,7 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: |
-            10.0.x
+            11.0.x
 
       - name: Publish — CapabilityEndpoint AotFixture (${{ matrix.rid }})
         run: dotnet publish tests/Framework/Api/CrestCreates.CapabilityEndpoint.AotFixture -c Release -r ${{ matrix.rid }} --self-contained true -p:CrestCreatesPublishMode=aot

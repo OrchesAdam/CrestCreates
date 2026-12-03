@@ -437,7 +437,7 @@ public class TypeForwardBinaryCompatibilityTests
             AppContext.BaseDirectory,
             "..", "..", "..", "..", "..", "..", "..",
             "src", "Runtime", "Agent", "CrestCreates.Agent.Memory.Tools.Abstractions",
-            "bin", "Debug", "net10.0",
+            "bin", "Debug", "net11.0",
             "CrestCreates.Agent.Memory.Tools.Abstractions.dll"));
 
         if (!File.Exists(forwardingAssemblyPath))

@@ -38,19 +38,19 @@ public sealed class JsonContractBuildFixture : IAsyncLifetime
         await BuildProjectAsync(coreAbstractionsProject, "Debug");
         await BuildProjectAsync(coreAbstractionsProject, "Release");
 
-        CoreAbstractionsPath = Path.Combine(coreAbstractionsProject, "bin", "Debug", "net10.0", "CrestCreates.Core.Abstractions.dll");
+        CoreAbstractionsPath = Path.Combine(coreAbstractionsProject, "bin", "Debug", "net11.0", "CrestCreates.Core.Abstractions.dll");
 
         var toolProjectDir = Path.Combine(RepositoryRoot, "src", "Tooling", "CrestCreates.JsonContracts.BuildTasks.Core");
         await BuildProjectAsync(toolProjectDir, "Debug");
         await BuildProjectAsync(toolProjectDir, "Release");
 
-        ToolAssemblyPath = Path.Combine(toolProjectDir, "bin", "Debug", "net10.0", "CrestCreates.JsonContracts.Tool.dll");
+        ToolAssemblyPath = Path.Combine(toolProjectDir, "bin", "Debug", "net11.0", "CrestCreates.JsonContracts.Tool.dll");
 
         var taskProjectDir = Path.Combine(RepositoryRoot, "src", "Tooling", "CrestCreates.JsonContracts.BuildTasks");
         await BuildProjectAsync(taskProjectDir, "Debug");
         await BuildProjectAsync(taskProjectDir, "Release");
 
-        TaskAssemblyPath = Path.Combine(taskProjectDir, "bin", "Debug", "net10.0", "CrestCreates.JsonContracts.BuildTasks.dll");
+        TaskAssemblyPath = Path.Combine(taskProjectDir, "bin", "Debug", "net11.0", "CrestCreates.JsonContracts.BuildTasks.dll");
         if (!File.Exists(TaskAssemblyPath))
             throw new InvalidOperationException($"Task assembly not found at {TaskAssemblyPath}");
 

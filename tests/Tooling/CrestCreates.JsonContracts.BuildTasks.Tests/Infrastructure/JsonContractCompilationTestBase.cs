@@ -78,7 +78,7 @@ public class JsonContractCompilationTestBase
         if (latestVersion is null)
             return;
 
-        var refDir = Path.Combine(latestVersion, "ref", "net10.0");
+        var refDir = Path.Combine(latestVersion, "ref", "net11.0");
         if (!Directory.Exists(refDir))
             return;
 

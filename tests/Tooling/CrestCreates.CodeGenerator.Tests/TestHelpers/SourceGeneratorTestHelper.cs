@@ -559,7 +559,7 @@ namespace CrestCreates.Domain.Shared.Attributes
                         if (refDirs.Length > 0)
                         {
                             var latestRef = refDirs.OrderDescending().First();
-                            var dllPath = System.IO.Path.Combine(latestRef, "ref", "net10.0", "Microsoft.AspNetCore.dll");
+                            var dllPath = System.IO.Path.Combine(latestRef, "ref", "net11.0", "Microsoft.AspNetCore.dll");
                             if (System.IO.File.Exists(dllPath))
                             {
                                 references.Add(GetMetadataReference(dllPath));

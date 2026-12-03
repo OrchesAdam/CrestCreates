@@ -179,7 +179,7 @@ dotnet publish samples/LibraryManagement/LibraryManagement.Web -c Release -r win
 
 构建关键点：
 
-- SDK: .NET 10.0.100，`rollForward: latestMinor`，见 `global.json`。
+- SDK: .NET 11.0.100，`rollForward: latestMinor`，见 `global.json`（net11 升级，见 `memory.md` 2026-12-03 条目）。
 - 主解决方案: `CrestCreates.slnx`，是 XML `.slnx`，不是 `.sln`。
 - 分层解决方案在 `solutions/`，`solutions/CrestCreates.All.slnx` 是规范全量方案。
 - 中央包管理: `Directory.Packages.props`。
@@ -191,7 +191,7 @@ dotnet publish samples/LibraryManagement/LibraryManagement.Web -c Release -r win
 Tooling 关键点：
 
 - CodeGenerator: `src/Tooling/CrestCreates.CodeGenerator/`，target `netstandard2.0`。
-- BuildTasks: `src/Tooling/CrestCreates.BuildTasks/`，target `net10.0`。
+- BuildTasks: `src/Tooling/CrestCreates.BuildTasks/`，target `net11.0`。
 - BuildTasks 使用者需 import `src/Tooling/CrestCreates.BuildTasks/CrestCreates.Modules.props`。
 - CodeGenerator 测试中的 Attribute namespace 必须与生成器期望完全匹配。例：CanonicalHash 属性在 `CrestCreates.Metadata.Abstractions.CanonicalHashing`，不是 `CrestCreates.Metadata.Abstractions`。
 - 生成器测试里的属性声明不要使用 `required`，否则 C# 编译器 CS9035 会先于生成器诊断触发。

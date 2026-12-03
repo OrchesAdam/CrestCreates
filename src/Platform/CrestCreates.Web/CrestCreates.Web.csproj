@@ -4,12 +4,17 @@
   <Import Project="../../Tooling/CrestCreates.JsonContracts.BuildTasks/build/CrestCreates.JsonContracts.Build.Repository.targets" />
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>CrestCreates.Web</RootNamespace>
     <AssemblyName>CrestCreates.Web</AssemblyName>
     <OutputType>Library</OutputType>
     <Nullable>enable</Nullable>
     <EnableDefaultContentItems>false</EnableDefaultContentItems>
+    <!-- net11 SDK 的 HotReload browser tools 资产对 Web SDK 库项目也会注入；库不运行，
+         且其 JSModule 资产与消费宿主自身同名资产的 endpoint 在合并期被去重后仍参与
+         JSModules 校验而失败（Microsoft.NET.Sdk.StaticWebAssets.JSModules.targets:233）。
+         宿主仍按自己的 Debug 默认生成 HMR 资产。 -->
+    <EnableHotReloadInRuntimeConfigDevFile>false</EnableHotReloadInRuntimeConfigDevFile>
   </PropertyGroup>
 
   <ItemGroup>

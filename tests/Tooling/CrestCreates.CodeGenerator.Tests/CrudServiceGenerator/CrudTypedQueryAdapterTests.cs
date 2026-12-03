@@ -183,7 +183,7 @@ public class CrudTypedQueryAdapterTests
             }
         }
 
-        referencePaths.AddRange(CrudConsumerFrameworkClosure.AspNetCoreSharedFrameworkAssemblies());
+        referencePaths.AddRange(CrudConsumerFrameworkClosure.SharedFrameworkAssemblies());
         return referencePaths
             .Distinct()
             .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))

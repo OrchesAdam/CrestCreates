@@ -35,7 +35,7 @@ public class JsonContractInputManifestWriterTests
         root.GetProperty("allowedOutputRoot").GetString().Should().NotBeNullOrEmpty();
         root.GetProperty("temporaryDirectory").GetString().Should().NotBeNullOrEmpty();
         root.GetProperty("manifestAccessibility").GetString().Should().Be("Internal");
-        root.GetProperty("targetFramework").GetString().Should().Be("net10.0");
+        root.GetProperty("targetFramework").GetString().Should().Be("net11.0");
         root.GetProperty("taskSemanticVersion").GetString().Should().Be("1.0.0");
         root.GetProperty("taskAssemblyIdentity").GetString().Should().Be("TestAssembly");
     }
@@ -144,7 +144,7 @@ public class JsonContractInputManifestWriterTests
         AllowedOutputRoot = "/tmp/allowed",
         TemporaryDirectory = "/tmp/allowed/tmp",
         ManifestAccessibility = "Internal",
-        TargetFramework = "net10.0",
+        TargetFramework = "net11.0",
         TaskSemanticVersion = "1.0.0",
         TaskAssemblyIdentity = "TestAssembly",
     };

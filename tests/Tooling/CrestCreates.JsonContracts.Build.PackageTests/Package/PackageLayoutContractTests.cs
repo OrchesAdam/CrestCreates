@@ -42,10 +42,10 @@ public class PackageLayoutContractTests(JsonContractBuildFixture fixture) : Json
 
             var taskDlls = files.Where(f => f.StartsWith("tasks/") && f.EndsWith(".dll")).ToList();
             taskDlls.Should().ContainSingle("only one task DLL should be in tasks/");
-            taskDlls[0].Should().Be("tasks/net10.0/CrestCreates.JsonContracts.BuildTasks.dll");
+            taskDlls[0].Should().Be("tasks/net11.0/CrestCreates.JsonContracts.BuildTasks.dll");
 
             var toolDlls = files.Where(f => f.StartsWith("tools/") && f.EndsWith(".dll")).ToList();
-            toolDlls.Should().Contain("tools/net10.0/CrestCreates.JsonContracts.Tool.dll");
+            toolDlls.Should().Contain("tools/net11.0/CrestCreates.JsonContracts.Tool.dll");
 
             var libDlls = files.Where(f => f.StartsWith("lib/")).ToList();
             libDlls.Should().BeEmpty("no lib/ content — this is a build-time-only package");
@@ -155,7 +155,7 @@ public class PackageLeakageContractTests(JsonContractBuildFixture fixture) : Jso
         var result = await BuildAsync(project);
         result.ExitCode.Should().Be(0, result.StandardError + result.StandardOutput);
 
-        var binDir = Path.Combine(project.ProjectDirectory, "bin", "Debug", "net10.0");
+        var binDir = Path.Combine(project.ProjectDirectory, "bin", "Debug", "net11.0");
         if (Directory.Exists(binDir))
         {
             var leakedDlls = Directory.GetFiles(binDir, "*.dll")

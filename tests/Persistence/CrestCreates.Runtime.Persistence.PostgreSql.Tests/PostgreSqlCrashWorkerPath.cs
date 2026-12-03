@@ -16,7 +16,7 @@ internal static class PostgreSqlCrashWorkerPath
             current.FullName,
             "tests/Persistence/CrestCreates.Runtime.Persistence.PostgreSql.CrashWorker/bin",
             configuration,
-            "net10.0",
+            "net11.0",
             "CrestCreates.Runtime.Persistence.PostgreSql.CrashWorker.dll");
     }
 }

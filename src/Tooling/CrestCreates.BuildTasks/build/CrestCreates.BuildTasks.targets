@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <CrestCreatesBuildTasksAssembly Condition="'$(CrestCreatesBuildTasksAssembly)' == ''">$(MSBuildThisFileDirectory)net10.0/CrestCreates.BuildTasks.dll</CrestCreatesBuildTasksAssembly>
+    <CrestCreatesBuildTasksAssembly Condition="'$(CrestCreatesBuildTasksAssembly)' == ''">$(MSBuildThisFileDirectory)net11.0/CrestCreates.BuildTasks.dll</CrestCreatesBuildTasksAssembly>
   </PropertyGroup>
   <Import Project="$(MSBuildThisFileDirectory)CrestCreates.Modules.props" />
   <Target Name="CleanModuleManifests" AfterTargets="Clean" DependsOnTargets="InitializeCrestCreatesBuildTaskPaths">

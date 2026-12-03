@@ -150,15 +150,15 @@ public class CrudBuildLifecycleTests
         await using var p = await Project.Create(external: true);
         await p.UseBinaryReferences(package: false);
         var xml = await System.IO.File.ReadAllTextAsync(p.File);
-        await System.IO.File.WriteAllTextAsync(p.File, xml.Replace("<TargetFramework>net10.0</TargetFramework>",
-            "<TargetFramework></TargetFramework><TargetFrameworks>net10.0;net10.0-windows</TargetFrameworks><EnableWindowsTargeting>true</EnableWindowsTargeting>"));
+        await System.IO.File.WriteAllTextAsync(p.File, xml.Replace("<TargetFramework>net11.0</TargetFramework>",
+            "<TargetFramework></TargetFramework><TargetFrameworks>net11.0;net11.0-windows</TargetFrameworks><EnableWindowsTargeting>true</EnableWindowsTargeting>"));
         (await p.Build()).Success();
         var first = p.Read("CrestCreates.Crud.inputs.json");
-        var windows = System.IO.File.ReadAllText(Path.Combine(p.Directory, "obj", "Debug", "net10.0-windows", "CrestCreates.Crud.inputs.json"));
-        first.Should().Contain("net10.0");
-        windows.Should().Contain("net10.0-windows");
-        (await p.Build("-f", "net10.0", "-r", "linux-x64", "--self-contained", "false")).Success();
-        (await p.Build("-f", "net10.0", "-r", "linux-arm64", "--self-contained", "false")).Success();
+        var windows = System.IO.File.ReadAllText(Path.Combine(p.Directory, "obj", "Debug", "net11.0-windows", "CrestCreates.Crud.inputs.json"));
+        first.Should().Contain("net11.0");
+        windows.Should().Contain("net11.0-windows");
+        (await p.Build("-f", "net11.0", "-r", "linux-x64", "--self-contained", "false")).Success();
+        (await p.Build("-f", "net11.0", "-r", "linux-arm64", "--self-contained", "false")).Success();
         foreach (var rid in new[] { "linux-x64", "linux-arm64" })
             System.IO.File.ReadAllText(Path.Combine(p.Intermediate, rid, "CrestCreates.Crud.inputs.json"))
                 .Should().Contain("\"runtimeIdentifier\":\"" + rid + "\"");
@@ -215,7 +215,7 @@ public class CrudBuildLifecycleTests
         public string Directory {get; private init;} = "";
         private bool _restoreCurrent;
         public string File => Path.Combine(Directory, "Probe.csproj");
-        public string Intermediate => Path.Combine(Directory, "obj", "Debug", "net10.0");
+        public string Intermediate => Path.Combine(Directory, "obj", "Debug", "net11.0");
         public string Artifact(string name) => Path.Combine(Intermediate, name);
         public string Read(string name) => System.IO.File.ReadAllText(Artifact(name));
         public DateTime Time(string name) => System.IO.File.GetLastWriteTimeUtc(Artifact(name));
@@ -241,7 +241,7 @@ public class CrudBuildLifecycleTests
             System.IO.File.Copy(typeof(CrudServiceSourceGenerator).Assembly.Location, Path.Combine(lib, "CrestCreates.CodeGenerator.dll"), true);
             var xml = """
                 <Project Sdk="Microsoft.NET.Sdk">
-                  <PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
+                  <PropertyGroup><TargetFramework>net11.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
                     <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
                     <CompilerGeneratedFilesOutputPath>obj/$(Configuration)/$(TargetFramework)/source-generators</CompilerGeneratedFilesOutputPath>
                     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>

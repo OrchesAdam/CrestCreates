@@ -32,7 +32,7 @@ public sealed class HelpdeskTenantTargetBackfill
         await using var transaction = ownsTransaction
             ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
             : null;
-        await _dbContext.Database.ExecuteSqlInterpolatedAsync(
+        await _dbContext.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock(hashtext({"Helpdesk.TenantDatabaseTargets.V1"}))", cancellationToken);
         var tenants = await _dbContext.Tenants
             .IgnoreQueryFilters()

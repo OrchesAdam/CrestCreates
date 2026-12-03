@@ -57,7 +57,7 @@ public partial class ModuleManifestTests
         var host = CreateProject("Host", import, middle);
         var first = await RunBuild(host, packaged ? "package-first" : "source-first");
         first.ExitCode.Should().Be(0, first.Log);
-        var leafManifest = Path.Combine(Path.GetDirectoryName(leaf)!, "custom-obj/Release/special/net10.0/ModuleManifest.json");
+        var leafManifest = Path.Combine(Path.GetDirectoryName(leaf)!, "custom-obj/Release/special/net11.0/ModuleManifest.json");
         File.Exists(leafManifest).Should().BeTrue();
         var leafModules = JsonSerializer.Deserialize<List<CollectModuleManifests.ModuleManifest>>(File.ReadAllText(leafManifest))!;
         leafModules.Select(m => m.FullName).Should().Equal("Fixture.Dep", "Fixture.First", "Fixture.NestedModules.Dep");
@@ -65,7 +65,7 @@ public partial class ModuleManifestTests
         firstModule.DependsOn.Should().Equal("Fixture.Dep");
         firstModule.Order.Should().Be(-2);
         firstModule.AutoRegisterServices.Should().BeFalse();
-        var hostObj = Path.Combine(Path.GetDirectoryName(host)!, "custom-obj/Release/special/net10.0");
+        var hostObj = Path.Combine(Path.GetDirectoryName(host)!, "custom-obj/Release/special/net11.0");
         var aggregate = Path.Combine(hostObj, "AggregatedModuleManifest.json");
         JsonSerializer.Deserialize<List<CollectModuleManifests.ModuleManifest>>(File.ReadAllText(aggregate))!.Select(m => m.FullName)
             .Should().Equal("Fixture.Dep", "Fixture.First", "Fixture.NestedModules.Dep");
@@ -163,7 +163,7 @@ public partial class ModuleManifestTests
                 <Project Sdk="Microsoft.NET.Sdk">
                   {(packaged && targets != null ? $"<Import Project=\"{SecurityElement.Escape(Path.Combine(Path.GetDirectoryName(targets)!, "CrestCreates.BuildTasks.props"))}\" />" : "")}
                   <PropertyGroup>
-                    <TargetFramework>net10.0</TargetFramework>
+                    <TargetFramework>net11.0</TargetFramework>
                     <CrestCreatesBuildTasksAssembly>{SecurityElement.Escape(typeof(ScanModulesFromSource).Assembly.Location)}</CrestCreatesBuildTasksAssembly>
                   </PropertyGroup>
                   <ItemGroup>
@@ -191,7 +191,7 @@ public partial class ModuleManifestTests
         File.WriteAllText(project, $"""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
-                <TargetFramework>net10.0</TargetFramework>
+                <TargetFramework>net11.0</TargetFramework>
                 <CrestCreatesBuildTasksAssembly>{SecurityElement.Escape(typeof(ScanModulesFromSource).Assembly.Location)}</CrestCreatesBuildTasksAssembly>
               </PropertyGroup>
               <Import Project="{SecurityElement.Escape(import)}" />
@@ -202,7 +202,7 @@ public partial class ModuleManifestTests
         var result = await RunBuild(project, "plain-no-runtime");
 
         result.ExitCode.Should().Be(0, result.Log);
-        var initializer = Path.Combine(directory, "obj/Release/net10.0/ModuleAutoInitializer.g.cs");
+        var initializer = Path.Combine(directory, "obj/Release/net11.0/ModuleAutoInitializer.g.cs");
         var code = File.ReadAllText(initializer);
         code.Should().Contain("RegisterAllModules").And.NotContain("IServiceCollection")
             .And.NotContain("ModuleDiagnosticsStore").And.NotContain("IHost");

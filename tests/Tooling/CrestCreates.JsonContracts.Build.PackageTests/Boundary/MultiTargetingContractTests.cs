@@ -32,7 +32,7 @@ public class MultiTargetingContractTests : JsonContractContractTestBase
     {
         var spec = new ConsumerSpec("Repository", [s_surfaceContext, s_serviceInterface])
         {
-            TargetFramework = "net10.0;net10.0-windows"
+            TargetFramework = "net11.0;net11.0-windows"
         };
         var project = await CreateRepositoryConsumerAsync(spec);
 
@@ -40,8 +40,8 @@ public class MultiTargetingContractTests : JsonContractContractTestBase
         build.ExitCode.Should().Be(0, build.StandardError);
 
         var objDir = Path.Combine(project.ProjectDirectory, "obj", "Debug");
-        var net10Generated = Path.Combine(objDir, "net10.0", "CrestCreates.JsonContracts.g.cs");
-        var windowsGenerated = Path.Combine(objDir, "net10.0-windows", "CrestCreates.JsonContracts.g.cs");
+        var net10Generated = Path.Combine(objDir, "net11.0", "CrestCreates.JsonContracts.g.cs");
+        var windowsGenerated = Path.Combine(objDir, "net11.0-windows", "CrestCreates.JsonContracts.g.cs");
         File.Exists(net10Generated).Should().BeTrue();
         File.Exists(windowsGenerated).Should().BeTrue();
         Path.GetFullPath(net10Generated).Should().NotBe(Path.GetFullPath(windowsGenerated));
@@ -56,7 +56,7 @@ public class MultiTargetingContractTests : JsonContractContractTestBase
         var debugBuild = await BuildAsync(project);
         debugBuild.ExitCode.Should().Be(0, debugBuild.StandardError);
 
-        var debugGenerated = Path.Combine(project.ProjectDirectory, "obj", "Debug", "net10.0", "CrestCreates.JsonContracts.g.cs");
+        var debugGenerated = Path.Combine(project.ProjectDirectory, "obj", "Debug", "net11.0", "CrestCreates.JsonContracts.g.cs");
         File.Exists(debugGenerated).Should().BeTrue();
 
         var releaseBuild = await DotNetProcess.RunAsync(
@@ -65,7 +65,7 @@ public class MultiTargetingContractTests : JsonContractContractTestBase
             timeout: TimeSpan.FromMinutes(2));
         releaseBuild.ExitCode.Should().Be(0, releaseBuild.StandardError);
 
-        var releaseGenerated = Path.Combine(project.ProjectDirectory, "obj", "Release", "net10.0", "CrestCreates.JsonContracts.g.cs");
+        var releaseGenerated = Path.Combine(project.ProjectDirectory, "obj", "Release", "net11.0", "CrestCreates.JsonContracts.g.cs");
         File.Exists(releaseGenerated).Should().BeTrue();
 
         if (File.Exists(debugGenerated) && File.Exists(releaseGenerated))

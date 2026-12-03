@@ -787,7 +787,7 @@ public class TenantIdentityArchitectureTests
                 """
                 <Project Sdk="Microsoft.NET.Sdk">
                   <PropertyGroup>
-                    <TargetFramework>net10.0</TargetFramework>
+                    <TargetFramework>net11.0</TargetFramework>
                     <Nullable>enable</Nullable>
                   </PropertyGroup>
                   <ItemGroup>
@@ -898,7 +898,7 @@ public class TenantIdentityArchitectureTests
                 """
                 <Project Sdk="Microsoft.NET.Sdk">
                   <PropertyGroup>
-                    <TargetFramework>net10.0</TargetFramework>
+                    <TargetFramework>net11.0</TargetFramework>
                     <Nullable>enable</Nullable>
                   </PropertyGroup>
                   <ItemGroup>
@@ -983,7 +983,7 @@ public class TenantIdentityArchitectureTests
                     $"""
                     <Project Sdk="Microsoft.NET.Sdk">
                       <PropertyGroup>
-                        <TargetFramework>net10.0</TargetFramework>
+                        <TargetFramework>net11.0</TargetFramework>
                         <Nullable>enable</Nullable>
                         <ReviewShared>../Shared</ReviewShared>
                       </PropertyGroup>
@@ -1045,7 +1045,7 @@ public class TenantIdentityArchitectureTests
             var projectFile = Path.Combine(projectDirectory, "Proj.csproj");
             File.WriteAllText(
                 projectFile,
-                "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>");
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>");
             File.WriteAllText(Path.Combine(projectDirectory, "Owned.cs"), "namespace Sample { public sealed class Owned { } }");
 
             // A Directory.Build.targets in an intermediate directory is auto-imported by MSBuild too.
@@ -1105,7 +1105,7 @@ public class TenantIdentityArchitectureTests
                     projectFile,
                     $"""
                     <Project Sdk="Microsoft.NET.Sdk">
-                      <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+                      <PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup>
                       <ItemGroup>{items}</ItemGroup>
                     </Project>
                     """);
@@ -1158,7 +1158,7 @@ public class TenantIdentityArchitectureTests
                     projectFile,
                     $"""
                     <Project Sdk="Microsoft.NET.Sdk">
-                      <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+                      <PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup>
                       <ItemGroup>{items}</ItemGroup>
                     </Project>
                     """);
@@ -1215,7 +1215,7 @@ public class TenantIdentityArchitectureTests
                 var projectFile = Path.Combine(projectDirectory, "Sample.csproj");
                 File.WriteAllText(
                     projectFile,
-                    "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>"
+                    "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup>"
                     + "<Import Project=\"Depth1.props\" /></Project>");
                 File.WriteAllText(Path.Combine(projectDirectory, "Owned.cs"), "namespace Sample { public sealed class Owned { } }");
 
@@ -1244,7 +1244,7 @@ public class TenantIdentityArchitectureTests
         // must never be treated as "no sensitive inputs".
         var root = Path.Combine(Path.GetTempPath(), $"issue131-evalfail-{Guid.NewGuid():N}");
         var projectDirectory = Path.Combine(root, "Sample");
-        var binDirectory = Path.Combine(projectDirectory, "bin", "Debug", "net10.0");
+        var binDirectory = Path.Combine(projectDirectory, "bin", "Debug", "net11.0");
         Directory.CreateDirectory(binDirectory);
         try
         {
@@ -1254,7 +1254,7 @@ public class TenantIdentityArchitectureTests
                 """
                 <Project Sdk="Microsoft.NET.Sdk">
                   <PropertyGroup>
-                    <TargetFramework>net10.0</TargetFramework>
+                    <TargetFramework>net11.0</TargetFramework>
                     <Nullable>enable</Nullable>
                   </PropertyGroup>
                   <Target Name="SimulateBrokenEvaluation" BeforeTargets="AddImplicitDefineConstants">

@@ -168,7 +168,11 @@ public sealed class KafkaSettlementTests : KafkaIntegrationTestBase
             using var registration = failed.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(() => stopped.TrySetResult());
             await failed.StartAsync();
             await stopped.Task.WaitAsync(TimeSpan.FromSeconds(30));
-            await failed.StopAsync();
+            // .NET 11 Host.StopAsync surfaces the faulted background service's exception to its
+            // caller; the consumer rethrows after StopApplication so restart-required is explicit.
+            var stopFailure = await Record.ExceptionAsync(() => failed.StopAsync());
+            var produceFailure = Assert.IsType<ProduceException<string, byte[]>>(stopFailure);
+            Assert.Equal(ErrorCode.MsgSizeTooLarge, produceFailure.Error.Code);
             using var observer = Observer(group);
             var committed = observer.Committed(new[] { new TopicPartition(topic, 0) }, TimeSpan.FromSeconds(5)).Single().Offset;
             Assert.Equal(Offset.Unset, committed);
