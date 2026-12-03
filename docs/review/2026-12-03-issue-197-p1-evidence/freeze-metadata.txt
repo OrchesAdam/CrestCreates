@@ -1,0 +1,51 @@
+# Issue 197 P1 冻结元数据（2026-12-03，linux-x64）
+
+## fork 引用
+remote            git@github.com:OrchesAdam/PalORM.git
+P1 分支           crest/p1-managed-session
+P1 head           b711b19801600658fdcd3d71041e3b2409467c9e
+基线（G0 冻结）   f311974924febc56ca31df6a29b11dfe6b6ab76b（分支 crest/freeze-7.1.0-crest.1，tag crest/7.1.0-crest.1）
+上游基线          6360a997
+
+## P1 提交
+0eebacd1  test: 重录生成快照基线为 crest.1 包身份（22 个 .snap 仅版本行 7.1.0 → 7.1.0-crest.1）
+b711b198  feat: 受管会话最小公共 seam 与禁降级守卫（P1，CrestCreates#197）
+
+diffstat（f3119749..b711b198）：35 files changed, 1010 insertions(+), 33 deletions(-)
+  新增源文件     src/PalORM.Core/DataSession.Managed.cs、src/PalORM.Core/ManagedSessionLease.cs
+  修改源文件     DataSession.cs、DataSession.Transactions.cs、SessionOperationState.cs
+  新增夹具       test/PalORM.Integration.Tests/ManagedSessionContractTests.cs（11 场景）
+                 test/PalORM.Integration.Tests/FaultInjection/ManagedSessionPostgreSqlFaultTests.cs（3 场景）
+  原生门禁扩展   test/PalORM.AotTest.Pg/Program.cs（受管借入/回滚 + 后端终止两场景）
+  守卫与地板     test/PalORM.Core.Tests/PoolResetCompletenessTests.cs、bench/baselines/test-counts.json、
+                 docs/ 三处 [Test] 声明（1718 → 1732）
+
+## 包身份
+G0 冻结包 CrestCreates.PalORM.* 7.1.0-crest.1 不变：P1 只改源码 seam 与测试，
+未重打包、未改版本、未动 PackageProjectUrl；P1 评审合入前不产生新 tag。
+
+## 工具链与环境
+SDK               11.0.100（~/.dotnet，global.json rollForward latestMinor）
+运行时            .NET 11.0.0
+TUnit             1.87.12
+OS                Fedora Linux 45（x64）
+PostgreSQL        16.16（alpine/musl，专属容器 cc-197-pg，loopback 38645，Pooling=false）
+MySQL             专属容器 cc-197-mysql（loopback 3306，外部库回归用）
+Npgsql            11.0.0（Directory.Packages.props 中央钉版）
+
+## 本轮验证命令（串行，一次一个套件）
+dotnet run --project test/PalORM.Core.Tests -c Debug
+dotnet run --project test/PalORM.SourceGen.Tests -c Debug
+PALORM_PG_CONNECTION='Host=127.0.0.1;Port=38645;Username=postgres;Database=palorm;Pooling=false' \
+PALORM_MYSQL_CONNECTION='Server=127.0.0.1;Port=3306;User=root;Database=palorm' \
+  dotnet run --project test/PalORM.Integration.Tests -c Debug
+dotnet run --project test/PalORM.Integration.Tests -c Debug --no-build -- \
+  --treenode-filter "/*/*/ManagedSessionContractTests/*"
+dotnet run --project test/PalORM.Integration.Tests -c Debug --no-build -- \
+  --treenode-filter "/*/*/ManagedSessionPostgreSqlFaultTests/*"
+dotnet publish test/PalORM.AotTest.Pg -c Release -r linux-x64 --self-contained true \
+  -p:PublishAot=true -p:PublishTrimmed=true -p:JsonSerializerIsReflectionEnabledByDefault=false \
+  -o artifacts/aot/postgresql-p1evidence
+PALORM_PG_CONNECTION=... ./artifacts/aot/postgresql-p1evidence/PalORM.AotTest.Pg（原生产物直接运行）
+dotnet run scripts/assert-test-counts.cs [--families] <project> <report.json>
+dotnet run scripts/doc-consistency-check.cs
