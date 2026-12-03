@@ -21,7 +21,6 @@
     <PackageReference Include="FluentAssertions" />
     <PackageReference Include="Microsoft.Extensions.Caching.Memory" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
-    <PackageReference Include="DependencyInjection.StaticAccessor.Hosting" />
     <PackageReference Include="Rougamo.Fody" />
   </ItemGroup>
 

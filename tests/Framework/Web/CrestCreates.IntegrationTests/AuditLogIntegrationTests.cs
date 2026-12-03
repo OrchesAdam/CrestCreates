@@ -366,7 +366,9 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         var ledger = new ArApLedger(Guid.NewGuid(), ArApDirection.Payable, "Test", Guid.NewGuid(), Guid.NewGuid(), 100m, tenant);
         db.ArApLedgers.Add(ledger);
         await db.SaveChangesAsync();
-        using var identityScope = AuthenticateScope(scope.ServiceProvider, tenant);
+        using var principalScope = Authenticate(scope.ServiceProvider, _factory.SuperAdminUserId, tenant);
+        using var frameScope = scope.ServiceProvider.GetRequiredService<IExecutionFrameAccessor>()
+            .Change(await ResolveTestFrameAsync(scope.ServiceProvider));
         var bom = new Bom(Guid.NewGuid(), material.Id, "test", tenant);
         bom.ReplaceLines([new BomLine(Guid.NewGuid(), bom.Id, material.Id, 1m, 1, tenant)]);
         bom.Activate();
@@ -440,7 +442,9 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         await using var scope = _factory.Services.CreateAsyncScope();
         var tenant = await scope.ServiceProvider.GetRequiredService<ITenantProvider>().GetTenantAsync(_factory.HostTenantId.ToString());
         using var tenantScope = scope.ServiceProvider.GetRequiredService<ICurrentTenant>().Change(tenant);
-        using var identityScope = AuthenticateScope(scope.ServiceProvider, _factory.HostTenantId);
+        using var principalScope = Authenticate(scope.ServiceProvider, _factory.SuperAdminUserId, _factory.HostTenantId);
+        using var frameScope = scope.ServiceProvider.GetRequiredService<IExecutionFrameAccessor>()
+            .Change(await ResolveTestFrameAsync(scope.ServiceProvider));
         try
         {
             await scope.ServiceProvider.GetRequiredService<IArApLedgerAppService>().SettleAsync(ledgerId,
@@ -484,7 +488,9 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
             location.Id, 3m, 5m, tenant)]);
         db.GoodsReceipts.Add(receipt);
         await db.SaveChangesAsync();
-        using var identityScope = AuthenticateScope(scope.ServiceProvider, tenant);
+        using var principalScope = Authenticate(scope.ServiceProvider, _factory.SuperAdminUserId, tenant);
+        using var frameScope = scope.ServiceProvider.GetRequiredService<IExecutionFrameAccessor>()
+            .Change(await ResolveTestFrameAsync(scope.ServiceProvider));
         var service = scope.ServiceProvider.GetRequiredService<IGoodsReceiptAppService>();
         var tenantContext = scope.ServiceProvider.GetRequiredService<ICurrentTenant>();
         using var tenantScope = tenantContext.Change(await scope.ServiceProvider.GetRequiredService<ITenantProvider>().GetTenantAsync(tenantId));
@@ -921,10 +927,24 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         await uow.CompleteAsync(cancellationToken);
     }
 
-    private static IDisposable AuthenticateScope(IServiceProvider services, Guid tenantId)
+    private static IDisposable Authenticate(IServiceProvider services, Guid userId, Guid tenantId)
         => services.GetRequiredService<ICurrentPrincipalAccessor>().Change(new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
-                new Claim("tenantid", tenantId.ToString()), new Claim("is_super_admin", "true")], "erp-test")));
+            [new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                new Claim("tenantid", tenantId.ToString())], "erp-test")));
+
+    // The frame must be changed in the caller's execution context (AsyncLocal changes inside an
+    // async helper do not flow back to the caller), so resolve and set it at the call site.
+    private static async Task<ExecutionFrame> ResolveTestFrameAsync(IServiceProvider services)
+    {
+        var resolution = await services.GetRequiredService<IExecutionFrameResolver>()
+            .ResolveAsync(ExecutionFrameResolutionContext.Default);
+        if (!resolution.Succeeded)
+        {
+            throw new InvalidOperationException($"Test identity admission failed: {resolution.Rejection}");
+        }
+
+        return resolution.Frame!;
+    }
 
     private HttpClient CreateTenantClient(string tenantId)
     {

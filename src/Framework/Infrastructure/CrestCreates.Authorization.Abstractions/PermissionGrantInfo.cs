@@ -1,12 +1,18 @@
+using System;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Shared.Permissions;
 
 namespace CrestCreates.Authorization.Abstractions;
 
 public sealed class PermissionGrantInfo
 {
-    public string PermissionName { get; init; } = string.Empty;
-    public PermissionGrantProviderType ProviderType { get; init; }
-    public string ProviderKey { get; init; } = string.Empty;
+    public PermissionName PermissionName { get; init; }
+    public SubjectRef Subject { get; init; }
     public PermissionGrantScope Scope { get; init; }
-    public string? TenantId { get; init; }
+    public TenantId? TenantId { get; init; }
+
+    /// <summary>
+    /// Optional UTC expiry. A grant past its expiry is not evaluated.
+    /// </summary>
+    public DateTime? ExpiresAt { get; init; }
 }

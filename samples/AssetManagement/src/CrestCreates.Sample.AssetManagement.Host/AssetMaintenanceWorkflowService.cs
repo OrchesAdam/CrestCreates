@@ -442,6 +442,7 @@ public sealed partial class AssetMaintenanceDecisionConsumer : CrestCreates.Runt
     private readonly ICapabilityDispatcher _dispatcher;
     private readonly AssetExecutionIdentity _identity;
     private readonly ICurrentPrincipalAccessor _principalAccessor;
+    private readonly AssetExecutionFrameScope _frameScope;
     private readonly ILogger<AssetMaintenanceDecisionConsumer> _logger;
 
     public AssetMaintenanceDecisionConsumer(
@@ -452,6 +453,7 @@ public sealed partial class AssetMaintenanceDecisionConsumer : CrestCreates.Runt
         ICapabilityDispatcher dispatcher,
         AssetExecutionIdentity identity,
         ICurrentPrincipalAccessor principalAccessor,
+        AssetExecutionFrameScope frameScope,
         ILogger<AssetMaintenanceDecisionConsumer> logger)
     {
         _tasks = tasks;
@@ -461,6 +463,7 @@ public sealed partial class AssetMaintenanceDecisionConsumer : CrestCreates.Runt
         _dispatcher = dispatcher;
         _identity = identity;
         _principalAccessor = principalAccessor;
+        _frameScope = frameScope;
         _logger = logger;
     }
 
@@ -560,19 +563,26 @@ public sealed partial class AssetMaintenanceDecisionConsumer : CrestCreates.Runt
             fact.RequesterId);
         var principal = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, fact.ApproverId), new Claim(ClaimTypes.Role, executionRole) }, "outbox"));
         using var principalScope = _principalAccessor.Change(principal);
-        _logger.LogInformation("Dispatching asset maintenance decision for {AssetId} as {ApproverId}.", fact.AssetId, fact.ApproverId);
-        var result = await _dispatcher.DispatchAsync(AssetContractIds.ApplyMaintenanceCapability, InvocationSource.HumanTask, command, ctx =>
+        // Outbox delivery runs outside the HTTP pipeline; the durable decision dispatch needs the
+        // same admission frame the middleware would publish for this identity. The dispatch runs
+        // inside the scope: an AsyncLocal frame published by a helper never flows back upward.
+        var result = await _frameScope.RunAsync(async () =>
         {
-            ctx.InputJson = System.Text.Json.JsonSerializer.SerializeToElement(
-                command.Decision,
-                AssetJsonContext.Default.MaintenanceDecisionInput);
-            ctx.TenantId = task.TenantId;
-            ctx.UserId = fact.ApproverId;
-            ctx.Principal = principal;
+            _logger.LogInformation("Dispatching asset maintenance decision for {AssetId} as {ApproverId}.", fact.AssetId, fact.ApproverId);
+            var dispatch = await _dispatcher.DispatchAsync(AssetContractIds.ApplyMaintenanceCapability, InvocationSource.HumanTask, command, ctx =>
+            {
+                ctx.InputJson = System.Text.Json.JsonSerializer.SerializeToElement(
+                    command.Decision,
+                    AssetJsonContext.Default.MaintenanceDecisionInput);
+                ctx.TenantId = task.TenantId;
+                ctx.UserId = fact.ApproverId;
+                ctx.Principal = principal;
+            }, ct);
+            _logger.LogInformation("Asset maintenance decision dispatch completed for {AssetId}: {Status} {ErrorCode}.", fact.AssetId, dispatch.Status, dispatch.ErrorCode);
+            if (!dispatch.IsSuccess)
+                _logger.LogWarning("Maintenance decision capability failed with {ErrorCode}: {ErrorMessage}.", dispatch.ErrorCode, dispatch.ErrorMessage);
+            return dispatch;
         }, ct);
-        _logger.LogInformation("Asset maintenance decision dispatch completed for {AssetId}: {Status} {ErrorCode}.", fact.AssetId, result.Status, result.ErrorCode);
-        if (!result.IsSuccess)
-            _logger.LogWarning("Maintenance decision capability failed with {ErrorCode}: {ErrorMessage}.", result.ErrorCode, result.ErrorMessage);
         return result.IsSuccess
             ? CrestCreates.Runtime.Delivery.Abstractions.Handlers.OutboxRequiredConsumerResult.Accepted()
             : CrestCreates.Runtime.Delivery.Abstractions.Handlers.OutboxRequiredConsumerResult.Conflict(result.ErrorCode ?? "ASSET_MAINTENANCE_FAILED", "Maintenance decision could not be applied.");

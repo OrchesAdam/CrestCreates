@@ -8,34 +8,38 @@ namespace CrestCreates.Authorization;
 public class CurrentUser : ICurrentUser
 {
     private readonly ICurrentPrincipalAccessor _principalAccessor;
+    private readonly IExecutionFrameAccessor _frameAccessor;
     private IReadOnlyList<Guid>? _organizationIds;
 
-    public CurrentUser(ICurrentPrincipalAccessor principalAccessor)
+    public CurrentUser(ICurrentPrincipalAccessor principalAccessor, IExecutionFrameAccessor frameAccessor)
     {
         _principalAccessor = principalAccessor;
+        _frameAccessor = frameAccessor;
     }
 
-    public string Id => FirstNonEmptyClaimValue(
-        ClaimTypes.NameIdentifier,
-        "sub",
-        "uid");
+    public string Id => _frameAccessor.Frame is { } frame
+        ? frame.SubjectId?.Value ?? string.Empty
+        : FirstNonEmptyClaimValue(ClaimTypes.NameIdentifier, "sub", "uid");
 
     public string UserName => FirstNonEmptyClaimValue(
         ClaimTypes.Name,
         "preferred_username",
         "name");
 
-    public bool IsAuthenticated => _principalAccessor.Principal?.Identity?.IsAuthenticated ?? false;
+    public bool IsAuthenticated
+        => _frameAccessor.Frame?.IsAuthenticated ?? (_principalAccessor.Principal?.Identity?.IsAuthenticated ?? false);
 
-    public string TenantId => FirstNonEmptyClaimValue(
-        "tenantid",
-        "tenant_id",
-        "TenantId");
+    public string TenantId => _frameAccessor.Frame is { } frame
+        ? frame.SubjectTenantId?.Value ?? string.Empty
+        : FirstNonEmptyClaimValue("tenantid", "tenant_id", "TenantId");
 
     public string[] Roles
     {
         get
         {
+            if (_frameAccessor.Frame is { } frame)
+                return frame.RoleNames.ToArray();
+
             var roles = FindClaimValues(ClaimTypes.Role);
             if (roles.Length > 0)
                 return roles;
@@ -102,7 +106,12 @@ public class CurrentUser : ICurrentUser
         }
     }
 
+    // The admission frame carries the directory identity fact. The claim remains only for
+    // rework-period non-HTTP callers that have no frame yet; it never defines admission.
     public bool IsSuperAdmin
+        => _frameAccessor.Frame?.IsSuperAdmin ?? ClaimSuperAdmin;
+
+    private bool ClaimSuperAdmin
     {
         get
         {
@@ -136,7 +145,9 @@ public class CurrentUser : ICurrentUser
 
     public bool IsInRole(string roleName)
     {
-        return _principalAccessor.Principal?.IsInRole(roleName) ?? false;
+        return _frameAccessor.Frame is { } frame
+            ? frame.RoleNames.Contains(roleName, StringComparer.Ordinal)
+            : _principalAccessor.Principal?.IsInRole(roleName) ?? false;
     }
 
     public bool IsInOrganization(Guid orgId)

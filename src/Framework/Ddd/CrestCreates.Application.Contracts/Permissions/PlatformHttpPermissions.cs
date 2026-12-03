@@ -23,6 +23,12 @@ public static class PlatformHttpPermissions
         public const string Manage = "PermissionManagement.Manage";
     }
 
+    public static class ResourceAcls
+    {
+        public const string Read = "PermissionManagement.Read";
+        public const string Manage = "PermissionManagement.Manage";
+    }
+
     public static class Settings
     {
         public const string Read = "SettingManagement.Read";

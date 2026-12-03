@@ -5,7 +5,7 @@ namespace CrestCreates.Authorization.Abstractions;
 public class PermissionGroupDefinition
 {
     public string Name { get; }
-    public string DisplayName { get; set; }
+    public string DisplayName { get; internal set; }
     public List<PermissionDefinition> Permissions { get; }
 
     public PermissionGroupDefinition(string name, string? displayName = null)
@@ -19,9 +19,9 @@ public class PermissionGroupDefinition
         string name,
         string? displayName = null,
         string? description = null,
-        bool isEnabledByDefault = false)
+        PermissionAssignableScopes assignableScopes = PermissionAssignableScopes.Both)
     {
-        var permission = new PermissionDefinition(name, displayName, description, isEnabledByDefault)
+        var permission = new PermissionDefinition(name, displayName, description, assignableScopes)
         {
             GroupName = this.Name
         };

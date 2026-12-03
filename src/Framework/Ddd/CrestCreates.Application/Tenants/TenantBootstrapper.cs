@@ -6,13 +6,16 @@ using CrestCreates.Security.Abstractions;
 using CrestCreates.MultiTenancy;
 using CrestCreates.Domain.Permission;
 using CrestCreates.Domain.Repositories.Permission;
-using CrestCreates.Domain.Shared.Permissions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace CrestCreates.Application.Tenants;
 
+/// <summary>
+/// Tenant bootstrap creates the tenant admin as a plain subject. Superadmin is a host-bootstrap
+/// directory fact only; tenant admins reach permissions exclusively through explicit grants.
+/// </summary>
 public class TenantBootstrapper : ITenantDataSeedContributor
 {
     private readonly IServiceProvider _serviceProvider;
@@ -41,7 +44,6 @@ public class TenantBootstrapper : ITenantDataSeedContributor
             using var scope = _serviceProvider.CreateScope();
             await BootstrapAdminUserAsync(scope, context, cancellationToken);
             await BootstrapDefaultRoleAsync(scope, context, cancellationToken);
-            await BootstrapBasicPermissionsAsync(scope, context, cancellationToken);
 
             return TenantSeedResult.Succeeded();
         }
@@ -71,7 +73,6 @@ public class TenantBootstrapper : ITenantDataSeedContributor
         var adminUser = new User(Guid.NewGuid(), _options.DefaultAdminUserName, adminEmail, context.TenantId.ToString())
         {
             IsActive = true,
-            IsSuperAdmin = true,
             PasswordHash = hashedPassword
         };
 
@@ -97,31 +98,5 @@ public class TenantBootstrapper : ITenantDataSeedContributor
 
         await roleRepository.InsertAsync(role, cancellationToken);
         _logger.LogDebug("租户 {TenantName} 创建默认角色 {RoleName}", context.TenantName, role.Name);
-    }
-
-    private async Task BootstrapBasicPermissionsAsync(IServiceScope scope, TenantInitializationContext context, CancellationToken cancellationToken)
-    {
-        var permissionGrantRepository = scope.ServiceProvider.GetRequiredService<IPermissionGrantRepository>();
-        foreach (var permissionName in _options.BasicPermissions)
-        {
-            // Idempotent: skip if permission grant already exists
-            var existing = await permissionGrantRepository.FindAsync(
-                permissionName, PermissionGrantProviderType.Role, _options.DefaultRoleName,
-                PermissionGrantScope.Tenant, context.TenantId.ToString(), cancellationToken);
-            if (existing is not null)
-                continue;
-
-            var grant = new PermissionGrant(
-                Guid.NewGuid(),
-                permissionName,
-                PermissionGrantProviderType.Role,
-                _options.DefaultRoleName,
-                PermissionGrantScope.Tenant,
-                context.TenantId.ToString());
-
-            await permissionGrantRepository.InsertAsync(grant, cancellationToken);
-        }
-
-        _logger.LogDebug("租户 {TenantName} 授予 {Count} 个基础权限", context.TenantName, _options.BasicPermissions.Length);
     }
 }

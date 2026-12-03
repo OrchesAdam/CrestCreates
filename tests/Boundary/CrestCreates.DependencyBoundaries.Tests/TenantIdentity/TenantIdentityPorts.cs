@@ -43,6 +43,7 @@ internal static class TenantIdentityPorts
     public const string CacheKeyContributorType = "CrestCreates.Caching.TenantCacheKeyContributor";
     public const string MultiTenantEntityType = "CrestCreates.DataFilter.Entities.IMultiTenant";
     public const string TenantEntityType = "CrestCreates.Domain.Permission.Tenant";
+    public const string TenantIdType = "CrestCreates.Domain.Shared.Permissions.TenantId";
     public const string ClaimType = "System.Security.Claims.Claim";
 
     public static readonly string[] TenantClaimTypes = ["tenantid", "tenant_id"];
@@ -59,6 +60,12 @@ internal static class TenantIdentityPorts
         new(CacheKeyContributorType, "GetTenantCacheKey", 0, TenantIdentityRule.TI002, "TenantCacheKeyContributor.GetTenantCacheKey(tenantId, ..)"),
         new(CacheKeyContributorType, "GetPermissionCacheKey", 0, TenantIdentityRule.TI002, "TenantCacheKeyContributor.GetPermissionCacheKey(tenantId, ..)"),
         new(CacheKeyContributorType, "GetAuthorizationCacheKey", 0, TenantIdentityRule.TI002, "TenantCacheKeyContributor.GetAuthorizationCacheKey(tenantId, ..)"),
+
+        // The identity factory's parameter is named 'value' and the type is a struct, so neither the generic
+        // parameter-name net nor the ITenantInfo constructor rule observes it; both comparisons that build
+        // TenantId.From(..) on each side (tenant boundary middleware) and direct construction must still be
+        // guarded slots.
+        new(TenantIdType, "From", 0, TenantIdentityRule.TI003, "TenantId.From(value) identity factory slot"),
     ];
 
     /// <summary>Method names that mark a syntactic exit candidate even without a tenant token.</summary>

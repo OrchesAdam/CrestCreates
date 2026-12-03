@@ -1,139 +1,153 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Security.Claims;
 using System.Threading.Tasks;
 using CrestCreates.Authorization.Abstractions;
-using CrestCreates.Domain.Shared.Permissions;
-using CrestCreates.MultiTenancy.Abstract;
+using CrestCreates.Core.Abstractions.Identity;
 using Microsoft.Extensions.Logging;
 
 namespace CrestCreates.Authorization;
 
+/// <summary>
+/// Set-checks the current <see cref="ExecutionFrame"/>. Super-admin bypass is a directory identity
+/// fact carried by the frame, never a token claim; every bypass and denial is recorded through
+/// <see cref="IPermissionDecisionAuditSink"/>.
+/// </summary>
 public class PermissionChecker : IPermissionChecker
 {
-    private readonly IPermissionGrantManager _permissionGrantManager;
-    private readonly ICurrentPrincipalAccessor _principalAccessor;
-    private readonly ICurrentUser _currentUser;
-    private readonly ICurrentTenant _currentTenant;
+    public const string AuthenticationProviderClaimType = AuthenticationProviderClaimTypes.AuthenticationProvider;
+
+    private readonly IExecutionFrameAccessor _frameAccessor;
+    private readonly IPermissionDecisionAuditSink _decisionAuditSink;
+    private readonly TimeProvider _timeProvider;
     private readonly ILogger<PermissionChecker> _logger;
 
     public PermissionChecker(
-        IPermissionGrantManager permissionGrantManager,
-        ICurrentPrincipalAccessor principalAccessor,
-        ICurrentUser currentUser,
-        ICurrentTenant currentTenant,
+        IExecutionFrameAccessor frameAccessor,
+        IPermissionDecisionAuditSink decisionAuditSink,
+        TimeProvider timeProvider,
         ILogger<PermissionChecker> logger)
     {
-        _permissionGrantManager = permissionGrantManager;
-        _principalAccessor = principalAccessor;
-        _currentUser = currentUser;
-        _currentTenant = currentTenant;
+        _frameAccessor = frameAccessor;
+        _decisionAuditSink = decisionAuditSink;
+        _timeProvider = timeProvider;
         _logger = logger;
     }
 
-    public Task<bool> IsGrantedAsync(string permissionName)
+    public async Task<bool> IsGrantedAsync(PermissionName permissionName)
     {
-        return IsGrantedAsync(_principalAccessor.Principal, permissionName);
-    }
+        var frame = _frameAccessor.Frame;
 
-    public async Task<bool> IsGrantedAsync(ClaimsPrincipal principal, string permissionName)
-    {
-        if (principal?.Identity == null || !principal.Identity.IsAuthenticated)
+        if (frame is null || !frame.IsAuthenticated)
         {
+            await RecordDecisionAsync(
+                PermissionDecisionKind.Denied, frame, new[] { permissionName }).ConfigureAwait(false);
             return false;
         }
 
-        if (IsSuperAdmin(principal))
+        if (frame.IsSuperAdmin)
         {
-            _logger.LogDebug("Permission '{Permission}' granted to super admin", permissionName);
+            await RecordDecisionAsync(
+                PermissionDecisionKind.SuperAdminBypass, frame, new[] { permissionName }).ConfigureAwait(false);
+            _logger.LogDebug(
+                "Permission '{Permission}' granted by super-admin bypass for subject '{SubjectId}'",
+                permissionName,
+                frame.SubjectId);
             return true;
         }
 
-        var permissions = await GetEffectivePermissionsAsync(principal);
-        var result = permissions.Contains(permissionName, StringComparer.OrdinalIgnoreCase);
+        var granted = frame.IsGranted(permissionName);
+        if (!granted)
+        {
+            await RecordDecisionAsync(
+                PermissionDecisionKind.Denied, frame, new[] { permissionName }).ConfigureAwait(false);
+        }
 
-        _logger.LogDebug("Permission '{Permission}' check result: {Result}", permissionName, result);
-
-        return result;
+        return granted;
     }
 
-    public Task<MultiplePermissionGrantResult> IsGrantedAsync(string[] permissionNames)
+    public async Task<MultiplePermissionGrantResult> IsGrantedAsync(
+        IReadOnlyCollection<PermissionName> permissionNames)
     {
-        return IsGrantedAsync(_principalAccessor.Principal, permissionNames);
-    }
+        var frame = _frameAccessor.Frame;
+        var result = new Dictionary<PermissionName, bool>();
 
-    public async Task<MultiplePermissionGrantResult> IsGrantedAsync(ClaimsPrincipal principal, string[] permissionNames)
-    {
-        var result = new Dictionary<string, bool>();
-
-        if (principal?.Identity == null || !principal.Identity.IsAuthenticated)
+        if (frame is null || !frame.IsAuthenticated)
         {
             foreach (var permissionName in permissionNames)
             {
                 result[permissionName] = false;
             }
 
+            await RecordDecisionAsync(PermissionDecisionKind.Denied, frame, permissionNames).ConfigureAwait(false);
             return new MultiplePermissionGrantResult(result);
         }
 
-        if (IsSuperAdmin(principal))
+        if (frame.IsSuperAdmin)
         {
             foreach (var permissionName in permissionNames)
             {
                 result[permissionName] = true;
             }
+
+            await RecordDecisionAsync(
+                PermissionDecisionKind.SuperAdminBypass, frame, permissionNames).ConfigureAwait(false);
             return new MultiplePermissionGrantResult(result);
         }
 
-        var permissions = await GetEffectivePermissionsAsync(principal);
-
+        var denied = new List<PermissionName>();
         foreach (var permissionName in permissionNames)
         {
-            result[permissionName] = permissions.Contains(permissionName, StringComparer.OrdinalIgnoreCase);
+            var granted = frame.IsGranted(permissionName);
+            result[permissionName] = granted;
+            if (!granted)
+            {
+                denied.Add(permissionName);
+            }
+        }
+
+        if (denied.Count > 0)
+        {
+            await RecordDecisionAsync(PermissionDecisionKind.Denied, frame, denied).ConfigureAwait(false);
         }
 
         return new MultiplePermissionGrantResult(result);
     }
 
-    public async Task CheckAsync(string permissionName)
+    public async Task CheckAsync(PermissionName permissionName)
     {
-        if (!await IsGrantedAsync(permissionName))
+        if (!await IsGrantedAsync(permissionName).ConfigureAwait(false))
         {
-            _logger.LogWarning("Permission '{Permission}' denied for user '{UserId}'", permissionName, _currentUser.Id);
+            _logger.LogWarning(
+                "Permission '{Permission}' denied for subject '{SubjectId}'",
+                permissionName,
+                _frameAccessor.Frame?.SubjectId);
             throw new CrestPermissionException(permissionName);
         }
     }
 
-    private static bool IsSuperAdmin(ClaimsPrincipal principal)
+    // Decision audit is observability: a sink failure must never flip a denial or a bypass.
+    private async Task RecordDecisionAsync(
+        PermissionDecisionKind kind,
+        ExecutionFrame? frame,
+        IReadOnlyCollection<PermissionName> permissionNames)
     {
-        var isSuperAdminClaim = principal.FindFirst("is_super_admin");
-        if (isSuperAdminClaim != null)
+        try
         {
-            return bool.TryParse(isSuperAdminClaim.Value, out var isSuperAdmin) && isSuperAdmin;
+            await _decisionAuditSink.RecordAsync(new PermissionDecisionAuditEvent
+            {
+                Kind = kind,
+                PermissionNames = permissionNames is IReadOnlyList<PermissionName> list ? list : new List<PermissionName>(permissionNames),
+                SubjectId = frame?.SubjectId,
+                TenantId = frame?.TenantId,
+                OccurredAt = _timeProvider.GetUtcNow()
+            }).ConfigureAwait(false);
         }
-        return false;
-    }
-
-    private Task<IReadOnlyList<string>> GetEffectivePermissionsAsync(ClaimsPrincipal principal)
-    {
-        var userId = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                     ?? principal.FindFirst("sub")?.Value
-                     ?? string.Empty;
-
-        var roleNames = principal.FindAll(ClaimTypes.Role)
-            .Concat(principal.FindAll("role"))
-            .Select(claim => claim.Value)
-            .Where(roleName => !string.IsNullOrWhiteSpace(roleName))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
-        var tenantId = !string.IsNullOrWhiteSpace(_currentTenant.Id)
-            ? _currentTenant.Id
-            : principal.FindFirst("tenantid")?.Value
-              ?? principal.FindFirst("tenant_id")?.Value
-              ?? principal.FindFirst("TenantId")?.Value;
-
-        return _permissionGrantManager.GetEffectivePermissionsAsync(userId, roleNames, tenantId);
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "Permission decision audit sink failed while recording {DecisionKind}",
+                kind);
+        }
     }
 }

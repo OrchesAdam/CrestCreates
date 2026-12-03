@@ -96,6 +96,8 @@ public class TenantIdentityArchitectureTests
                      "entity tenant filter comparison",
                      "tenant identity member write",
                      "tenant identity member initializer",
+                     "TenantId.From(value) identity factory slot",
+                     "TenantId(value) constructor identity slot",
                  })
         {
             Assert.True(
@@ -106,6 +108,24 @@ public class TenantIdentityArchitectureTests
         Assert.True(
             observed["TenantResolutionResult.Success(tenantId, tenantName, ..) slot 0"] >= 5,
             "every tenant resolver must bind the resolution success slot");
+    }
+
+    [Fact]
+    public void TI_C01s_ExecutionFrameResolver_BuildsGuardedIdentityOnBothComparisonSides()
+    {
+        var exits = s_repository.Value.Exits
+            .Where(exit => exit.RelativePath.EndsWith("Authorization/ExecutionFrameResolver.cs", StringComparison.Ordinal)
+                           && exit.PortLabel == "TenantId.From(value) identity factory slot")
+            .ToArray();
+
+        // The admission frame decides the boundary from the directory identity record's tenant binding.
+        // Both operands are factory calls, so neither side is a plain identity member; without the
+        // explicit factory port the whole comparison would stay invisible to the guard.
+        Assert.True(
+            exits.Length >= 2,
+            $"the admission boundary comparison was not observed as two factory slots (found {exits.Length})");
+        Assert.Contains(exits, exit => exit.TerminalNames.Contains("TenantId", StringComparer.Ordinal));
+        Assert.Contains(exits, exit => exit.TerminalNames.Contains("Id", StringComparer.Ordinal));
     }
 
     [Fact]
@@ -144,16 +164,25 @@ public class TenantIdentityArchitectureTests
         var root = FindRepositoryRoot();
         var project = TenantIdentityProjectInventory.Load(
             root,
-            Path.Combine(root, "src/Framework/Infrastructure/CrestCreates.Authorization.Abstractions/CrestCreates.Authorization.Abstractions.csproj"));
+            Path.Combine(root, "src/Framework/Infrastructure/CrestCreates.Infrastructure/CrestCreates.Infrastructure.csproj"));
 
+        Assert.Null(project.EvaluationError);
+
+        // The project directory contains Logging/*.cs files, but the project removes them from the
+        // compile (<Compile Remove="Logging\**\*.cs" />); the guard must trust evaluated inputs.
+        var compileRemovedFixture = Path.Combine(
+            root, "src/Framework/Infrastructure/CrestCreates.Infrastructure/Logging");
+        Assert.True(
+            Directory.Exists(compileRemovedFixture) &&
+            Directory.EnumerateFiles(compileRemovedFixture, "*.cs").Any(),
+            "the <Compile Remove> fixture went stale: point this test at another explicitly removed source set");
         Assert.DoesNotContain(
             project.Sources,
-            source => source.RelativePath.EndsWith("Authorizations.Abstractions/IPermissionStore.cs".Replace("Authorizations", "Authorization"), StringComparison.Ordinal));
-        Assert.DoesNotContain(
+            source => source.RelativePath.StartsWith(
+                "src/Framework/Infrastructure/CrestCreates.Infrastructure/Logging/", StringComparison.Ordinal));
+        Assert.Contains(
             project.Sources,
-            source => source.RelativePath.EndsWith("/IPermissionStore.cs", StringComparison.Ordinal));
-        Assert.Contains(project.Sources, source => source.RelativePath.EndsWith("/IPermissionReader.cs", StringComparison.Ordinal)
-                                                  || source.RelativePath.Contains("Permission", StringComparison.Ordinal));
+            source => source.RelativePath.EndsWith("/Authorization/PermissionAuthorizationHandler.cs", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -1342,6 +1371,51 @@ public class TenantIdentityArchitectureTests
         Assert.Empty(analysis.Diagnostics);
     }
 
+    [Fact]
+    public void TI_N12_TenantNameIntoTheIdentityFactoryOrConstructor_IsReported()
+    {
+        const string sample = """
+            using CrestCreates.Domain.Permission;
+            using CrestCreates.Domain.Shared.Permissions;
+            using CrestCreates.MultiTenancy.Abstract;
+
+            namespace CrestCreates.Samples.Factory;
+
+            public sealed class IdentityFactory
+            {
+                public TenantId? FromName(Tenant directory) => TenantId.From(directory.Name);
+
+                public TenantId DirectName(Tenant directory) => new TenantId(directory.DisplayName);
+
+                public bool BoundaryComparison(ICurrentTenant currentTenant, Tenant directory) =>
+                    TenantId.From(currentTenant.Id) != TenantId.From(directory.NormalizedName);
+            }
+            """;
+
+        var violations = TenantIdentitySyntheticFixture.Violations(("Factory.cs", sample));
+        Assert.Equal(3, violations.Count);
+        Assert.All(violations, violation => Assert.Equal(TenantIdentityRule.TI003, violation.Rule));
+        Assert.Equal(2, violations.Count(violation => violation.Exit.Contains("identity factory slot", StringComparison.Ordinal)));
+        Assert.Contains(violations, violation => violation.Exit.Contains("constructor identity slot", StringComparison.Ordinal));
+        Assert.Contains(violations, violation => violation.Source.Contains("NormalizedName", StringComparison.Ordinal));
+
+        const string clean = """
+            using CrestCreates.Domain.Permission;
+            using CrestCreates.Domain.Shared.Permissions;
+            using CrestCreates.MultiTenancy.Abstract;
+
+            namespace CrestCreates.Samples.FactoryClean;
+
+            public sealed class IdentityFactoryClean
+            {
+                public bool Boundary(ICurrentTenant currentTenant, Tenant directory) =>
+                    TenantId.From(directory.Id.ToString()) != TenantId.From(currentTenant.Id);
+            }
+            """;
+
+        Assert.Empty(TenantIdentitySyntheticFixture.Violations(("FactoryClean.cs", clean)));
+    }
+
     // ------------------------------------------------------------ mutations (TI-M)
 
     [Fact]
@@ -1410,6 +1484,24 @@ public class TenantIdentityArchitectureTests
             ledger.Count(violation => violation.Contains("IdentityClaimsBuilder.cs", StringComparison.Ordinal)) >= 2,
             "both tenant claim rows must reject a value that came from UserName: "
             + string.Join(Environment.NewLine, ledger));
+    }
+
+    [Fact]
+    public void TI_M11_AdmissionBoundaryComparison_UserTenantSwappedToName_IsCaught()
+    {
+        // The real boundary comparison builds TenantId.From(..) on both sides; a name routed into one operand
+        // must be caught even though the operand itself is a factory call, not an identity member.
+        var (violations, _) = Mutate(
+            "src/Framework/Infrastructure/CrestCreates.Authorization",
+            "ExecutionFrameResolver.cs",
+            text => text.Replace(
+                "var tenantId = TenantId.From(_currentTenant.Id);",
+                "var tenantId = TenantId.From(_currentTenant.Tenant?.Name);"));
+
+        Assert.Contains(violations, violation =>
+            violation.Rule == TenantIdentityRule.TI003
+            && violation.RelativePath.EndsWith("ExecutionFrameResolver.cs", StringComparison.Ordinal)
+            && violation.Exit.Contains("identity factory slot", StringComparison.Ordinal));
     }
 
     [Fact]

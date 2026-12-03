@@ -111,10 +111,19 @@ CrestCreates Core:
         四条披露示例逐条过正式 parser、必需 JSON 根可解析 + 反射兜底关闭；逐场景 sentinel 点名，
         9 条负控各自独立执行且非零无 sentinel，未知控制名在任何场景前退出
         验收入口 = 用户目录官方 SDK 10.0.114 + 隐式 ILCompiler 10.0.14；声明只覆盖实际跑过的样本，
-        不外推 §10.1 全 23 行矩阵、其他 RID 或认证/审批/activation 链；其余七个原生门禁
-        （CapabilityEndpoint/GeneratedCrud/AssetManagement/Procurement/Ticket/PostgreSql/RabbitMQ AotHost）
-        仍按升级前工具链列账、未在 10.0.114 复验；默认 /usr/bin/dotnet 仍为 10.0.113 并命中
+        不外推 §10.1 全 23 行矩阵、其他 RID 或认证/审批/activation 链；GeneratedCrud/CapabilityEndpoint/
+        Ticket/PostgreSql/RabbitMQ 五门禁已在 10.0.114 复验（2026-11-20 收敛，见 #123 矩阵），
+        TenantTarget/GeneratedCrud/CapabilityEndpoint/Ticket/PostgreSql 另于 2026-12-01 在 S1+S3+S5+S6 集成树复验；
+        AssetManagement/Procurement 仍按升级前工具链列账、未在 10.0.114 复验；默认 /usr/bin/dotnet 仍为 10.0.113 并命中
         error NU1903（GHSA-p3jp-9v83-76w9，修复版 10.0.14），复用该门禁的任务/CI 必须显式选 10.0.114
+
+第一方授权内核（Framework/Infrastructure，逐项声明）:
+    资源授权内核 (ResourceAuthorizationService + 冻结注册表 + Tenant/Owner/Acl/Policy 四模式评估):
+        独立 AotHost fixture 原生 publish/link/run（linux-x64）：11 场景 + 总 sentinel
+        （四模式允许/拒绝、Policy 无注册与 PolicyError、Deny 优先、批量、超管旁路、基线
+        fail-closed 阶梯），三条组合冻结负控非零且无成功 sentinel，未知控制名退出 2；
+        仅替换帧访问器/审计 sink/服务提供者/ACL store/owner/属性端口/策略叶子；不推导
+        EF/PG ACL 存储、管理 HTTP、真实认证/租户链或其他 RID
 
 EF Core 和部分 Integrations:
     AOT capability separately declared
@@ -315,6 +324,9 @@ BuildTasks 编译前链：
 - Feature Management 已是正式平台能力。关键决策：`Identity.SelfRegistration` 已替换为 `Identity.UserCreationEnabled`。
 - 多租户统一使用 `TenantId` 作为上下文主键，不要混用 `TenantName`。
 - 认证授权不要引入新的真相来源，不要复制 token / claims / permission 逻辑，优先复用现有身份、权限、租户上下文主链。
+- 能力上下文契约（S3，2026-12-01）：`CapabilityContextRequirement`（Host/Tenant/Anonymous）与 `CapabilityIdentityRequirement`（None/Authenticated）是能力描述符的准入契约字段，落 `Metadata.Abstractions.DescriptorCapability`；`AppServiceHttpActionAttribute.Context` 经 HttpProjectionGeneration 编译期投影（Unspecified→Host；Tenant 同时派生 Authenticated；Anonymous+权限在生成期拒绝）。`ContextRequirementMiddleware` 位于授权之前 fail-closed（Tenant 空上下文 `CAPABILITY_CONTEXT_REQUIRED`、Authenticated 匿名 `UNAUTHORIZED`），进入正式 `AddCapabilityPipeline`。canonical hash profile 为 `capability-contract-hash-v2` / `capability-definition-hash-v3`（两字段 Order 40/41，Contract 覆盖）；`CapabilityContractSpec` 中两字段为 `AgentDraftUnsupported`（准入契约由源声明+生成器投影，不可草稿编辑）。授权单一真相（B1 类型化身份内核，2026-12-02）：身份规范化活在类型里——`TenantId`/`SubjectId` 构造期 trim、GUID 形折叠 lowercase "D"，`PermissionName` trim，`RoleId` 仅接受非空 GUID，`ProviderRoleKey` 为 `provider:role` 且保留角色名 trimmed 拼写；比较一律对规范拼写 Ordinal，大小写变体是不同身份。角色身份只取目录事实：准入按目录用户 Id 读取活跃成员关系并精确匹配解析租户，令牌角色名不参与身份主体准入（`IPermissionRoleResolver` 仅保留为名称→Id 解析端口）；管理面经仓储解析角色主体（允许停用角色，Ordinal + 租户复核）。授予行可见性由 `PermissionGrantCanonicality` 统一收口：存储身份列必须能经各自规范解析器往返，评估、列举与撤销共用同一可见性规则（历史非规范拼写对授权不可见、不可撤销）。provider key 按类型归一化——仅 User 授予把 GUID 折叠为身份（认证 provider 主体只经 provider role key 评估，Role 与认证 provider role 的名称保留 trimmed 拼写，两个拼写为同一 GUID 的不同角色名不得共享授权）；租户作用域授权写操作要求目标租户非空且等于当前绑定租户（超管也不例外），宿主上下文保留超管越权；PermissionChecker 租户只取 `ICurrentTenant.Id`（无 token claim 回退），`cc:auth_provider` claim 存在时过滤 User provider 授予；准入由 `ExecutionFrameMiddleware`/`UseExecutionFrame` 在授权前一次解析（B3）：帧携带目录身份事实、解析租户与主体租户绑定，租户上下文只接纳绑定匹配的主体（超管豁免），仅 `SkipTenantResolutionMetadata(allowTenantPrincipalWithoutContext: true)` 的端点（如 `/health`）在宿主上下文放行无绑定主体；`TenantBoundaryMiddleware` 已归档，不得回流。草稿快照与 PostgreSQL 治理存储保留两项准入契约及其 canonical hash。上下文契约只约束能力管线入口，不替代共享库行级隔离；不要在 Handler 内重复租户/身份判断。目录与授权存储（B2，2026-12-02）：唯一授权真相 = 宿主目录库 `PermissionGrants` 表；编译期 `PermissionCatalog` 是定义目录真相，`PermissionGrantManager.ValidateDefinition` 在写入前拒绝未定义（`NotDefined`）/不可授予范围（`ScopeNotAssignable`）/非法到期（`InvalidExpiry`），撤销故意跳过目录校验。`ExpiresAt` 由 `PermissionGrantStore` 读侧过滤；`IPermissionGrantPurgeService` 是清理端口；`IPermissionGrantAuditSink` 是审计端口（默认内部 Null 实现，Audit Logging 实体 sink 未实现）。`PermissionEvaluationCache` 进程内、epoch 防复活、寿命 = min(now+30s, 最近贡献授予到期) 且授予/撤销本地写后立即整体失效；单实例语义，跨实例失效延迟不在 B2 承诺，角色名解析在缓存外。`Permissions` 镜像表与 `PermissionSync*` 同步链已归档（B2-4），不得回流；Helpdesk provisioning 只在宿主目录库进行（B2-5），租户库不再持有授权行。宿主切换与租户库 schema 分离（B4，2026-12-02）：Helpdesk/ERP 的用户、角色、授予、刷新令牌、安全日志、租户目录仓储全部宿主绑定（`HelpdeskHostDirectory`/`ErpHostDirectory`，`services.Replace` 到宿主 `ConnectionStrings:Default` 上下文，不经请求租户路由）；租户库 context 只承载业务数据 + `SettingValues`/`FeatureValues`/`AuditLogs`（`HelpdeskTenantDbContext`/`ErpTenantDbContext`，各带独立 `TenantSchema/Migrations`，模型守卫禁止身份/授权/租户目录表）；身份写入沿用身份主链逐写自动保存语义（不包目录事务；目录 UoW 会与框架身份流内的租户绑定 Feature 读取冲突，被内核逻辑资源守卫正确拒绝）；既有 pre-B4 租户库不做迁移（无兼容期），重建租户库即得业务-only schema。
+- 播种 provenance 与凭据策略（S5，2026-12-01）：默认权限播种必须有 reconciliation 契约——每授予一条 SettingValue provenance（`Helpdesk.PermissionDefaults.Grant|{providerType}|{providerKey}|{scope}|{tenantId}|{permission}`，`1`=已签发/`0`=运维撤销，Global scope 行、无 schema 迁移）；有记录→永不触碰、现存无记录→收养并记 `1`、遗留 Global 门户行→迁移 Tenant scope（reconciliation 删除该 provider 的全部遗留 Global 行，即使其租户替换或 provenance 已存在）、曾 provisioning 但缺行→记 `0` 不恢复、零证据→新授予。宿主种子口令 origin 记录（`CrestCreates.DataSeed.HostIdentity.PasswordOrigin|{tenantId}|{userName}`）：轮换仅当 stored==origin 且配置口令不同；无 origin 旧库只在 `VerifyPassword` 证明匹配时收养；首次创建宿主管理员时必须显式配置 `SeedIdentity:Password` 并通过正式身份口令策略，诊断只报告配置键。旧库无 origin 且哈希可由历史公共 bootstrap 口令证明的，由 Host 侧升级 seeder 轮换到配置口令；无法证明的运维口令保持不动。客户存在/活跃/租户匹配不变量统一在 `CustomerEligibilityChecker`（Domain/Services），staff 与门户入口共用。provenance 是播种契约，不是授权评估真相。
+- 宿主启动管线与 options 语义（S6，2026-12-01）：宿主启动校验消费 `IOptionsMonitor<T>.CurrentValue`（与迁移/seeder 同一 DI IConfiguration，经全部 PostConfigure 与最终校验），不读裸 IConfiguration 快照；Program 以 `Configure<IConfiguration>` 绑定最终配置；Helpdesk 预检要求生效选项与执行侧读取的 `ConnectionStrings:Default`/`SeedIdentity:*` 逐项一致，PostConfigure 造成的分叉 fail-closed。Serilog 读取最终的 `CrestLoggingOptions`；启用的 SQL sink 连接串在 logger 构造前按格式校验，文件限额始终绑定、只按最终启用标志校验。SQL Server 日志 sink 延迟激活，logger 构造期只挂 `DeferredSqlServerSink`（≤10000 缓冲，丢弃计入 `crestcreates.logging.sqlserver.startup.dropped`），真实 sink 与 AutoCreateSqlTable DDL 在 `IHostedLifecycleService.StartedAsync`（全部 StartAsync/ValidateOnStart 之后）构建，异常传播 fail-closed；激活完成前 `UseCrestLoggingReadiness` 对非 `/health` 请求返回 503。OpenIddict 最终值守卫防 PostConfigure 绕过（issuer 绝对 HTTPS 无 query/fragment；lifetime 正值且 expiry 可表示为 DateTimeOffset，不用 int 尺度上限）。全部启动错误点名配置键且不泄露凭据。
 - Agent Control Plane 是治理面，不是运行时执行面。它可以审查、预览、提交激活请求，但不能绕过授权、批准自身变更、直接执行 runtime handler 或突变 runtime registry。Activation 契约独立归 `CrestCreates.Agent.ControlPlane.Activation.Abstractions`，单向引用根 `ControlPlane.Abstractions`；根项目只保留 read/draft/review/package-preview 契约，完整工具门面与激活 JSON context 归激活项目，禁止类型转发或兼容双轨。
 - Agent 治理面主链是 Authoring → deterministic review → Control Plane：authoring 只产出候选草稿；正式契约在 `src/Runtime/Agent/CrestCreates.Agent.Authoring*`、`CrestCreates.Agent.ControlPlane*` 与 `Metadata/Draft/CrestCreates.DescriptorDraft*`。review artifact 与 package/evidence artifact 持久化只提供完整性与证据绑定，不构成批准；activation request/gate 当前为内存实现，不等于 durable activation。
 - Authoring 线契约是 `8a.v1`（#159）：`outcome` 是必需判别式，`drafts` / `unsupported` / `needsClarification` 三终态互斥，禁用成员按**是否出现**判定（`null`/`{}`/`[]`/有内容同等被拒），两张码表封闭且 Ordinal 比较。`outcome` 与 `Status` 不一一对应：只有成功态（`Succeeded`/`SucceededWithDiagnostics`）绑定 `DraftSetId = Plan.PlanId` 且草稿 ≥1；`Blocked`（hash 不匹配或任一 item 原子校验失败）零草稿、`PlanId`/`DraftSetId` 为空串，两个显式终态才是固定占位身份。解析固定为两阶段：Stage A 读原始信封事实（解码失败、逐层重复、未知/别名成员、presence、Kind），Stage B 用严格 source-generated DTO 投影值——顺序决定归因，不得调换。新增终态必须是「词表 + 码表 + JSON 根闭包 + 原生场景」同批变更，不允许只加状态名。**`Blocked` + intent-level 诊断码是历史归因，永远不计为 `8a.v1` 覆盖**；覆盖只接受显式终态 + 合法码 + 非空条目 + 零草稿/零评审通过/零保存/零 gate 调用，且「不支持意图得到 drafts」仍是拒绝。
@@ -322,7 +334,8 @@ BuildTasks 编译前链：
 - TenantId 是租户上下文唯一主键（#131）：`ICurrentTenant.Id` 为权威；`ITenantInfo.Name` / `Tenant.Name` / `TenantName` 只能用于展示、日志、DTO 与名称检索。名称可以进入解析入口，但必须经既有 tenant repository/provider 查询得到实体、保留入口既有 active/lifecycle 校验，再以实体 Id 进入上下文、claim、授权/隔离与缓存/连接分区；禁止 `TenantId = tenant.Name`、`ChangeAsync(name)`、名称写入 `tenantid`/`tenant_id` claim、名称进入过滤表达式或缓存前缀；查不到 Id 时不得退回名称或 host。守卫位于 `tests/Boundary/CrestCreates.DependencyBoundaries.Tests/TenantIdentityArchitectureTests`：按项目真实引用闭包分析、名称源按成员身份绑定、身份出口由端口表加参数名网覆盖、有限值流加同项目与第一方跨项目 helper 内联、权威来源结构断言锁定主链；敏感节点绑定失败出 TI900，不静默跳过。它是仓库级有限模式守卫，不是通用安全数据流分析器；生成器模板字符串不算已绑定符号，实际生成端点仍由各自 fixture 断言。Resolver 接受 `X-Tenant-Id: <名称>` 是合法兼容入口，不视为违规，也不得为它新增第二套身份真相来源。
 - JsonContracts 工具链（`src/Tooling/CrestCreates.JsonContracts.BuildTasks`、`.BuildTasks.Core`、`.Tool`）：构建期生成确定性 JSON contract roots，由官方 STJ Source Generator 消费；禁止 runtime reflection / scanner fallback。属构建期 Tooling，不是运行时组件。
 - 正式 CRUD JSON 编译契约（#128，PR #150 已合并）：`[GenerateCrudService(typeof(Entity))]` 声明 → CRUD precompile（普通 Compile 输入）→ JsonContracts root 闭合 → 官方 STJ，同一 CoreCompile；`AddGeneratedCrud()` ExplicitHost 激活（每程序集贡献 + handler module + per-Host JSON configurator），`MapCrestCapabilityEndpoints` 在端点注册前做一次能力注册表权威汇总，必需 identities/JSON root 缺失即 fail-closed（反射 resolver 不作数）；typed query adapter 静态执行（按原生探针矩阵，decimal 过滤为 operator-free 形态）、typed 无 fallback 结果契约、失败路径错误 DTO（ProblemDetails）在闭包内。支持声明：**正式 CRUD + JSON 主链 NativeAOT-verified（linux-x64）**——fixture publish/link/run 15 场景 + 表达式树构造探针 + 两变异反例 + 分场景/总 sentinel；EF/其他 ORM 的查询翻译与 UoW 组合、Windows/macOS 等其他 RID **未验证**（逐项声明，不整体背书）。
-- Ticket 正式 AppService HTTP 投影（#129 S5，PR #152 已合并，merge commit `2f4c5402`）：`tests/Framework/Api/CrestCreates.TicketHttpProjection.AotFixture` 使用真实 `TicketAppService`/DTO/validator 与正式生成 bundle，仅替换内存 Ticket/SLA 持久化叶子与 fixture identity/permission/failure presenter；支持声明 **Ticket 正式 HTTP 主链 NativeAOT-verified（linux-x64）**——publish/link/run，15 场景（create/get/all/by-customer/update stamp/assign+active SLA/resolve/close/delete If-Match/unknown 404/invalid body zero-business/permission 403/business failure/metadata rejection）+ 总 sentinel；五个原生控制（绿色 + wrong-expectation + wrong-validation-status + late-validation + decoy-metadata），失败控制 exit 1 无 sentinel；零业务由业务入口/UoW/仓储写计数器独立断言，metadata 负例锁定 Ticket owner/11 identities/目标 root。不推导 EF/PostgreSQL、真实认证/租户、整个 SaaSHelpdesk 或 Library HTTP；Library 完整 HTTP 仍未验证，其他 RID 未验证。
+- Ticket 正式 AppService HTTP 投影（#129 S5，PR #152 已合并，merge commit `2f4c5402`）：`tests/Framework/Api/CrestCreates.TicketHttpProjection.AotFixture` 使用真实 `TicketAppService`/DTO/validator 与正式生成 bundle，仅替换内存 Ticket/SLA/Setting/User 持久化叶子与 fixture identity/permission/failure presenter，Setting Management 消费正式装配链（`AddSettingManagement` + Helpdesk 定义 provider，2026-12-01 复验 6/6）；支持声明 **Ticket 正式 HTTP 主链 NativeAOT-verified（linux-x64）**——publish/link/run，15 场景（create/get/all/by-customer/update stamp/assign+active SLA/resolve/close/delete If-Match/unknown 404/invalid body zero-business/permission 403/business failure/metadata rejection）+ 总 sentinel；五个原生控制（绿色 + wrong-expectation + wrong-validation-status + late-validation + decoy-metadata），失败控制 exit 1 无 sentinel；零业务由业务入口/UoW/仓储写计数器独立断言，metadata 负例锁定 Ticket owner/11 identities/目标 root。不推导 EF/PostgreSQL、真实认证/租户、整个 SaaSHelpdesk 或 Library HTTP；Library 完整 HTTP 仍未验证，其他 RID 未验证。
+- 租户数据库目标与执行令牌端口：目标目录/租约/受验证连接生命周期已升格平台能力（S1，2026-12-01 落地）。协议核心在 `src/Persistence/CrestCreates.Data.TenantTarget`（EF-free，只消费 `DbConnection`/`DbTransaction`/连接串；目录端口 `ITenantDatabaseTargetDirectory` 以 `ReserveAsync` 为唯一变更入口、方言端口 `ITenantDatabaseDialect` 供共享目录锁与会话身份读取、`TenantDatabaseTargetGuard` 迁移窗口租约、`TenantDatabaseConnectionProtocol` 开前结构绑定 + 开后失配即关闭）。`CrestCreates.Data.EFCore` 单向引用并提供薄转发适配器：`ITenantMigrationTargetGuard`（由 `EfCoreTenantSchemaMigrator` 在 baseline/migrate 前后取放）经 `EfCoreTenantMigrationTargetGuard` 转发，EF 拦截器经 `TenantDatabaseConnectionInterceptor` 转发；`UnitOfWorkExecutionTokenAccessor` 与 `CrestCreates.MultiTenancy.Abstract` 的 `ICurrentUnitOfWorkExecutionTokenAccessor` 不变。provider 专属方言（如 PostgreSQL `system_identifier` + database + schema、advisory lock、`current_schema()` 取原值不得二次归一）仍由消费方供给，平台不内置方言；不要另起第二套目标真相来源、「迁移前检查」或在 Handler 内拼目标键。支持声明：协议核心 **NativeAOT-verified（linux-x64，仅 fixture 已执行场景）**——`CrestCreates.Data.TenantTarget.AotHost` publish/link/run 7 sentinel + no-close/second-connection/rebind-bypass 三条负控 + 未知控制拒绝（#123 矩阵 §2.1/§五）；DbContext 入口与 EF 适配器为 JIT 覆盖，不推导 EF Core 原生能力。Helpdesk/ERP 消费方在 S2 迁移前仍按样例本地实现运行，S2 完成后归档样例本地目录/键/拦截器并加边界守卫。
 - `src/Persistence/CrestCreates.Runtime.Persistence.PostgreSql`：承载 runtime state、Control Plane reference data、review/package artifact 持久化与 additive migrations，并提供原生 AotHost 证据。目录位置在 Persistence 依赖层，实际职责跨运行时与控制面持久化；引用仍受依赖边界测试约束。
 
 ---
@@ -377,6 +390,9 @@ BuildTasks 编译前链：
   缺失即确定性失败；共享 helper 在 `tests/Shared/CrestCreates.TestServices/`。
   故障注入（CAP/Health 停启服务）只操作专属实例，经 podman/docker CLI 停启，禁止指向共享实例。
 - 每测试独立 schema，命名形如 `itest_{guid}`；需要整库隔离的用例创建一次性数据库并在结束时删除。
+- 环境裁定（用户 2026-12-01）：测试环境不使用 MSSQL，统一单一 PostgreSQL。SQL Server 专属用例
+  （如 `SqlServerSinkDdlTimingTests`，opt-in `CREST_LOGGING_TEST_SQLSERVER_CONNECTION`）保持确定性
+  跳过并声明「真实 DDL 时序未验证」，不得为其 provision MSSQL 实例。
 - 测试基类在 `tests/Framework/Testing/CrestCreates.TestBase/`。
 
 测试基类结构是扁平型，不是线性链式：
@@ -404,6 +420,136 @@ TestBase
 
 以 `memory.md` 为最新状态记录。当前关键共识：
 
+- vNext 权限内核 B1+B2（已提交 `597bc42e`，2026-12-02）：B1 类型化身份内核 + B2 目录库授权存储/目录/评估缓存
+  已落地并通过串行回归（Application 348/348、SaaSHelpdesk 327/327、Runtime.Persistence.PostgreSql 499/499、
+  OrmProviders 411/411、DependencyBoundaries 307/307、DynamicApi 179/179、Capability 190/190、
+  TicketHttpProjection 7/7、AssetManagement 29/29、ErpManagement 10/10，构建 0 错误）。性能基线
+  （JIT 宿主，单实例语义，不构成 AOT 声明）：缓存命中 9.8 µs、冷评估 21.5 µs（kernel）/ 508.2 µs（真实 PG）、
+  撤销后下一检查 p99 35.2 µs；门禁 `PermissionKernelPerformanceBaselineTests` + `PermissionKernelDirectoryLatencyTests`
+  （预算 250 µs / 2 ms / 5 ms / 20 ms）。B2-4 镜像/同步链、B2-5 租户库播种通道已归档 `99_RecycleBin`；
+  B2-5 顺带修复 Helpdesk 迁移基线逐迁移盖戳（PostgreSQL 42701）。B3 准入帧与超管事实已落地
+  （已提交 `1f5039b4`）：`ExecutionFrameMiddleware`/`UseExecutionFrame` 为唯一准入点（Authentication 后、
+  Authorization 前），发布 immutable `ExecutionFrame`（AsyncLocal），`PermissionChecker` 帧化（无帧 fail-closed、
+  超管旁路留痕）；超管事实只认目录 `IsSuperAdmin`（claim 不参与），租户引导管理员为普通主体零授予；
+  退役 `TenantBoundaryMiddleware` 归档 `99_RecycleBin`，守卫 `AdmissionDecisionPointArchitectureTests` ADM01–06。
+  B3 串行回归：Application 367/367、SaaSHelpdesk 328/328、Runtime.Persistence.PostgreSql 499/499、
+  OrmProviders 411/411、DependencyBoundaries 313/313、DynamicApi 179/179、Capability 189/189、
+  IntegrationTests 101/101（排除环境缺参的 HealthConnectivity）、ErpManagement 10/10、AssetManagement 29/29、
+  TicketHttpProjection 7/7（含原生 publish/link/run linux-x64）。实施细节见 spec §16/§17。
+- vNext 权限内核 B4 宿主切换（已提交 `05917c16`，2026-12-03）：Helpdesk/ERP 身份与授权仓储全部宿主绑定
+  （`HelpdeskHostDirectory`/`ErpHostDirectory`，`services.Replace` 到宿主 `ConnectionStrings:Default` 目录上下文；
+  `IAuditLogRepository` 保持租户绑定），租户库 context 分离为业务-only（`HelpdeskBusinessDbContext` +
+  `HelpdeskTenantDbContext`、`ErpBusinessModelConfiguration` + `ErpTenantDbContext`，独立 `TenantSchema/Migrations`；
+  ERP 租户目标等于宿主目标时共享宿主全上下文）；`TenantDbContextFactorySourceGenerator` 跳过抽象模型基类；
+  `AgentAppService` 去 UoW、身份行创建走框架身份主链逐写自动保存（目录 UoW 与身份流租户绑定 Feature 读取
+  冲突被内核逻辑资源守卫正确拒绝，草稿归档 `99_RecycleBin/issue-vnext-permission-kernel-b4-directory-uow/`）；
+  模型守卫 `TenantSchemaModelGuardTests`（Helpdesk/ERP）断言租户模型无身份/授权/租户目录表；
+  `DualTenantHttpAcceptanceTests` 8/8（Agent 创建落宿主目录且租户库无 `Users`、回填不建租户授权表、
+  撤销不复活、租户管理员不可达 Global scope）。B4 串行回归：Application 367/367、SaaSHelpdesk 329/329、
+  Runtime.Persistence.PostgreSql 499/499、OrmProviders 411/411、DependencyBoundaries 313/313、
+  DynamicApi 179/179、Capability 189/189、IntegrationTests 101/101（排除环境缺 Redis 的 HealthConnectivity）、
+  ErpManagement 11/11、AssetManagement 29/29、CodeGenerator 440/440 + MSBuild 48/48、
+  TicketHttpProjection 7/7（1 JIT + 6 原生 publish/link/run linux-x64，证据 JSON 重写：矩阵 gateExit 0、
+  五负控非零无 sentinel）。诚实边界：pre-B4 租户库不迁移（无兼容期）；Helpdesk/ERP 上下文仍承载宿主全模型
+  （目录库）；身份写为逐写自动保存、无目录事务；B4 未新增原生门禁。实施细节见 spec §18。
+- vNext 权限内核 B5 语料收尾 + 证据同步 + 全量回归（已提交 `4d00d1e9`，2026-12-03）：active `src/`/`samples/`
+  无归档权限类型引用；§11 八件守卫映射到位（租户 schema 模型守卫、B2-5/B4 归档守卫、
+  `PermissionIdentityArchitectureTests`、ADM01–06、目录/授予校验与 Ticket 元数据负控）。B5 回归暴露并修复
+  两处宿主/夹具缺口（非内核缺陷）：`ExecutionFrameMiddleware`/`UseExecutionFrame` 从 `CrestCreates.Web`
+  迁入 `CrestCreates.AspNetCore.Authorization`（Asset AOT 宿主链不引入 Platform/OpenIddict，ADM 白名单与
+  中间件测试同步）；Asset 非 HTTP 派发在 B3 帧化后缺帧被 fail-closed——`AssetGoldenExecutionFrame` 改委托
+  执行契约 `RunAsync`（AsyncLocal 帧在辅助方法 `await` 后不回流，帧发布与动作必须同处向下传播 scope），
+  outbox 消费者经 scoped `AssetExecutionFrameScope` 执行并规避 CCOCA004；Database.Migrations 冒烟夹具三处
+  修复。B5 gate（SDK 10.0.114 + 长驻 PG16/RabbitMQ，linux-x64，严格串行）：构建 0 错误，**91 套件全部
+  EXIT 0**（Application 367、CodeGenerator 488、PostgreSql 499、OrmProviders 411、ControlPlane 636、
+  Tools 408、SaaSHelpdesk 329、DependencyBoundaries 313、Capability 189、DynamicApi 179、Asset E2E
+  148+2 skip、IntegrationTests 101 排除环境缺 Redis 的 HealthConnectivity 等），16 个原生 publish/link/run
+  门禁全通过（含 §11 指定的 CapabilityEndpoint 13/13；AssetManagement 3/3 与 Procurement 9/9 本轮在
+  10.0.114 补验）。诚实边界：仅 linux-x64；B5 未新增原生门禁、不扩大任何 NativeAOT 声明。
+  实施细节见 spec §19。
+- vNext 权限内核 R1 资源授权契约 + 冻结注册表 + 默认评估器（已提交 `72d22769`，2026-12-03）：
+  `ResourceRef`（`Domain.Shared.Permissions`）、`ResourceDataScopeMode`（`Tenant`/`Owner`/`Acl`/`Policy` 一次
+  定型）、闭合决策码表（`Allowed`…`PolicyError`，数值 0–9 回归钉死）、`ResourceAuthorizationRequest`/
+  `BatchRequest`/`Result`、`IResourceAuthorizationService`（单条 + 批量索引对齐）、`IResourceOwnerProvider`
+  （null 即拒绝、异常不转 allow）、`ResourceAuthorizationDefinition`/`IResourceAuthorizationDefinitionProvider`
+  落 `CrestCreates.Authorization.Abstractions`；`ResourceAuthorizationRegistry`（singleton，组合期聚合、
+  Ordinal 去重即启动失败、只读 `Find`、无运行时注册/无反射）与 `ResourceAuthorizationService`（scoped，帧
+  唯一主体来源）落 `CrestCreates.Authorization`。评估顺序：未认证 → 超管旁路（留痕）→ 未注册类型 →
+  租户失配（双 null 宿主放行）→ 动作权限（L1 前置防御纵深，provider 不调用）→ 模式（`Tenant` 允许 /
+  `Owner` provider 与帧 SubjectId 比对 / `Acl`/`Policy` 固定 fail-closed）。审计复用
+  `IPermissionDecisionAuditSink`（事件 additive 增 `ResourceType`/`ResourceId`/`ResourceDecisionCode`；
+  允许不记录、拒绝/bypass 记录、批量聚合一条、sink 故障不翻转决策）。单元 27/27 + 架构守卫 RES01–RES04
+  （`ResourceAuthorizationArchitectureTests`）；R1 串行回归（SDK 10.0.114，`cc-s1-pg` + `cc-s1-rabbitmq`）：
+  构建 0 错误，Application **394/394**、DependencyBoundaries **317/317**、Capability **189/189**、
+  DynamicApi **179/179**、SaaSHelpdesk **329/329**、IntegrationTests **101/101**（排除 HealthConnectivity）、
+  Asset E2E **148+2 skip**、AssetManagement **29/29**、ErpManagement **11/11**。诚实边界：R1 未进入原生
+  执行链、不新增 NativeAOT 覆盖（AOT 兼容性仅为设计约束，未验证）；`Acl`/`Policy` 模式在 R1 只有契约与固定
+  拒绝（ACL 已由 R2 落地，见下一条；R3 未开始）；业务 Handler 接入不在 R1。实施细节见 spec §20。
+- vNext 权限内核 R2 ACL 存储 + 管理面 + Acl 模式评估（本地完成、未提交，2026-12-03）：`ResourceAclEffect`
+  （Allow=1/Deny=2，0 未定义）、`ResourceAclRecord`（结构守卫：身份非空、效果已定义、**Deny 仅 User**）、
+  `ResourceAclEntry : Entity<Guid>` + `IResourceAclRepository`/EF 实现、`ResourceAclEntries` 表落宿主目录库
+  （`CrestCreatesDbContext` 六列唯一索引；Helpdesk/ERP 宿主 DbContext + `AddResourceAclEntries` 迁移；租户 schema
+  模型守卫禁止该表）；`ResourceAclCanonicality` 统一行可见性（全身份列规范拼写才可评估/列举/撤销，非 User Deny
+  行不可见；`DeleteForResourceAsync` 按 tenant/resource 身份列清理）。`IResourceAclManager` 为唯一写路径（绑定
+  租户=目标租户、宿主上下文拒绝、超管不例外；权限名须在冻结目录；幂等 upsert；`ResourceAclAuditEvent` 经
+  `IResourceAclAuditSink` 默认 Null）。Acl 分支评估：帧无租户 → `DeniedByAcl`；匹配 User Deny 立即拒绝、任一
+  Allow → Allowed、否则拒绝；`AuthorizeManyAsync` 按 resourceType 分组一次预取（无 N+1）；store 异常传播；
+  `Policy` 仍固定拒绝（R3）。管理 HTTP：`/api/resource-acls` 四端点（entries POST/DELETE/GET、by-resource
+  DELETE），`Context=Tenant`，读/写=`PermissionManagement.Read`/`Manage`，`ResourceAclHttpProjectionAnchor`
+  ExplicitHost 投影。证据：单元 +24（manager 13 + evaluator 11）、守卫 RES05/RES06、`DualTenantHttpAcceptanceTests`
+  **12/12**（4 条 ACL 真实 HTTP：宿主目录往返/幂等 Deny/单行+批量删除、跨租户隔离、Deny+Role 400
+  `Crest.Request.InvalidArgument`、未定义权限 400、无租户头宿主 403 `Crest.Auth.Forbidden`、无授予用户 403）。
+  R2-9 串行回归（SDK 10.0.114，`cc-s1-pg` + `cc-s1-rabbitmq`，一次一个套件）：构建 0 错误；SaaSHelpdesk
+  **333/333**、Application **418/418**（R1 394 + ACL 新增 24）、DependencyBoundaries **319/319**（R1 317 +
+  RES05/RES06）、OrmProviders **411/411**、Runtime.Persistence.PostgreSql **499/499**、Capability **189/189**、
+  DynamicApi **179/179**、IntegrationTests **101/101**（排除环境缺 Redis 的 HealthConnectivity）、Asset E2E
+  **148+2 skip**、AssetManagement **29/29**、ErpManagement **11/11**。回归修复三处宿主/测试侧缺口：池调参只
+  应用于可解析的 Npgsql 连接串（AMQP URL/Redis 端点原样透传）、`AuthorizationStartupTests` 最小宿主补
+  `Mock.Of<IResourceAclRepository>()`、Asset 宿主补 `AssetResourceAclRepository`（内存 ACL 仓储，canonical
+  可见性与 `DeleteForResourceAsync` 语义与 EF 实现一致）并注册。
+  宿主上下文澄清：seed 创建名为 "host" 的真实租户行，`X-Tenant-Id: host` 是宿主租户绑定上下文；未绑定上下文才是
+  被拒对象。诚实边界：R2 未新增原生覆盖（ACL 仅 EF/PG 宿主目录库 JIT 验证）；因 AssetHostModule 改动复跑既存
+  Asset 原生门禁（AotFixture 真实 publish/link/run）**3/3** 通过（linux-x64），不扩大任何 NativeAOT 声明；
+  判定仅按 (tenant, resource, permission, subject)，无继承/条件/动作级 Deny；R3 未开始；测试侧顺带修复长驻
+  PG 连接池容量竞态（`ExternalTestServices` 收紧 `ConnectionIdleLifetime=10`/`ConnectionPruningInterval=2`）。
+  实施细节见 spec §21。
+- vNext 权限内核 R3 ABAC 策略贡献 + 资源属性端口 + Policy 模式 + 原生门禁（本地完成、未提交，2026-12-03）：
+  `IResourceAuthorizationPolicy`（`EvaluateAsync(ResourcePolicyContext)`）+ 闭合判决表 `ResourcePolicyVerdict`
+  （Deny=0/Allow=1）+ `ResourcePolicyContext`（帧 SubjectId/TenantId/权限/ResourceRef/帧角色事实/`object?`
+  资源快照）+ `IResourceAttributeProvider`（`FindSnapshotAsync`，DI 解析，null 交策略裁量）落
+  `Authorization.Abstractions`；策略是代码——无 DSL/外部 PDP/运行时注册。定义构建：`ResourceAuthorizationDefinition`
+  增 `AttributeProviderType`/`Policies`，`WithPolicy<TPolicy>(permission)`/`WithAttributeProvider<TProvider>()`
+  仅 Policy 模式合法（非 Policy 携带即 Build 失败），同 `(权限, 策略类型)` 重复即 Build 失败、同权限多策略按声明
+  序评估；DI `AddResourceAuthorizationPolicy<T>()`/`AddResourceAttributeProvider<T>()`（scoped，
+  `PublicConstructors` 注解）。评估（前置阶梯不变）：该 (资源类型, 权限) 无注册策略 → `DeniedByPolicy`（无放行
+  路径）；属性端口/策略异常、未定义判决、非调用方取消 → `PolicyError`（调用方取消传播）；任一策略 Deny 立即拒绝
+  （Deny 优先于任意 Allow），任一 Allow 且无 Deny → `Allowed`，全 Deny → `DeniedByPolicy`。证据：单元
+  `ResourcePolicyEvaluationTests` + registry 扩充（Application **443/443**，R2 418 + 25）；守卫 **RES07**
+  （策略/属性端口消费点白名单四文件、`new ResourcePolicyRegistration(` 仅定义文件、Authorization 源码禁运行时
+  扫描/反射激活）——§11 守卫⑦（资源类型/策略注册冻结且编译期闭合）自此闭环；RES05/RES06 白名单补 Asset 内存
+  ACL 仓储两文件。**原生门禁**：新增 `CrestCreates.Authorization.AotHost` + `.AotFixture.Tests`（linux-x64
+  skip 守卫），真实 publish/link/run **11 场景 12 sentinel** + 三条组合冻结负控（重复策略/非 Policy 携带策略/
+  非 Policy 携带属性端口）exit 1 无成功 sentinel + 未知控制 exit 2；门禁 **1/1（35s）**。R3-5 串行回归
+  （SDK 10.0.114，linux-x64，一次一个套件）：根解决方案（含新登记项目）构建 0 错误；Application **443/443**、
+  DependencyBoundaries **320/320**（注 `CREST_RUNTIME_PG_CONNECTION` 指向 `cc-s1-pg` 5497）、Authorization
+  原生门禁 **1/1**。诚实边界：NativeAOT 声明只覆盖该 fixture 实际执行的 11 场景/12 sentinel 与其自身源码无 IL
+  警告（闭包内 `CrestCreates.Caching/RedisCrestCache` 的既有 IL2026/IL3050 属既有债务、fixture 不触达 Redis），
+  不推导 EF/PG ACL 存储、管理 HTTP、真实认证/租户链、其他 RID；Policy 无批量属性预取；业务 Handler 接入不在
+  R 轨道；R 轨道 R1–R3 至此全部落地。实施细节见 spec §22。
+- #55 pinned-scope 依赖消除（本地完成、未提交，2026-12-03）：interceptor provider 解析唯一路径收口为
+  `IServiceProviderAccessor` 契约（`Aop.Abstractions` 新增 null-safe `ResolveService<T>`；`MethodContextExtensions`
+  与 `PermissionMo`/`CacheMo`/`MultiTenantMo`/`AuditedMo` 四拦截器同口径，权限门缺 accessor 仍 fail-closed）；
+  删除 `builder.Host.UsePinnedScopeServiceProvider()` 宿主钩子与 `DependencyInjection.StaticAccessor`/
+  `Rougamo.Extensions.DependencyInjection.*` 包引用（AOP 项目改引 `Rougamo.Fody`）。移除后 Development 真实
+  DI 校验（`ValidateScopes/ValidateOnBuild`）生效：SaaSHelpdesk 测试侧根 provider scoped 解析全部改为
+  `CreateScope()`；`AddCapabilityRuntime()` 拆出 opt-in `AddCapabilityDescriptorGovernance()`（校验器 + binding
+  status contributor 依赖描述符治理组合），Asset/Procurement 描述符宿主显式调用。证据（SDK 10.0.114，linux-x64，
+  严格串行）：构建 0 错误；SaaSHelpdesk 333/333、Application 443/443 等 10 套件全绿；六套原生 publish/link/run
+  门禁复跑全绿（Authorization 1/1、CapabilityEndpoint 13/13、GeneratedCrud 28/28、Ticket 7/7、Asset 3/3、
+  Procurement 9/9）。诚实边界：SaaSHelpdesk.Web 原生 publish/link 成功（EXIT 0）且 pinned replacer exit 134
+  消失（日志零 pinned 痕迹），但原生启动被既有开放泛型仓储 DI AOT 限制阻断（`IRepository<T, Guid>` 值类型
+  泛型无法在 AOT 建 call site），EF 全宿主原生执行仍未验证；六套门禁为既有 fixture 复跑，不新增 NativeAOT
+  声明，不推导其他 RID/Provider/认证链组合。
 - ERP 示例可靠性与测试基础设施（#190，已合并：PR #190 → master `976ec0fa`，四提交 `3a893fa1`/`13397296`/
   `51e8ccf8`/`7cb4fdb2`）：ERP 出站唯一主链（业务 EF UoW 内借受管 Npgsql 事务追加 Outbox，正式
   `AddRabbitMqEventBus` 发布等 confirm，订阅提交 Inbox 后 ACK）+ 报工/结算/MES 持久幂等（操作 ID+指纹+可回放
@@ -493,4 +639,4 @@ TestBase
 
 ---
 
-**最后更新**: 2026-11-20
+**最后更新**: 2026-12-03

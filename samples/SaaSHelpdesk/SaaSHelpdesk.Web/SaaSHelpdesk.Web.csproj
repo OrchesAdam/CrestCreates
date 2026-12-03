@@ -37,4 +37,8 @@
     <ProjectReference Include="../../../src/Framework/Api/CrestCreates.OpenApi/CrestCreates.OpenApi.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="SaaSHelpdesk.Tests" />
+  </ItemGroup>
+
 </Project>

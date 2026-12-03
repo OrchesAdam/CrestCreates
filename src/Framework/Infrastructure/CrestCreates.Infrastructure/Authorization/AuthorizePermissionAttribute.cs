@@ -1,6 +1,8 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,10 +42,12 @@ namespace CrestCreates.Infrastructure.Authorization
 
             var permissionChecker = context.HttpContext.RequestServices.GetRequiredService<IPermissionChecker>();
 
+            var permissions = Permissions.Select(permission => PermissionName.Parse(permission)).ToArray();
+
             if (RequireAll)
             {
                 // 需要所有权限
-                var result = await permissionChecker.IsGrantedAsync(Permissions);
+                var result = await permissionChecker.IsGrantedAsync(permissions);
                 if (!result.AllGranted)
                 {
                     context.Result = new ForbidResult();
@@ -53,7 +57,7 @@ namespace CrestCreates.Infrastructure.Authorization
             else
             {
                 // 只需要任一权限
-                var result = await permissionChecker.IsGrantedAsync(Permissions);
+                var result = await permissionChecker.IsGrantedAsync(permissions);
                 if (result.AllProhibited)
                 {
                     context.Result = new ForbidResult();

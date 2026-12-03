@@ -11,7 +11,8 @@ if (gateMode)
     builder.WebHost.UseUrls("http://127.0.0.1:0");
 }
 
-builder.Services.AddTicketFixture();
+builder.Services.AddTicketFixture(
+    registerPermissionCatalog: !args.Contains("--ticket-closure-negative"));
 
 var app = builder.Build();
 

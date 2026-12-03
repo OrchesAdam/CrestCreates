@@ -54,6 +54,7 @@ using Microsoft.Extensions.Hosting;
 using CrestCreates.OpenApi;
 
 using CrestCreates.Capability.Abstractions;
+using CrestCreates.AspNetCore.Authorization;
 using CrestCreates.Web.Errors;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -80,7 +81,6 @@ public static class CrestCreatesWebApplicationExtensions
         CrestWebOptions options)
     {
         builder.Host.UseCrestSerilog();
-        builder.Host.UsePinnedScopeServiceProvider();
 
         var services = builder.Services;
         var configuration = builder.Configuration;
@@ -106,18 +106,18 @@ public static class CrestCreatesWebApplicationExtensions
             services.AddOpenIddictServer(oidcOptions =>
             {
                 var section = configuration.GetSection(OpenIddictServerOptions.SectionName);
-                oidcOptions.Issuer = section.GetValue(nameof(oidcOptions.Issuer), oidcOptions.Issuer);
-                oidcOptions.EnableDevelopmentEphemeralKeys = section.GetValue(nameof(oidcOptions.EnableDevelopmentEphemeralKeys), oidcOptions.EnableDevelopmentEphemeralKeys);
-                oidcOptions.EnableDevelopmentPublicPasswordClient = section.GetValue(nameof(oidcOptions.EnableDevelopmentPublicPasswordClient), oidcOptions.EnableDevelopmentPublicPasswordClient);
-                oidcOptions.EnableDevelopmentHttpTransport = section.GetValue(nameof(oidcOptions.EnableDevelopmentHttpTransport), oidcOptions.EnableDevelopmentHttpTransport);
-                section.GetSection(nameof(oidcOptions.SigningCertificateFiles)).Bind(oidcOptions.SigningCertificateFiles);
-                section.GetSection(nameof(oidcOptions.EncryptionCertificateFiles)).Bind(oidcOptions.EncryptionCertificateFiles);
-                oidcOptions.AccessTokenLifetimeMinutes = section.GetValue(nameof(oidcOptions.AccessTokenLifetimeMinutes), oidcOptions.AccessTokenLifetimeMinutes);
-                oidcOptions.RefreshTokenLifetimeDays = section.GetValue(nameof(oidcOptions.RefreshTokenLifetimeDays), 14);
-                oidcOptions.EnableAuthorizationCodeFlow = section.GetValue(nameof(oidcOptions.EnableAuthorizationCodeFlow), oidcOptions.EnableAuthorizationCodeFlow);
-                oidcOptions.EnableClientCredentialsFlow = section.GetValue(nameof(oidcOptions.EnableClientCredentialsFlow), oidcOptions.EnableClientCredentialsFlow);
-                oidcOptions.EnablePasswordFlow = section.GetValue(nameof(oidcOptions.EnablePasswordFlow), oidcOptions.EnablePasswordFlow);
-                oidcOptions.EnableRefreshTokenFlow = section.GetValue(nameof(oidcOptions.EnableRefreshTokenFlow), oidcOptions.EnableRefreshTokenFlow);
+                oidcOptions.Issuer = section[nameof(oidcOptions.Issuer)] ?? oidcOptions.Issuer;
+                oidcOptions.EnableDevelopmentEphemeralKeys = ReadBool(section, nameof(oidcOptions.EnableDevelopmentEphemeralKeys), oidcOptions.EnableDevelopmentEphemeralKeys);
+                oidcOptions.EnableDevelopmentPublicPasswordClient = ReadBool(section, nameof(oidcOptions.EnableDevelopmentPublicPasswordClient), oidcOptions.EnableDevelopmentPublicPasswordClient);
+                oidcOptions.EnableDevelopmentHttpTransport = ReadBool(section, nameof(oidcOptions.EnableDevelopmentHttpTransport), oidcOptions.EnableDevelopmentHttpTransport);
+                BindCertificates(section.GetSection(nameof(oidcOptions.SigningCertificateFiles)), oidcOptions.SigningCertificateFiles);
+                BindCertificates(section.GetSection(nameof(oidcOptions.EncryptionCertificateFiles)), oidcOptions.EncryptionCertificateFiles);
+                oidcOptions.AccessTokenLifetimeMinutes = ReadInt(section, nameof(oidcOptions.AccessTokenLifetimeMinutes), oidcOptions.AccessTokenLifetimeMinutes);
+                oidcOptions.RefreshTokenLifetimeDays = ReadInt(section, nameof(oidcOptions.RefreshTokenLifetimeDays), 14);
+                oidcOptions.EnableAuthorizationCodeFlow = ReadBool(section, nameof(oidcOptions.EnableAuthorizationCodeFlow), oidcOptions.EnableAuthorizationCodeFlow);
+                oidcOptions.EnableClientCredentialsFlow = ReadBool(section, nameof(oidcOptions.EnableClientCredentialsFlow), oidcOptions.EnableClientCredentialsFlow);
+                oidcOptions.EnablePasswordFlow = ReadBool(section, nameof(oidcOptions.EnablePasswordFlow), oidcOptions.EnablePasswordFlow);
+                oidcOptions.EnableRefreshTokenFlow = ReadBool(section, nameof(oidcOptions.EnableRefreshTokenFlow), oidcOptions.EnableRefreshTokenFlow);
             });
             services.AddOpenIddictAuthentication();
         }
@@ -156,7 +156,7 @@ public static class CrestCreatesWebApplicationExtensions
         services.AddTenantManagementCore();
         services.AddSettingManagementEfCore();
         services.AddScoped<IPermissionGrantRepository, PermissionGrantRepository>();
-        services.AddScoped<IPermissionRepository, PermissionRepository>();
+        services.AddScoped<IResourceAclRepository, ResourceAclRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
@@ -195,11 +195,12 @@ public static class CrestCreatesWebApplicationExtensions
         app.UseCrestRequestLogging();
         app.UseAccountabilityHttpTerminalObserver();
         app.UseExceptionHandling();
+        app.UseCrestLoggingReadiness();
         app.UseRouting();
         app.UseMultiTenancy();
         app.UseAuthentication();
+        app.UseExecutionFrame();
         app.UseAccountabilityHttpOperationScope();
-        app.UseTenantBoundary();
         app.UseAuthorization();
 
         return app;
@@ -224,6 +225,46 @@ public static class CrestCreatesWebApplicationExtensions
 
         await app.InitializeModulesAsync();
         return app;
+    }
+
+    private static int ReadInt(IConfigurationSection section, string key, int defaultValue)
+    {
+        var value = section[key];
+        if (value is null)
+        {
+            return defaultValue;
+        }
+
+        return int.TryParse(value, out var parsed)
+            ? parsed
+            : throw new InvalidOperationException($"Configuration key '{section.Path}:{key}' contains an invalid value.");
+    }
+
+    private static bool ReadBool(IConfigurationSection section, string key, bool defaultValue)
+    {
+        var value = section[key];
+        if (value is null)
+        {
+            return defaultValue;
+        }
+
+        return bool.TryParse(value, out var parsed)
+            ? parsed
+            : throw new InvalidOperationException($"Configuration key '{section.Path}:{key}' contains an invalid value.");
+    }
+
+    private static void BindCertificates(
+        IConfigurationSection section,
+        List<OpenIddictCertificateOptions> target)
+    {
+        try
+        {
+            section.Bind(target);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or FormatException or OverflowException)
+        {
+            throw new InvalidOperationException($"Configuration key '{section.Path}' contains an invalid value.");
+        }
     }
 
     private static void LogRegisteredModules()

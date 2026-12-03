@@ -1,3 +1,4 @@
+using CrestCreates.AspNetCore.Authorization;
 using CrestCreates.AuditLogging.Middlewares;
 using CrestCreates.DynamicApi;
 using CrestCreates.OpenApi;
@@ -57,6 +58,7 @@ if (evolutionScenario)
 
 app.UseAccountabilityHttpTerminalObserver();
 app.UseAuthentication();
+app.UseExecutionFrame();
 app.UseAuthorization();
 app.UseAccountabilityHttpOperationScope();
 app.MapCrestCapabilityEndpoints();

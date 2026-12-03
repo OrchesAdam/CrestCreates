@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using CrestCreates.Application.Contracts.Interfaces;
+using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Caching;
 using CrestCreates.Domain.Features;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,6 +30,8 @@ public static class FeatureManagementServiceCollectionExtensions
 
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IFeatureDefinitionProvider, CoreFeatureDefinitionProvider>());
+        services.TryAddEnumerable(
+            ServiceDescriptor.Transient<IPermissionDefinitionProvider, FeatureManagementPermissionDefinitionProvider>());
 
         return services;
     }

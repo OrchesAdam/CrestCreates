@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using CrestCreates.MultiTenancy.Abstract;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -25,13 +26,13 @@ public class HostOpenIddictDataSeeder : IDataSeeder
         IOpenIddictApplicationManager applicationManager,
         IOpenIddictScopeManager scopeManager,
         ILogger<HostOpenIddictDataSeeder> logger,
-        OpenIddictServerOptions options,
+        IOptions<OpenIddictServerOptions> options,
         IHostEnvironment environment)
     {
         _applicationManager = applicationManager;
         _scopeManager = scopeManager;
         _logger = logger;
-        _options = options;
+        _options = options.Value;
         _environment = environment;
     }
 

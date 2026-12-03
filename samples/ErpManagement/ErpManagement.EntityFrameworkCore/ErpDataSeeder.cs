@@ -1,4 +1,8 @@
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Permission;
+using CrestCreates.Domain.Repositories.Permission;
+using CrestCreates.Domain.Settings;
+using CrestCreates.Domain.Shared.Settings;
 using CrestCreates.Domain.Shared.Permissions;
 using CrestCreates.MultiTenancy.Abstract;
 using CrestCreates.Security.Abstractions;
@@ -14,18 +18,28 @@ namespace ErpManagement.EntityFrameworkCore;
 
 public class ErpDataSeeder : IDataSeeder
 {
+    private const string GrantProvenancePrefix = "Erp.PermissionDefaults.Grant|";
+    private const string IssuedProvenanceValue = "1";
+    private const string OperatorRemovedProvenanceValue = "0";
+
     private readonly ErpManagementDbContext _dbContext;
+    private readonly ErpHostDirectory _hostDirectory;
+    private readonly IPermissionGrantRepository _grantRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IConfiguration _configuration;
     private readonly ILogger<ErpDataSeeder> _logger;
 
     public ErpDataSeeder(
         ErpManagementDbContext dbContext,
+        ErpHostDirectory hostDirectory,
+        IPermissionGrantRepository grantRepository,
         IPasswordHasher passwordHasher,
         IConfiguration configuration,
         ILogger<ErpDataSeeder> logger)
     {
         _dbContext = dbContext;
+        _hostDirectory = hostDirectory;
+        _grantRepository = grantRepository;
         _passwordHasher = passwordHasher;
         _configuration = configuration;
         _logger = logger;
@@ -43,7 +57,7 @@ public class ErpDataSeeder : IDataSeeder
         if (await _dbContext.Materials.AnyAsync(cancellationToken))
             return;
 
-        var tenant = await _dbContext.Tenants.FirstOrDefaultAsync(cancellationToken);
+        var tenant = await _hostDirectory.Context.Tenants.FirstOrDefaultAsync(cancellationToken);
         var tenantId = tenant?.Id ?? Guid.Empty;
 
         var pcs = new UnitOfMeasure(Guid.NewGuid(), "PCS", "件", tenantId);
@@ -161,7 +175,7 @@ public class ErpDataSeeder : IDataSeeder
     /// </summary>
     private async Task SeedProcurementIdentityAsync(CancellationToken cancellationToken)
     {
-        var tenant = await _dbContext.Tenants.FirstOrDefaultAsync(cancellationToken);
+        var tenant = await _hostDirectory.Context.Tenants.FirstOrDefaultAsync(cancellationToken);
         if (tenant is null)
             return;
 
@@ -171,7 +185,7 @@ public class ErpDataSeeder : IDataSeeder
         var email = _configuration["SeedIdentity:ErpApproverEmail"] ?? "erp-approver@localhost.local";
         var password = _configuration["SeedIdentity:ErpApproverPassword"] ?? "ErpApprover#2026";
 
-        var role = await _dbContext.Roles
+        var role = await _hostDirectory.Context.Roles
             .FirstOrDefaultAsync(r => r.Name == roleName && r.TenantId == tenantId, cancellationToken);
         if (role is null)
         {
@@ -181,11 +195,11 @@ public class ErpDataSeeder : IDataSeeder
                 IsActive = true,
                 CreationTime = DateTime.UtcNow
             };
-            _dbContext.Roles.Add(role);
+            _hostDirectory.Context.Roles.Add(role);
             _logger.LogInformation("Created ERP role: {RoleName}", roleName);
         }
 
-        var user = await _dbContext.Users
+        var user = await _hostDirectory.Context.Users
             .FirstOrDefaultAsync(u => u.UserName == userName && u.TenantId == tenantId, cancellationToken);
         if (user is null)
         {
@@ -197,46 +211,35 @@ public class ErpDataSeeder : IDataSeeder
                 CreationTime = DateTime.UtcNow,
                 LastPasswordChangeTime = DateTime.UtcNow
             };
-            _dbContext.Users.Add(user);
+            _hostDirectory.Context.Users.Add(user);
             _logger.LogInformation("Created ERP approver user: {UserName}", userName);
         }
 
-        var userRole = await _dbContext.UserRoles
+        var userRole = await _hostDirectory.Context.UserRoles
             .FirstOrDefaultAsync(ur => ur.UserId == user.Id && ur.RoleId == role.Id, cancellationToken);
         if (userRole is null)
         {
-            _dbContext.UserRoles.Add(new UserRole(Guid.NewGuid(), user.Id, role.Id, tenantId));
+            _hostDirectory.Context.UserRoles.Add(new UserRole(Guid.NewGuid(), user.Id, role.Id, tenantId));
         }
 
-        foreach (var permissionName in ProcurementApprovalPermissions())
-        {
-            var exists = await _dbContext.PermissionGrants.AnyAsync(
-                g => g.PermissionName == permissionName
-                     && g.ProviderType == PermissionGrantProviderType.Role
-                     && g.ProviderKey == roleName
-                     && g.Scope == PermissionGrantScope.Tenant
-                     && g.TenantId == tenantId,
-                cancellationToken);
-            if (!exists)
-            {
-                _dbContext.PermissionGrants.Add(new PermissionGrant(
-                    Guid.NewGuid(), permissionName, PermissionGrantProviderType.Role, roleName,
-                    PermissionGrantScope.Tenant, tenantId));
-            }
-        }
+        await _hostDirectory.Context.SaveChangesAsync(cancellationToken);
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        await ReconcileRoleGrantsAsync(
+            SubjectRef.ForRole(new RoleId(role.Id)),
+            new TenantId(tenantId),
+            ProcurementApprovalPermissions(),
+            cancellationToken);
         _logger.LogInformation("ERP procurement identity seeding completed for tenant {TenantId}", tenantId);
     }
 
     private async Task SeedSalesIdentityAsync(CancellationToken cancellationToken)
     {
-        var tenant = await _dbContext.Tenants.FirstOrDefaultAsync(cancellationToken);
+        var tenant = await _hostDirectory.Context.Tenants.FirstOrDefaultAsync(cancellationToken);
         if (tenant is null) return;
 
         var tenantId = tenant.Id.ToString();
         const string roleName = ErpContractIds.SalesManagerRole;
-        var role = await _dbContext.Roles.FirstOrDefaultAsync(
+        var role = await _hostDirectory.Context.Roles.FirstOrDefaultAsync(
             entry => entry.Name == roleName && entry.TenantId == tenantId, cancellationToken);
         if (role is null)
         {
@@ -244,11 +247,11 @@ public class ErpDataSeeder : IDataSeeder
             {
                 DisplayName = "销售审批经理", IsActive = true, CreationTime = DateTime.UtcNow
             };
-            _dbContext.Roles.Add(role);
+            _hostDirectory.Context.Roles.Add(role);
         }
 
         var userName = _configuration["SeedIdentity:ErpSalesApproverUserName"] ?? "erp-sales-approver";
-        var user = await _dbContext.Users.FirstOrDefaultAsync(
+        var user = await _hostDirectory.Context.Users.FirstOrDefaultAsync(
             entry => entry.UserName == userName && entry.TenantId == tenantId, cancellationToken);
         if (user is null && _configuration["SeedIdentity:ErpSalesApproverPassword"] is { Length: > 0 } password)
         {
@@ -259,24 +262,76 @@ public class ErpDataSeeder : IDataSeeder
                 PasswordHash = _passwordHasher.HashPassword(password), IsActive = true,
                 LockoutEnabled = true, CreationTime = now, LastPasswordChangeTime = now
             };
-            _dbContext.Users.Add(user);
+            _hostDirectory.Context.Users.Add(user);
         }
 
-        if (user is not null && !await _dbContext.UserRoles.AnyAsync(
+        if (user is not null && !await _hostDirectory.Context.UserRoles.AnyAsync(
                 entry => entry.UserId == user.Id && entry.RoleId == role.Id, cancellationToken))
-            _dbContext.UserRoles.Add(new UserRole(Guid.NewGuid(), user.Id, role.Id, tenantId));
+            _hostDirectory.Context.UserRoles.Add(new UserRole(Guid.NewGuid(), user.Id, role.Id, tenantId));
 
-        foreach (var name in new[] { ErpPermissions.SalesApproval.Search, ErpPermissions.SalesApproval.Complete })
+        await _hostDirectory.Context.SaveChangesAsync(cancellationToken);
+
+        await ReconcileRoleGrantsAsync(
+            SubjectRef.ForRole(new RoleId(role.Id)),
+            new TenantId(tenantId),
+            new[] { ErpPermissions.SalesApproval.Search, ErpPermissions.SalesApproval.Complete },
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Provisioning reconciles default role grants against durable provenance records: a recorded
+    /// grant is never touched (revocations survive restarts), an unrecorded existing row is adopted,
+    /// and a role that was provisioned before but lost a row keeps it removed.
+    /// </summary>
+    private async Task ReconcileRoleGrantsAsync(
+        SubjectRef subject,
+        TenantId tenantId,
+        IEnumerable<string> permissionNames,
+        CancellationToken cancellationToken)
+    {
+        var tenantKey = tenantId.RequireValue();
+        var existingRows = (await _grantRepository.GetListBySubjectAsync(subject, cancellationToken))
+            .Where(grant => grant.Scope == PermissionGrantScope.Tenant
+                && string.Equals(grant.TenantId, tenantKey, StringComparison.Ordinal))
+            .ToList();
+        var subjectPrefix = $"{GrantProvenancePrefix}{subject.Kind}|{subject.CanonicalKey}|";
+        var previouslyProvisioned = existingRows.Count > 0 || await _hostDirectory.Context.SettingValues
+            .AnyAsync(setting => setting.Name.StartsWith(subjectPrefix), cancellationToken);
+
+        foreach (var permissionName in permissionNames)
         {
-            if (!await _dbContext.PermissionGrants.AnyAsync(grant => grant.PermissionName == name
-                    && grant.ProviderType == PermissionGrantProviderType.Role && grant.ProviderKey == roleName
-                    && grant.Scope == PermissionGrantScope.Tenant && grant.TenantId == tenantId, cancellationToken))
-                _dbContext.PermissionGrants.Add(new PermissionGrant(Guid.NewGuid(), name,
-                    PermissionGrantProviderType.Role, roleName, PermissionGrantScope.Tenant, tenantId));
+            var permission = new PermissionName(permissionName);
+            var provenanceName = BuildGrantProvenanceName(subject, tenantId, permission);
+            if (await _hostDirectory.Context.SettingValues.AnyAsync(setting => setting.Name == provenanceName, cancellationToken))
+                continue;
+
+            if (existingRows.Any(grant => string.Equals(grant.PermissionName, permissionName, StringComparison.Ordinal)))
+            {
+                AddProvenanceRecord(provenanceName, IssuedProvenanceValue);
+                continue;
+            }
+
+            if (previouslyProvisioned)
+            {
+                AddProvenanceRecord(provenanceName, OperatorRemovedProvenanceValue);
+                continue;
+            }
+
+            await _grantRepository.InsertAsync(
+                new PermissionGrant(Guid.NewGuid(), permission, subject, PermissionGrantScope.Tenant, tenantId),
+                cancellationToken);
+            AddProvenanceRecord(provenanceName, IssuedProvenanceValue);
         }
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        await _hostDirectory.Context.SaveChangesAsync(cancellationToken);
     }
+
+    private static string BuildGrantProvenanceName(SubjectRef subject, TenantId tenantId, PermissionName permissionName)
+        => $"{GrantProvenancePrefix}{subject.Kind}|{subject.CanonicalKey}|{PermissionGrantScope.Tenant}|{tenantId.RequireValue()}|{permissionName}";
+
+    private void AddProvenanceRecord(string name, string value)
+        => _hostDirectory.Context.SettingValues.Add(new SettingValue(
+            Guid.NewGuid(), name, SettingScope.Global, string.Empty, value, false));
 
     private static IEnumerable<string> ProcurementApprovalPermissions()
     {

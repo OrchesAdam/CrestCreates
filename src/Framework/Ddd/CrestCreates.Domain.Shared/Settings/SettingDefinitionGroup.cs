@@ -39,6 +39,18 @@ public class SettingDefinitionGroup
         SettingValueType valueType = SettingValueType.String,
         bool isEncrypted = false,
         SettingScope scopes = SettingScope.Global)
+        => AddDefinition(name, displayName, description, defaultValue, valueType, isEncrypted, scopes, null, null);
+
+    public SettingDefinition AddDefinition(
+        string name,
+        string? displayName,
+        string? description,
+        string? defaultValue,
+        SettingValueType valueType,
+        bool isEncrypted,
+        SettingScope scopes,
+        int? minimum,
+        int? maximum)
     {
         if (_definitions.Any(definition => string.Equals(definition.Name, name, StringComparison.OrdinalIgnoreCase)))
         {
@@ -53,7 +65,9 @@ public class SettingDefinitionGroup
             defaultValue,
             valueType,
             isEncrypted,
-            scopes);
+            scopes,
+            minimum,
+            maximum);
 
         _definitions.Add(definition);
         return definition;

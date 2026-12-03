@@ -8,19 +8,4 @@ public class TenantBootstrapOptions
     public string DefaultAdminPassword { get; set; } = "Admin123!";
     public string DefaultRoleName { get; set; } = "Default";
     public string DefaultRoleDisplayName { get; set; } = "默认角色";
-    public bool BootstrapAdminRole { get; set; } = true;
-    public bool BootstrapBasicPermissions { get; set; } = true;
-    public string[] BasicPermissions { get; set; } = new[]
-    {
-        "TenantManagement.View",
-        "TenantManagement.Update",
-        "Users.View",
-        "Users.Create",
-        "Users.Update",
-        "Users.Delete",
-        "Roles.View",
-        "Roles.Create",
-        "Roles.Update",
-        "Roles.Delete"
-    };
 }

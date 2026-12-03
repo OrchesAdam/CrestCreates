@@ -1,7 +1,7 @@
-using System;
 using System.Threading.Tasks;
 using CrestCreates.Authorization;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Shared.Permissions;
 using CrestCreates.MultiTenancy.Abstract;
 using FluentAssertions;
@@ -34,18 +34,22 @@ public class TenantPermissionScopeValidatorTests
     [Fact]
     public async Task ValidateAsync_WithGlobalScope_AlwaysAllows()
     {
-        var grant = new PermissionGrantInfo
-        {
-            PermissionName = "Test.Permission",
-            ProviderType = PermissionGrantProviderType.Role,
-            ProviderKey = "Admin",
-            Scope = PermissionGrantScope.Global
-        };
-
-        var result = await _validator.ValidateAsync(grant);
+        var result = await _validator.ValidateAsync(Grant(PermissionGrantScope.Global));
 
         result.IsAllowed.Should().BeTrue();
         result.IsSuperAdminOverride.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WithAuthenticatedTenantSubjectAndMissingContext_Denies()
+    {
+        _currentUserMock.Setup(u => u.IsAuthenticated).Returns(true);
+        _currentUserMock.Setup(u => u.TenantId).Returns("tenant-a");
+
+        var result = await _validator.ValidateAsync(Grant(PermissionGrantScope.Global));
+
+        result.IsAllowed.Should().BeFalse();
+        result.FailureReason.Should().Contain("租户上下文");
     }
 
     [Fact]
@@ -54,15 +58,7 @@ public class TenantPermissionScopeValidatorTests
         _currentUserMock.Setup(u => u.IsSuperAdmin).Returns(false);
         _currentTenantMock.Setup(t => t.Id).Returns("current-tenant");
 
-        var grant = new PermissionGrantInfo
-        {
-            PermissionName = "Test.Permission",
-            ProviderType = PermissionGrantProviderType.Role,
-            ProviderKey = "Admin",
-            Scope = PermissionGrantScope.Global
-        };
-
-        var result = await _validator.ValidateAsync(grant);
+        var result = await _validator.ValidateAsync(Grant(PermissionGrantScope.Global));
 
         result.IsAllowed.Should().BeFalse();
         result.FailureReason.Should().Contain("全局权限");
@@ -74,15 +70,7 @@ public class TenantPermissionScopeValidatorTests
         _currentUserMock.Setup(u => u.IsSuperAdmin).Returns(true);
         _currentTenantMock.Setup(t => t.Id).Returns("current-tenant");
 
-        var grant = new PermissionGrantInfo
-        {
-            PermissionName = "Test.Permission",
-            ProviderType = PermissionGrantProviderType.Role,
-            ProviderKey = "Admin",
-            Scope = PermissionGrantScope.Global
-        };
-
-        var result = await _validator.ValidateAsync(grant);
+        var result = await _validator.ValidateAsync(Grant(PermissionGrantScope.Global));
 
         result.IsAllowed.Should().BeTrue();
         result.IsSuperAdminOverride.Should().BeTrue();
@@ -92,41 +80,63 @@ public class TenantPermissionScopeValidatorTests
     public async Task ValidateAsync_WithTenantScopeInHostContext_AllowsAuthorizedManagement()
     {
         _currentUserMock.Setup(u => u.IsSuperAdmin).Returns(false);
+        _currentUserMock.Setup(u => u.IsAuthenticated).Returns(true);
+        _currentUserMock.Setup(u => u.TenantId).Returns((string?)null!);
         _currentTenantMock.Setup(t => t.Id).Returns((string?)null);
 
-        var grant = new PermissionGrantInfo
-        {
-            PermissionName = "Test.Permission",
-            ProviderType = PermissionGrantProviderType.Role,
-            ProviderKey = "Admin",
-            Scope = PermissionGrantScope.Tenant,
-            TenantId = "tenant-b"
-        };
-
-        var result = await _validator.ValidateAsync(grant);
+        var result = await _validator.ValidateAsync(Grant(PermissionGrantScope.Tenant, "tenant-b"));
 
         result.IsAllowed.Should().BeTrue();
         result.IsSuperAdminOverride.Should().BeFalse();
     }
 
     [Fact]
-    public async Task ValidateAsync_WithSuperAdmin_CrossTenantAlwaysAllowed()
+    public async Task ValidateAsync_WithAuthenticatedHostSubjectAndTenantContext_Denies()
+    {
+        _currentUserMock.Setup(u => u.IsAuthenticated).Returns(true);
+        _currentUserMock.Setup(u => u.IsSuperAdmin).Returns(false);
+        _currentUserMock.Setup(u => u.TenantId).Returns((string?)null!);
+        _currentTenantMock.Setup(t => t.Id).Returns("tenant-a");
+
+        var result = await _validator.ValidateAsync(Grant(PermissionGrantScope.Global));
+
+        result.IsAllowed.Should().BeFalse();
+        result.FailureReason.Should().Contain("租户上下文");
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WithSuperAdminInHostContext_CrossTenantAllowed()
     {
         _currentUserMock.Setup(u => u.IsSuperAdmin).Returns(true);
 
-        var grant = new PermissionGrantInfo
-        {
-            PermissionName = "Test.Permission",
-            ProviderType = PermissionGrantProviderType.Role,
-            ProviderKey = "Admin",
-            Scope = PermissionGrantScope.Tenant,
-            TenantId = "different-tenant"
-        };
-
-        var result = await _validator.ValidateAsync(grant);
+        var result = await _validator.ValidateAsync(Grant(PermissionGrantScope.Tenant, "different-tenant"));
 
         result.IsAllowed.Should().BeTrue();
         result.IsSuperAdminOverride.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WithSuperAdminBoundToAnotherTenant_Denies()
+    {
+        _currentUserMock.Setup(u => u.IsSuperAdmin).Returns(true);
+        _currentTenantMock.Setup(t => t.Id).Returns("tenant-a");
+
+        var result = await _validator.ValidateAsync(Grant(PermissionGrantScope.Tenant, "different-tenant"));
+
+        result.IsAllowed.Should().BeFalse();
+        result.FailureReason.Should().Contain("不属于当前租户");
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WithSuperAdminBoundToMatchingTenant_AllowsWithoutOverride()
+    {
+        _currentUserMock.Setup(u => u.IsSuperAdmin).Returns(true);
+        _currentTenantMock.Setup(t => t.Id).Returns("tenant-a");
+
+        var result = await _validator.ValidateAsync(Grant(PermissionGrantScope.Tenant, "tenant-a"));
+
+        result.IsAllowed.Should().BeTrue();
+        result.IsSuperAdminOverride.Should().BeFalse();
     }
 
     [Fact]
@@ -136,16 +146,19 @@ public class TenantPermissionScopeValidatorTests
         _currentUserMock.Setup(u => u.IsSuperAdmin).Returns(false);
         _currentTenantMock.Setup(t => t.Id).Returns(tenantId);
 
-        var grant = new PermissionGrantInfo
-        {
-            PermissionName = "Test.Permission",
-            ProviderType = PermissionGrantProviderType.Role,
-            ProviderKey = "Admin",
-            Scope = PermissionGrantScope.Tenant,
-            TenantId = tenantId
-        };
+        var result = await _validator.ValidateAsync(Grant(PermissionGrantScope.Tenant, tenantId));
 
-        var result = await _validator.ValidateAsync(grant);
+        result.IsAllowed.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WithGuidSpellingVariantTenantId_Allows()
+    {
+        _currentUserMock.Setup(u => u.IsSuperAdmin).Returns(false);
+        _currentTenantMock.Setup(t => t.Id).Returns("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+
+        var result = await _validator.ValidateAsync(
+            Grant(PermissionGrantScope.Tenant, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"));
 
         result.IsAllowed.Should().BeTrue();
     }
@@ -156,19 +169,37 @@ public class TenantPermissionScopeValidatorTests
         _currentUserMock.Setup(u => u.IsSuperAdmin).Returns(false);
         _currentTenantMock.Setup(t => t.Id).Returns("current-tenant");
 
+        var result = await _validator.ValidateAsync(Grant(PermissionGrantScope.Tenant, "different-tenant"));
+
+        result.IsAllowed.Should().BeFalse();
+        result.FailureReason.Should().Contain("不属于当前租户");
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WithEmptyTenantId_Denies()
+    {
         var grant = new PermissionGrantInfo
         {
-            PermissionName = "Test.Permission",
-            ProviderType = PermissionGrantProviderType.Role,
-            ProviderKey = "Admin",
+            PermissionName = new PermissionName("Test.Permission"),
+            Subject = SubjectRef.ForRole(new RoleId(System.Guid.Parse("7b1f0a3e-0000-4000-8000-000000000001"))),
             Scope = PermissionGrantScope.Tenant,
-            TenantId = "different-tenant"
+            TenantId = default(TenantId)
         };
 
         var result = await _validator.ValidateAsync(grant);
 
         result.IsAllowed.Should().BeFalse();
-        result.FailureReason.Should().Contain("不属于当前租户");
+        result.FailureReason.Should().Contain("requires TenantId");
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WithUndefinedScope_Denies()
+    {
+        var result = await _validator.ValidateAsync(
+            Grant((PermissionGrantScope)42));
+
+        result.IsAllowed.Should().BeFalse();
+        result.FailureReason.Should().Contain("Undefined");
     }
 
     [Fact]
@@ -176,7 +207,7 @@ public class TenantPermissionScopeValidatorTests
     {
         _currentUserMock.Setup(u => u.IsSuperAdmin).Returns(true);
 
-        var result = await _validator.CanGrantPermissionToTenantAsync("any-tenant");
+        var result = await _validator.CanGrantPermissionToTenantAsync(new TenantId("any-tenant"));
 
         result.Should().BeTrue();
     }
@@ -188,7 +219,7 @@ public class TenantPermissionScopeValidatorTests
         _currentUserMock.Setup(u => u.IsSuperAdmin).Returns(false);
         _currentTenantMock.Setup(t => t.Id).Returns(tenantId);
 
-        var result = await _validator.CanGrantPermissionToTenantAsync(tenantId);
+        var result = await _validator.CanGrantPermissionToTenantAsync(new TenantId(tenantId));
 
         result.Should().BeTrue();
     }
@@ -199,8 +230,16 @@ public class TenantPermissionScopeValidatorTests
         _currentUserMock.Setup(u => u.IsSuperAdmin).Returns(false);
         _currentTenantMock.Setup(t => t.Id).Returns("current-tenant");
 
-        var result = await _validator.CanGrantPermissionToTenantAsync("different-tenant");
+        var result = await _validator.CanGrantPermissionToTenantAsync(new TenantId("different-tenant"));
 
         result.Should().BeFalse();
     }
+
+    private static PermissionGrantInfo Grant(PermissionGrantScope scope, string? tenantId = null) => new()
+    {
+        PermissionName = new PermissionName("Test.Permission"),
+        Subject = SubjectRef.ForRole(new RoleId(System.Guid.Parse("7b1f0a3e-0000-4000-8000-000000000001"))),
+        Scope = scope,
+        TenantId = tenantId is null ? null : new TenantId(tenantId)
+    };
 }

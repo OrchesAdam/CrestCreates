@@ -3,27 +3,25 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CrestCreates.AspNetCore.Authentication.OpenIddict.Services;
+using CrestCreates.Infrastructure.Authorization;
 using CrestCreates.Security.Abstractions;
 using CrestCreates.Domain.Permission;
 using CrestCreates.Domain.Repositories.Permission;
 using CrestCreates.MultiTenancy.Abstract;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace CrestCreates.AspNetCore.Authentication.OpenIddict.Handlers;
 
 public sealed class PasswordGrantHandlerImpl : IPasswordGrantHandler
 {
-    // Default lockout thresholds; can be overridden by registering
-    // OpenIddict-specific options once a dedicated options class is introduced.
-    private const int DefaultMaxAccessFailedCount = 5;
-    private const int DefaultLockoutMinutes = 15;
-
     private readonly IUserRepository _userRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ICurrentTenant _currentTenant;
     private readonly IIdentitySecurityLogWriter _securityLogService;
     private readonly ILogger<PasswordGrantHandlerImpl> _logger;
+    private readonly IdentityAuthenticationOptions _identityOptions;
 
     public PasswordGrantHandlerImpl(
         IUserRepository userRepository,
@@ -31,7 +29,8 @@ public sealed class PasswordGrantHandlerImpl : IPasswordGrantHandler
         IPasswordHasher passwordHasher,
         ICurrentTenant currentTenant,
         IIdentitySecurityLogWriter securityLogService,
-        ILogger<PasswordGrantHandlerImpl> logger)
+        ILogger<PasswordGrantHandlerImpl> logger,
+        IOptions<IdentityAuthenticationOptions> identityOptions)
     {
         _userRepository = userRepository;
         _roleRepository = roleRepository;
@@ -39,6 +38,7 @@ public sealed class PasswordGrantHandlerImpl : IPasswordGrantHandler
         _currentTenant = currentTenant;
         _securityLogService = securityLogService;
         _logger = logger;
+        _identityOptions = identityOptions.Value;
     }
 
     public async Task<PasswordGrantResult> HandleAsync(
@@ -150,9 +150,9 @@ public sealed class PasswordGrantHandlerImpl : IPasswordGrantHandler
         user.AccessFailedCount += 1;
         user.LastModificationTime = DateTime.UtcNow;
 
-        if (user.LockoutEnabled && user.AccessFailedCount >= DefaultMaxAccessFailedCount)
+        if (user.LockoutEnabled && user.AccessFailedCount >= _identityOptions.MaxAccessFailedCount)
         {
-            user.LockoutEndTime = DateTime.UtcNow.AddMinutes(DefaultLockoutMinutes);
+            user.LockoutEndTime = DateTime.UtcNow.AddMinutes(_identityOptions.LockoutMinutes);
         }
 
         await _userRepository.UpdateAsync(user);
@@ -174,8 +174,8 @@ public sealed class PasswordGrantHandlerImpl : IPasswordGrantHandler
         var roles = await _roleRepository.GetByUserIdAsync(userId, cancellationToken);
         return roles
             .Where(r => !string.IsNullOrWhiteSpace(r.Name))
-            .Select(r => r.Name)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(r => r.Name.Trim())
+            .Distinct(StringComparer.Ordinal)
             .ToArray();
     }
 

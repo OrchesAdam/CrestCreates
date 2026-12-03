@@ -80,6 +80,8 @@ namespace CrestCreates.CodeGenerator.TenantDbContextFactoryGenerator
             foreach (var dbContext in dbContexts)
             {
                 if (dbContext == null) continue;
+                // Shared abstract model bases are not instantiable tenant contexts.
+                if (dbContext.IsAbstract) continue;
                 var fullName = dbContext.ToDisplayString();
                 if (processed.Contains(fullName)) continue;
                 processed.Add(fullName);

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using CrestCreates.Authorization;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Shared.DataFilter;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Logging;
@@ -18,24 +19,21 @@ public sealed class FixturePermissionChecker : IPermissionChecker
 {
     public HashSet<string> Denied { get; } = new(StringComparer.Ordinal);
 
-    public Task<bool> IsGrantedAsync(string permissionName) => Task.FromResult(!Denied.Contains(permissionName));
+    public Task<bool> IsGrantedAsync(PermissionName permissionName)
+        => Task.FromResult(!Denied.Contains(permissionName.RequireValue()));
 
-    public Task<bool> IsGrantedAsync(ClaimsPrincipal principal, string permissionName)
-        => Task.FromResult(!Denied.Contains(permissionName));
-
-    public Task<MultiplePermissionGrantResult> IsGrantedAsync(string[] permissionNames)
+    public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames)
         => Task.FromResult(Result(permissionNames));
 
-    public Task<MultiplePermissionGrantResult> IsGrantedAsync(ClaimsPrincipal principal, string[] permissionNames)
-        => Task.FromResult(Result(permissionNames));
-
-    public Task CheckAsync(string permissionName)
-        => Denied.Contains(permissionName)
-            ? throw new CrestPermissionException(permissionName)
+    public Task CheckAsync(PermissionName permissionName)
+        => Denied.Contains(permissionName.RequireValue())
+            ? throw new CrestPermissionException(permissionName.RequireValue())
             : Task.CompletedTask;
 
-    private MultiplePermissionGrantResult Result(string[] permissionNames)
-        => new(permissionNames.ToDictionary(name => name, name => !Denied.Contains(name), StringComparer.Ordinal));
+    private MultiplePermissionGrantResult Result(IReadOnlyCollection<PermissionName> permissionNames)
+        => new(permissionNames.ToDictionary(
+            name => name,
+            name => !Denied.Contains(name.RequireValue())));
 }
 
 /// <summary>One stable authenticated identity; Ticket is not tenant-scoped.</summary>

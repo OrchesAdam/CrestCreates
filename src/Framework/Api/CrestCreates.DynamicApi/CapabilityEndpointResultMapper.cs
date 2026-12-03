@@ -121,6 +121,7 @@ internal static class CapabilityEndpointResultMapper
             "UNAUTHORIZED" => Results.Forbid(),
             "CAPABILITY_NOT_FOUND" => Results.NotFound(),
             "CAPABILITY_RESOURCE_NOT_FOUND" => Results.NotFound(),
+            "CAPABILITY_CONTEXT_REQUIRED" => Results.StatusCode(StatusCodes.Status403Forbidden),
             "CAPABILITY_FORBIDDEN" => Results.StatusCode(StatusCodes.Status403Forbidden),
             "CAPABILITY_INVOCATION_SOURCE_FORBIDDEN" => Results.StatusCode(StatusCodes.Status403Forbidden),
             "CAPABILITY_DECISION_CONFLICT" => Results.StatusCode(StatusCodes.Status409Conflict),

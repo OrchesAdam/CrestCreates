@@ -101,7 +101,9 @@ linux-x64 上 CI 必跑（`Category=NativeAotGate` 过滤）；非 linux-x64 环
 | Agent Authoring `8a.v1` 显式 unsupported / needs-clarification 终态（#159 S1–S3） | 本地 `dotnet test tests/Runtime/Agent/CrestCreates.Agent.ControlPlane.JsonContracts.AotFixture.Tests -c Release`（**验收入口为用户目录官方 SDK 10.0.114 + 隐式 ILCompiler 10.0.14**；默认 `/usr/bin/dotnet` 仍 10.0.113） | 同上 fixture + `.Tests`（`AgentAuthoringOutcomeNativeAotFixture`） | 纯 STJ SourceGen（parser + 契约两侧 context） | linux-x64 | publish/link/**run**（11/11：1 绿色点名运行 + 9 条负控逐条独立运行 + 1 未知控制名拒绝） | 原生进程内断言：两个显式终态的结构化往返（含**读回 `Status`**）、presence 七形态（`null`/`{}`/`[]`/有内容同等被拒）、两张闭码表越界与 Ordinal 大小写、Stage A 词表（item 层 `extra` + 别名 `Unsupported`）与「payload 子对象重复 + 单一错 hash」的类别优先级、四条披露示例逐条过正式 parser、必需 JSON 根可解析且反射兜底关闭。负控两层分开：正确拒绝=绿色 exit 0 + 自身 sentinel；门禁负控=非零且无群/总 sentinel，输入篡改类还必须先出 `CONTROL_SETUP_LANDED` 见证，设置失败走 `:SETUP-FAIL` 通道不得冒充目标拒绝。判别回证：生产守卫变异 M1–M4 各只红名下场景；反例 CF-1（只删状态写入）与 CF-2（只删两条读回状态比较）均得 9 通过/2 失败 | 只覆盖实际执行的信封样本，**不外推 §10.1 全 23 行矩阵**（全矩阵为 JIT 单测证据）、不外推其他 RID、不外推认证/审批/activation 链；不推导 Asset 真实链路（JIT + PG 证据另列）与带凭据模型行为（S5 已另行完成单次 JIT live，见能力地图 §8；不新增原生覆盖）。其余七个原生门禁仍按升级前工具链列账，未在 10.0.114 复验 | **NativeAOT-verified**（所列样本，linux-x64，SDK 10.0.114 入口） |
 | Runtime 持久化 / Workflow / HumanTask / Outbox（PostgreSQL 直连 Npgsql） | `ci.yml`「Persistence / PostgreSQL direct Npgsql provider」 | `Runtime.Persistence.PostgreSql.AotFixture.Tests`（AotHost） | Npgsql + PostgreSQL 16（`CREST_RUNTIME_PG_CONNECTION`） | linux-x64 | publish/link/**run**（需 DB） | `PHASE9B_*`、`PHASE9C_*`、`CRESTCREATES_RUNTIME_OUTBOX_OK`、`CRESTCREATES_HUMANTASK_RELIABLE_DELIVERY_OK`、`CRESTCREATES_WORKFLOW_CONTINUATION_RESUME_NATIVE_OK`、`CRESTCREATES_OUTBOX_TERMINAL_ALREADY_APPLIED/STALE_FENCE_OK`、`CRESTCREATES_WORKFLOW_CONDITION_AOT_OK`、`CRESTCREATES_DURABLE_CONTROL_PLANE_WORKFLOW_CAPABILITY/HUMAN_TASK/SUBWORKFLOW_OK`、`CRESTCREATES_DURABLE_AGENT_MEMORY_OK`、`CRESTCREATES_AGENTTOOL_PREDISPATCH_CW04/05/07/08/09_OK` 等；2026-11-24 新增断言：continuation `RunOperationId == CompletionEventId`，正式执行完成后同 acceptance 重放返回 `NoResumeRequired` | 依赖 DB；崩溃窗口为 kill 子进程模拟而非真实崩溃；无 HTTP；`CRESTCREATES_WORKFLOW_ACCOUNTABILITY_ACCEPTED_BEFORE_RESTART_OK` 打印但未断言；V019 恢复 claim 的跨 provider 并发、失败释放与旧 revision 拒绝由 JIT PostgreSQL 回归证明，原生行只证明正式完成/拒绝重放路径，不承诺 lease 到期后分布式 exactly-once | **NativeAOT-verified**（所列场景；边界见覆盖限制） |
 | Agent Tool pre-dispatch 崩溃恢复（CW04/05/07/08/09） | 同上（`AotHost <conn> <schema> predispatch-scenario`） | 同上 | Npgsql | linux-x64 | publish/link/run（需 DB） | 重派生子进程打印 `PREDISPATCH_CWxx_<attemptId>`，父进程回收后 reconciliation 断言 `Abandoned`/`Released`、二次 reconcile `AlreadyReleased` | kill-based 模拟 | **NativeAOT-verified** |
-| Control Plane reference data / versioned org cache | 同上（`AotScenarioVariant` 逐场景 + C12 ledger） | 同上 | Npgsql | linux-x64 | publish/link/run（需 DB） | `CRESTCREATES_DURABLE_REFERENCE_ORGANIZATION_OK`、`CRESTCREATES_DURABLE_REFERENCE_DATA_PERMISSION_OK`、`CRESTCREATES_DURABLE_CONTROL_PLANE_REFERENCE_DATA_OK`、`CRESTCREATES_VERSIONED_ORGANIZATION_CACHE_OK` | 仅记录 `CaseId.C12 / RequiredRunner.Aot` 执行向量 | **NativeAOT-verified** |
+| Control Plane reference data / versioned org cache | 同上（`AotScenarioVariant` 逐场景 + C12 ledger） | 同上 | Npgsql | linux-x64 | publish/link/run（需 DB） | `CRESTCREATES_DURABLE_REFERENCE_ORGANIZATION_OK`、`CRESTCREATES_DURABLE_REFERENCE_DATA_PERMISSION_OK`、`CRESTCREATES_DURABLE_CONTROL_PLANE_CAPABILITY_CONTEXT_OK`、`CRESTCREATES_DURABLE_CONTROL_PLANE_REFERENCE_DATA_OK`、`CRESTCREATES_VERSIONED_ORGANIZATION_CACHE_OK` | 仅记录 `CaseId.C12 / RequiredRunner.Aot` 执行向量 | **NativeAOT-verified** |
+| 租户数据库目标平台协议核心（S1：目录/租约/受验证连接，`CrestCreates.Data.TenantTarget`） | 本地 `dotnet test tests/Persistence/CrestCreates.Data.TenantTarget.AotFixture.Tests`（SDK 10.0.114 入口；CI 未接入） | `CrestCreates.Data.TenantTarget.AotHost` + `.AotFixture.Tests` | 裸 Npgsql + 隔离 PostgreSQL 16（`CREST_RUNTIME_PG_CONNECTION`）；协议核心不引用 EF Core | linux-x64 | publish/link/**run**（需 DB；每场景独立 schema，预约 sticky 不复用） | 7 sentinel：`CRESTCREATES_TENANT_TARGET_LEASE_OK`（单目录连接 + 租约窗口开关）、`INTERCEPTOR_OK`、`CLOSE_ON_FAILURE_OK`（失配关闭 + 重开重验）、`REBIND_MUTEX_OK`（advisory 锁串行）、`QUOTED_SCHEMA_OK`（引号大小写保真，会话身份取原值）、`PREOPEN_BINDING_OK`（开前结构绑定拒绝、零会话读）、总 `NATIVE_OK`；三条负控 `no-close`/`second-connection`/`rebind-bypass` 各自 exit 1 + `NEGATIVE_CONTROL_CAUGHT` 且无成功 sentinel；未知控制名 setup 前 exit 2；publish 无 IL2026/IL3050 警告 | 仅协议核心原语路径；DbContext 转发入口与 EF 拦截器适配器为 JIT 覆盖（EF Core 无原生证据）；方言/目录为 fixture 实现，不推导消费方（Helpdesk/ERP）迁移后的组合；不承诺跨宿主分布式协调 | **NativeAOT-verified**（该 fixture 范围，2026-12-01） |
+| 资源授权内核（R3：`ResourceAuthorizationService` + 冻结注册表 + Tenant/Owner/Acl/Policy 四模式 + ABAC 策略） | 本地 `dotnet test tests/Framework/Infrastructure/CrestCreates.Authorization.AotFixture.Tests`（SDK 10.0.114 入口；CI 未接入） | `tests/Framework/Infrastructure/CrestCreates.Authorization.AotHost` + `.AotFixture.Tests` | 真实 `ResourceAuthorizationRegistry` + `ResourceAuthorizationService`（无 ORM/HTTP）；仅 fixture 帧访问器/审计 sink/服务提供者/ACL 内存 store/owner/属性端口/策略叶子 | linux-x64 | publish/link/**run** | 11 场景 12 sentinel：`TENANT`/`OWNER`/`ACL`/`POLICY_ALLOW`/`POLICY_DENY`/`POLICY_MISSING`/`POLICY_ERROR`/`DENY_PRIORITY`/`BATCH`/`SUPERADMIN_BYPASS`/`BASELINE_FAIL_CLOSED` + 总 `CRESTCREATES_AUTHORIZATION_NATIVE_OK`；三条组合冻结负控（重复策略/非 Policy 携带策略/非 Policy 携带属性端口）各自 exit 1 + `NEGATIVE_CONTROL_CAUGHT` 且无成功 sentinel；未知控制名 setup 前 exit 2；fixture 自身源码无 IL2026/IL3050 警告（闭包内 Caching/Redis 既有警告为既有债务、fixture 不触达 Redis） | 内存 ACL store 与 fixture 策略/端口叶子；不证明 EF/PG ACL 存储、管理 HTTP、真实认证/租户链、其他 RID；Policy 无批量属性预取；业务 Handler 接入不在 R 轨道 | **NativeAOT-verified**（该 fixture 范围，2026-12-03） |
 
 ### 2.2 Golden App 组合执行（含 HTTP 自请求）
 
@@ -167,3 +169,92 @@ linux-x64 上 CI 必跑（`Category=NativeAotGate` 过滤）；非 linux-x64 环
 
 CI 有效性以 PR 最终 head 的 `ci.yml`/`full-validation.yml` 运行为准；关闭要求中的“有效 CI 的 native 门禁通过”
 以该 run 为最终证据。
+
+S1 租户目标协议核心（2026-12-01，本地，~/.dotnet 10.0.114 + 隔离 PG16 `cc-s1-pg`）：
+
+| 命令 | 结果 |
+| --- | --- |
+| `dotnet test tests/Persistence/CrestCreates.OrmProviders.Tests --filter "FullyQualifiedName~TenantTargetProtocolTests"` | 17/17 通过（JIT 协议套件，Sqlite + scripted dialect，570ms） |
+| `dotnet test tests/Persistence/CrestCreates.Data.TenantTarget.AotFixture.Tests` | 1/1 通过（真实 publish/link/run，7 sentinel + 2 负控 exit 1 + 未知控制 exit 2，23s 热缓存） |
+
+首跑失败记录：AotHost 原引用 Data.EFCore，EF Core 反射/动态路径（IL2026/IL3050，migrations）进入
+原生编译图导致 ilc 失败；按原语边界裁定拆分独立 EF-free 项目 `CrestCreates.Data.TenantTarget`
+（CapabilityMap §3 准入）后重跑通过。负控首跑另暴露门禁脚本共享 schema 问题（sticky 预约冲突），
+改为每场景独立 schema 后可重复执行。后续复审发现当时的 second-connection 计数包含第一条连接，详见下方修复复验。
+
+S3/S5/S6 集成树复验（2026-12-01，本地，~/.dotnet 10.0.114 + 单一隔离 PG16 `cc-s1-pg` 127.0.0.1:5497，串行）：
+
+| 命令 | 结果 |
+| --- | --- |
+| `dotnet test tests/Persistence/CrestCreates.Data.TenantTarget.AotFixture.Tests --no-build` | 1/1 通过（真实 publish/link/run，7 sentinel + 2 负控 + 未知控制拒绝，29s） |
+| `dotnet test tests/Framework/Api/CrestCreates.GeneratedCrud.AotFixture.Tests --no-build` | 28/28 通过（含负控，1m36s） |
+| `dotnet test tests/Framework/Api/CrestCreates.CapabilityEndpoint.AotFixture.Tests --no-build` | 13/13 通过（含 loopback 请求断言与进程回收，51s） |
+| `dotnet test tests/Persistence/CrestCreates.Runtime.Persistence.PostgreSql.AotFixture.Tests` | 1/1 通过（真实 publish/link/run，2m39s） |
+| `dotnet test tests/Boundary/CrestCreates.DependencyBoundaries.Tests` | 301/301 通过（含证据账本门禁；需 Organization 223/223、DescriptorDraft 132/132、Runtime.Persistence.PostgreSql 497/497 先行执行写入 executed tuples，3m23s） |
+| `dotnet test tests/Framework/Api/CrestCreates.TicketHttpProjection.AotFixture.Tests`（JIT 回归链内） | 6/6 通过（1 JIT + 5 原生事实，集成 fixture：S3 `ContextRequirementMiddleware` + S5 客户 eligibility/绑定租户种子，3m33s） |
+
+复验对象是 S1+S3+S5+S6 文件级集成后的主工作区（跨切片修复：TicketFixtureComposition 双切片合并、
+MemoryCustomerRepository 种子租户对齐 fixture 绑定租户、CapabilityContractSpec 两字段 ADP002 分类）。
+环境裁定（用户 2026-12-01）：测试环境不使用 MSSQL，统一单一 PostgreSQL；`SqlServerSinkDdlTimingTests`
+两条真实 DDL 时序控制保持确定性跳过，**真实 DDL 时序未验证**。AssetManagement/Procurement 两门禁
+仍为升级前工具链证据，本轮未复验；其余门禁支持声明边界不变（linux-x64，仅已执行场景）。
+
+复审修复后使用同一隔离 PostgreSQL 16 和 .NET SDK 10.0.114 串行复验：
+
+| 门禁 | 实跑结果 |
+| --- | --- |
+| TenantTarget AotFixture | 1/1。原生 publish/link/run，7 个成功 sentinel，no-close、second-connection、rebind-bypass 三条独立负控均以 1 退出并输出对应控制标记，无成功 sentinel。未知控制以 2 退出。|
+| PostgreSqlRuntime AotFixture | 1/1。原生 publish/link/run。新增 `CRESTCREATES_DURABLE_CONTROL_PLANE_CAPABILITY_CONTEXT_OK` 断言，经草稿存储真实往返保留 Tenant/Authenticated 字段与两类 canonical hash。 |
+
+## vNext 权限内核 B5 全量回归中的原生门禁复跑（2026-12-03，本地，~/.dotnet 10.0.114 + 长驻 PG16 `cc-s1-pg` + RabbitMQ `cc-s1-rabbitmq`，linux-x64，严格串行）
+
+B5 gate 要求全量串行回归（spec §19），其中对全部既有原生门禁做 publish/link/run 复跑；B4/B5 均未新增
+原生门禁，本轮只复验既有声明，不扩大任何 `NativeAOT-verified` 范围。16 个门禁全部通过：
+
+| 门禁 | 结果 |
+| --- | --- |
+| Core.AotHost | 2/2（16s） |
+| Data.Abstractions AotFixture | 1/1（36s） |
+| TenantTarget AotFixture | 1/1（29s） |
+| Runtime.Persistence.PostgreSql AotFixture | 1/1（2m56s） |
+| GeneratedCrud AotFixture | 28/28（1m41s） |
+| CapabilityEndpoint AotFixture | 13/13（1m30s，§11 指定的 B5 复跑项） |
+| TicketHttpProjection AotFixture | 7/7（3m27s） |
+| Mcp AotFixture | 1/1（35s） |
+| Mcp.Memory AotFixture | 1/1（43s） |
+| Agent.ControlPlane.JsonContracts AotFixture | 11/11（1m12s） |
+| Agent.Memory.Tools AotFixture | 1/1（39s） |
+| Agent.Tools AotFixture | 1/1（27s） |
+| EventBus.Local AotHost | 1/1（34s） |
+| EventBus.RabbitMQ AotHost | 2/2（2m28s） |
+| AssetManagement AotFixture | 3/3（4m13s） |
+| Procurement AotFixture | 9/9（2m25s） |
+
+说明：AssetManagement/Procurement 两门禁此前按升级前工具链列账，本轮在 10.0.114 下完成补验；
+其余门禁此前已于 10.0.114 复验（见上两节），本轮为 B5 回归中的全量复跑。证据边界不变：仅 linux-x64、
+仅实际执行的样本场景，不推导其他 RID/Provider/认证链组合。
+
+## #55 pinned-scope 移除后的原生门禁复跑（2026-12-03，本地，~/.dotnet 10.0.114 + 长驻 PG16 `cc-s1-pg`，linux-x64，严格串行）
+
+#55 将 AOP/权限/缓存/租户/审计拦截器的 provider 解析收口为 `IServiceProviderAccessor` 契约，并删除
+`UsePinnedScopeServiceProvider()` 宿主钩子与 `DependencyInjection.StaticAccessor`/`Rougamo.Extensions.*`
+包引用。下列既有门禁在改动后按真实 publish/link/run 复跑，全部通过；本轮不新增门禁、不扩大任何
+`NativeAOT-verified` 声明：
+
+| 门禁 | 结果 |
+| --- | --- |
+| Authorization AotFixture | 1/1（36s） |
+| CapabilityEndpoint AotFixture | 13/13（1m29s） |
+| GeneratedCrud AotFixture | 28/28（1m43s，`CREST_GENERATED_CRUD_TEST_PG_CONNECTION` 指向 `cc-s1-pg`） |
+| TicketHttpProjection AotFixture | 7/7（3m34s） |
+| AssetManagement AotFixture | 3/3（4m28s） |
+| Procurement AotFixture | 9/9（2m24s） |
+
+SaaSHelpdesk.Web（EF 全宿主）附带的原生探索结果：`-p:CrestCreatesPublishMode=aot` publish/link 成功
+（EXIT 0）；Development 原生启动中，原 `ServiceScopeFactoryPinnedReplacer` "The ServiceProvider
+implementation has changed" 崩溃（exit 134）消失，日志零 pinned 痕迹；现阻断为既有的 NativeAOT DI
+组合限制——开放泛型仓储 `IRepository<T, Guid>`/`ICrestRepositoryBase<T, Guid>` 的 `Guid` 为值类型，
+`CallSiteFactory.VerifyOpenGenericAotCompatibility` 无法在 AOT 下为开放泛型生成 call site（`ValidateOnBuild`
+与运行期解析同因）。该限制属 EF 全宿主原生链未验证边界，与 pinned scope 无关，不在 #55 范围；
+SaaSHelpdesk.Web 全宿主原生执行仍未验证。证据边界不变：仅 linux-x64、仅实际执行的样本场景，不推导
+其他 RID/Provider/认证链组合。

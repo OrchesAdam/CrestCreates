@@ -1,5 +1,6 @@
 using Xunit;
 using CrestCreates.Metadata.Abstractions;
+using CrestCreates.Metadata.Abstractions.DescriptorCapability;
 using CrestCreates.Metadata.Abstractions.DescriptorCompatibility;
 using CrestCreates.Metadata.Abstractions.DescriptorImpact;
 using CrestCreates.Metadata.DescriptorCompatibility;
@@ -89,4 +90,54 @@ public class CapabilityCompatibilityRuleTests
         var result = Analyzer.Analyze(new IDescriptor[] { before }, new IDescriptor[] { after }, cs, MakeImpactReport(cs, change.Ref));
         result.Findings.Should().Contain(f => f.RuleId == "COMPAT_CAPABILITY_RISK_INCREASED" && f.Level == DescriptorCompatibilityLevel.SecuritySensitive);
     }
+
+    [Fact] public void Capability_ContextRequirementChanged_SecuritySensitive()
+    {
+        var before = MakeCapability();
+        var after = WithContext(MakeCapability(), CapabilityContextRequirement.Tenant);
+        var change = MakeChange("C1", 1);
+        var cs = new DescriptorChangeSet { Changes = new[] { change } };
+        var result = Analyzer.Analyze(new IDescriptor[] { before }, new IDescriptor[] { after }, cs, MakeImpactReport(cs, change.Ref));
+        result.Findings.Should().Contain(f =>
+            f.RuleId == "COMPAT_CAPABILITY_CONTEXT_CHANGED" &&
+            f.Level == DescriptorCompatibilityLevel.SecuritySensitive &&
+            f.Path == "ContextRequirement");
+    }
+
+    [Fact] public void Capability_IdentityRequirementChanged_SecuritySensitive()
+    {
+        var before = MakeCapability();
+        var after = WithIdentity(MakeCapability(), CapabilityIdentityRequirement.Authenticated);
+        var change = MakeChange("C1", 1);
+        var cs = new DescriptorChangeSet { Changes = new[] { change } };
+        var result = Analyzer.Analyze(new IDescriptor[] { before }, new IDescriptor[] { after }, cs, MakeImpactReport(cs, change.Ref));
+        result.Findings.Should().Contain(f =>
+            f.RuleId == "COMPAT_CAPABILITY_IDENTITY_CHANGED" &&
+            f.Level == DescriptorCompatibilityLevel.SecuritySensitive &&
+            f.Path == "IdentityRequirement");
+    }
+
+    private static CapabilityDescriptor WithContext(
+        CapabilityDescriptor descriptor, CapabilityContextRequirement requirement)
+        => new()
+        {
+            Id = descriptor.Id, Name = descriptor.Name, Version = descriptor.Version, State = descriptor.State,
+            InputSchema = descriptor.InputSchema, OutputSchema = descriptor.OutputSchema,
+            Permissions = descriptor.Permissions, RiskLevel = descriptor.RiskLevel,
+            CapabilityKind = descriptor.CapabilityKind, SemanticTags = descriptor.SemanticTags,
+            Categories = descriptor.Categories, Produces = descriptor.Produces, Consumes = descriptor.Consumes,
+            ContextRequirement = requirement
+        };
+
+    private static CapabilityDescriptor WithIdentity(
+        CapabilityDescriptor descriptor, CapabilityIdentityRequirement requirement)
+        => new()
+        {
+            Id = descriptor.Id, Name = descriptor.Name, Version = descriptor.Version, State = descriptor.State,
+            InputSchema = descriptor.InputSchema, OutputSchema = descriptor.OutputSchema,
+            Permissions = descriptor.Permissions, RiskLevel = descriptor.RiskLevel,
+            CapabilityKind = descriptor.CapabilityKind, SemanticTags = descriptor.SemanticTags,
+            Categories = descriptor.Categories, Produces = descriptor.Produces, Consumes = descriptor.Consumes,
+            IdentityRequirement = requirement
+        };
 }

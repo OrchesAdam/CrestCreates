@@ -66,6 +66,9 @@ public sealed record AppServiceHttpActionModel
 
     public required IReadOnlyList<string> Permissions { get; init; }
 
+    /// <summary>Execution context the action requires; enforced by the pipeline before authorization.</summary>
+    public AppServiceHttpContextRequirement ContextRequirement { get; init; } = AppServiceHttpContextRequirement.Host;
+
     public required string CapabilityId { get; init; }
 
     public required string EndpointId { get; init; }
@@ -197,6 +200,14 @@ public enum AppServiceHttpOperationKind
 {
     Query = 1,
     Command = 2,
+}
+
+/// <summary>Neutral wire shape of the descriptor context contract (S3).</summary>
+public enum AppServiceHttpContextRequirement
+{
+    Host = 0,
+    Tenant = 1,
+    Anonymous = 2,
 }
 
 public enum AppServiceHttpBodyPolicy

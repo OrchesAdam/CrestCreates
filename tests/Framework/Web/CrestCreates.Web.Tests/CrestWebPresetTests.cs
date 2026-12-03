@@ -145,9 +145,8 @@ public class CrestWebPresetTests
         routeEndpoints.Select(endpoint => endpoint.RoutePattern.RawText).Should().Contain("/health");
         routeEndpoints.Single(endpoint => endpoint.RoutePattern.RawText == "/health")
             .Metadata
-            .GetMetadata<SkipTenantResolutionMetadata>()
-            .Should()
-            .NotBeNull();
+            .GetMetadata<SkipTenantResolutionMetadata>()!
+            .AllowTenantPrincipalWithoutContext.Should().BeTrue();
     }
 
     [Fact]

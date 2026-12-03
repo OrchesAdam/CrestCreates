@@ -24,6 +24,13 @@ public sealed class AppServiceHttpActionAttribute : Attribute
     /// <summary>Permissions the action requires. Empty means "not declared here".</summary>
     public string[] Permissions { get; init; } = Array.Empty<string>();
 
+    /// <summary>
+    /// Execution context the action requires. <see cref="HttpProjectionContextRequirement.Tenant"/>
+    /// fails closed when the current tenant is blank; <see cref="HttpProjectionContextRequirement.Anonymous"/>
+    /// must not declare permissions. Unspecified keeps the host-context default.
+    /// </summary>
+    public HttpProjectionContextRequirement Context { get; init; } = HttpProjectionContextRequirement.Unspecified;
+
     /// <summary>Not declared; a complex non-CT parameter derives a required body.</summary>
     public HttpProjectionBodyPolicy Body { get; init; } = HttpProjectionBodyPolicy.Unspecified;
 

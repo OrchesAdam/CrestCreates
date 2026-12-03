@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using SaaSHelpdesk.Tests.Fixtures;
 using SaaSHelpdesk.Tests.Helpers;
 using Xunit;
@@ -92,8 +93,20 @@ public class CategoryApiTests : BaseTest
         return apiResponse.Data!;
     }
 
+    private async Task<Guid> CreateSoftDeletedCategoryAsync(HttpClient client, string name)
+    {
+        var category = await CreateCategoryAsync(client, name);
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SaaSHelpdesk.EntityFrameworkCore.HelpdeskDbContext>();
+        var entity = await db.Categories.SingleAsync(item => item.Id == category.Id);
+        entity.SoftDelete();
+        await db.SaveChangesAsync();
+        return entity.Id;
+    }
+
     // ════════════════════════════════════════════════════════
     //  CRUD TESTS (inherited from CrestAppServiceBase)
+    // ════════════════════════════════════════════════════════
     // ════════════════════════════════════════════════════════
 
     [Fact]
@@ -144,6 +157,27 @@ public class CategoryApiTests : BaseTest
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var apiResponse = await ReadApiResponseAsync<CategoryResponse>(response);
         apiResponse.Data!.ParentId.Should().Be(parent.Id);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CreateAsync_WithMissingOrSoftDeletedParent_ShouldReturnNotFound(bool softDeleted)
+    {
+        var (client, _) = await CreateAuthenticatedAdminClientAsync();
+        var parentId = softDeleted
+            ? await CreateSoftDeletedCategoryAsync(client, "DeletedParent")
+            : Guid.NewGuid();
+
+        var response = await PostAsync(client, "/api/category", new CreateCategoryPayload
+        {
+            Name = "OrphanChild",
+            ParentId = parentId,
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var all = await ReadApiResponseAsync<List<CategoryResponse>>(await GetAsync(client, "/api/category/all"));
+        all.Data.Should().NotContain(category => category.Name == "OrphanChild");
     }
 
     [Fact]
@@ -222,6 +256,46 @@ public class CategoryApiTests : BaseTest
         apiResponse.Data!.Name.Should().Be("UpdatedName");
         apiResponse.Data.Description.Should().Be("Updated description");
         apiResponse.Data.SortOrder.Should().Be(99);
+    }
+
+    [Fact]
+    public async Task Existing_soft_deleted_categories_are_hidden_from_reads_and_writes()
+    {
+        var (client, _) = await CreateAuthenticatedAdminClientAsync();
+        var created = await CreateCategoryAsync(client, "LegacyDeleted", sortOrder: 0);
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SaaSHelpdesk.EntityFrameworkCore.HelpdeskDbContext>();
+            var category = await db.Categories.SingleAsync(entity => entity.Id == created.Id);
+            category.SoftDelete();
+            await db.SaveChangesAsync();
+        }
+
+        (await client.GetAsync($"/api/category/{created.Id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var allRaw = await client.GetAsync("/api/category/all");
+        allRaw.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await allRaw.Content.ReadAsStringAsync()).Should().NotContain(created.Id.ToString());
+        var treeRaw = await client.GetAsync("/api/category/tree");
+        var rootsRaw = await client.GetAsync("/api/category/roots");
+        treeRaw.StatusCode.Should().Be(HttpStatusCode.OK);
+        rootsRaw.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await treeRaw.Content.ReadAsStringAsync()).Should().NotContain(created.Id.ToString());
+        (await rootsRaw.Content.ReadAsStringAsync()).Should().NotContain(created.Id.ToString());
+        var updateResponse = await PutAsync(client, $"/api/category/{created.Id}", new UpdateCategoryPayload
+        {
+            Name = "Resurrected",
+            SortOrder = 1,
+        });
+        updateResponse.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var deleteResponse = await DeleteAsync(client, $"/api/category/{created.Id}");
+        deleteResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SaaSHelpdesk.EntityFrameworkCore.HelpdeskDbContext>();
+            var category = await db.Categories.IgnoreQueryFilters().SingleAsync(entity => entity.Id == created.Id);
+            category.IsDeleted.Should().BeTrue();
+        }
+        (await client.GetAsync($"/api/category/{created.Id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -365,6 +439,25 @@ public class CategoryApiTests : BaseTest
         var root2ChildrenRaw = await GetAsync(client, $"/api/category/children/{root2.Id}");
         var root2Children = await ReadApiResponseAsync<List<CategoryResponse>>(root2ChildrenRaw);
         root2Children.Data.Should().Contain(c => c.Id == child.Id);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MoveAsync_ToMissingOrSoftDeletedParent_ShouldReturnNotFound(bool softDeleted)
+    {
+        var (client, _) = await CreateAuthenticatedAdminClientAsync();
+        var category = await CreateCategoryAsync(client, "MovableToMissingParent");
+        var parentId = softDeleted
+            ? await CreateSoftDeletedCategoryAsync(client, "DeletedMoveParent")
+            : Guid.NewGuid();
+
+        var response = await GetAsync(client,
+            $"/api/category/move?id={category.Id}&newParentId={parentId}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var unchanged = await GetCategoryByIdAsync(client, category.Id);
+        unchanged.ParentId.Should().BeNull();
     }
 
     [Fact]

@@ -15,7 +15,7 @@
   <ItemGroup>
     <PackageReference Include="StackExchange.Redis"/>
     <PackageReference Include="System.Runtime.Caching" />
-    <PackageReference Include="Rougamo.Extensions.DependencyInjection.Microsoft" />
+    <PackageReference Include="Rougamo.Fody" />
   </ItemGroup>
 
 </Project>

@@ -164,7 +164,6 @@ public partial class ModuleManifestTests
                   {(packaged && targets != null ? $"<Import Project=\"{SecurityElement.Escape(Path.Combine(Path.GetDirectoryName(targets)!, "CrestCreates.BuildTasks.props"))}\" />" : "")}
                   <PropertyGroup>
                     <TargetFramework>net10.0</TargetFramework>
-                    <EnableEntityPermissionsScan>false</EnableEntityPermissionsScan>
                     <CrestCreatesBuildTasksAssembly>{SecurityElement.Escape(typeof(ScanModulesFromSource).Assembly.Location)}</CrestCreatesBuildTasksAssembly>
                   </PropertyGroup>
                   <ItemGroup>
@@ -193,7 +192,6 @@ public partial class ModuleManifestTests
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
                 <TargetFramework>net10.0</TargetFramework>
-                <EnableEntityPermissionsScan>false</EnableEntityPermissionsScan>
                 <CrestCreatesBuildTasksAssembly>{SecurityElement.Escape(typeof(ScanModulesFromSource).Assembly.Location)}</CrestCreatesBuildTasksAssembly>
               </PropertyGroup>
               <Import Project="{SecurityElement.Escape(import)}" />

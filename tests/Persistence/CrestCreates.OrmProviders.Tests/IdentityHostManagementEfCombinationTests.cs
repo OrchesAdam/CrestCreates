@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using CrestCreates.Application.Contracts.DTOs.Identity;
 using CrestCreates.Application.Identity;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Data.EFCore.Configuration;
 using CrestCreates.Data.EFCore.DbContexts;
 using CrestCreates.Data.EFCore.Interceptors;
@@ -40,7 +41,7 @@ public class IdentityHostManagementEfCombinationTests
         hostTenant.SetupGet(tenant => tenant.Id).Returns((string?)null);
         var permissionChecker = new Mock<IPermissionChecker>();
         permissionChecker
-            .Setup(checker => checker.CheckAsync(It.IsAny<string>()))
+            .Setup(checker => checker.CheckAsync(It.IsAny<PermissionName>()))
             .Returns(Task.CompletedTask);
         var featureChecker = new Mock<IFeatureChecker>();
         featureChecker

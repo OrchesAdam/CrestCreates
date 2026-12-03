@@ -22,6 +22,7 @@
     <ProjectReference Include="../../ErpManagement.Application/ErpManagement.Application.csproj" />
     <ProjectReference Include="../../ErpManagement.Domain/ErpManagement.Domain.csproj" />
     <ProjectReference Include="../../ErpManagement.Domain.Shared/ErpManagement.Domain.Shared.csproj" />
+    <ProjectReference Include="../../ErpManagement.EntityFrameworkCore/ErpManagement.EntityFrameworkCore.csproj" />
   </ItemGroup>
 
 </Project>

@@ -419,6 +419,22 @@ internal sealed class TenantIdentityAnalyzer
                     }
                 }
             }
+
+            if (TenantIdentitySymbols.FullName(creation.Created) == TenantIdentityPorts.TenantIdType
+                && creation.Constructor is not null)
+            {
+                foreach (var parameter in creation.Constructor.Parameters)
+                {
+                    if (parameter.Name == "value"
+                        && creation.Arguments.TryGetValue(parameter.Ordinal, out var expression))
+                    {
+                        yield return new Site(
+                            expression,
+                            TenantIdentityRule.TI003,
+                            "TenantId(value) constructor identity slot");
+                    }
+                }
+            }
         }
 
         foreach (var comparison in root.DescendantNodes().OfType<BinaryExpressionSyntax>()

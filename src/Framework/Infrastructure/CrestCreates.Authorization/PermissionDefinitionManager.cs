@@ -1,54 +1,28 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 
 namespace CrestCreates.Authorization;
 
 public class PermissionDefinitionManager : IPermissionDefinitionManager
 {
-    private readonly Lazy<PermissionDefinitionContext> _context;
+    private readonly PermissionCatalog _catalog;
 
     public PermissionDefinitionManager(IEnumerable<IPermissionDefinitionProvider> providers)
     {
-        _context = new Lazy<PermissionDefinitionContext>(() =>
-        {
-            var context = new PermissionDefinitionContext();
-
-            foreach (var provider in providers)
-            {
-                provider.Define(context);
-            }
-
-            return context;
-        });
+        _catalog = PermissionCatalog.Build(providers);
     }
 
-    public PermissionDefinition Get(string name)
-    {
-        var permission = GetOrNull(name);
-        if (permission == null)
-        {
-            throw new InvalidOperationException($"Permission '{name}' not found.");
-        }
+    public PermissionDefinition Get(string name) => _catalog.Get(name);
 
-        return permission;
-    }
+    public PermissionDefinition? GetOrNull(string name) => _catalog.GetOrNull(name);
 
-    public PermissionDefinition? GetOrNull(string name)
-    {
-        return _context.Value.GetPermissionOrNull(name);
-    }
+    public bool Contains(PermissionName name) => _catalog.Contains(name);
 
-    public IEnumerable<PermissionDefinition> GetPermissions()
-    {
-        return _context.Value.GetPermissions();
-    }
+    public IEnumerable<PermissionDefinition> GetPermissions() => _catalog.Permissions;
 
-    public IEnumerable<PermissionGroupDefinition> GetGroups()
-    {
-        return _context.Value.GetGroups();
-    }
+    public IEnumerable<PermissionGroupDefinition> GetGroups() => _catalog.Groups;
 }
 
 internal class PermissionDefinitionContext : IPermissionDefinitionContext
@@ -64,7 +38,7 @@ internal class PermissionDefinitionContext : IPermissionDefinitionContext
     {
         if (_groups.ContainsKey(name))
         {
-            throw new InvalidOperationException($"Permission group '{name}' already exists.");
+            throw new System.InvalidOperationException($"Permission group '{name}' already exists.");
         }
 
         var group = new PermissionGroupDefinition(name, displayName);

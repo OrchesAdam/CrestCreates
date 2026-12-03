@@ -1,5 +1,7 @@
+using System.Linq;
 using System.Threading.Tasks;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using Microsoft.AspNetCore.Authorization;
 
 namespace CrestCreates.Infrastructure.Authorization
@@ -26,12 +28,12 @@ namespace CrestCreates.Infrastructure.Authorization
                 return;
             }
 
+            var permissions = requirement.Permissions.Select(permission => PermissionName.Parse(permission)).ToArray();
+
             if (requirement.RequireAll)
             {
                 // 需要所有权限
-                var result = await _permissionChecker.IsGrantedAsync(
-                    context.User,
-                    requirement.Permissions);
+                var result = await _permissionChecker.IsGrantedAsync(permissions);
 
                 if (result.AllGranted)
                 {
@@ -45,9 +47,7 @@ namespace CrestCreates.Infrastructure.Authorization
             else
             {
                 // 只需要任一权限
-                var result = await _permissionChecker.IsGrantedAsync(
-                    context.User,
-                    requirement.Permissions);
+                var result = await _permissionChecker.IsGrantedAsync(permissions);
 
                 if (!result.AllProhibited)
                 {

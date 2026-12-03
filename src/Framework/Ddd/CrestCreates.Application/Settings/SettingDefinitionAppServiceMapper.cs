@@ -27,7 +27,9 @@ public class SettingDefinitionAppServiceMapper
                 : definition.DefaultValue ?? string.Empty,
             ValueType = definition.ValueType,
             IsEncrypted = definition.IsEncrypted,
-            Scopes = definition.Scopes
+            Scopes = definition.Scopes,
+            Minimum = definition.Minimum,
+            Maximum = definition.Maximum
         };
     }
 

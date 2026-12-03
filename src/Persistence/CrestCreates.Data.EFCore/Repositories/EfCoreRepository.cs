@@ -15,6 +15,7 @@ using CrestCreates.Domain.Exceptions;
 using CrestCreates.Domain.Repositories;
 using CrestCreates.Domain.Shared.Entities;
 using CrestCreates.Domain.Shared.Entities.Auditing;
+using CrestCreates.Domain.Shared.DTOs;
 using CrestCreates.Data.EFCore.DbContexts;
 using Microsoft.EntityFrameworkCore;
 
@@ -38,9 +39,23 @@ namespace CrestCreates.Data.EFCore.Repositories
             _currentTenant = currentTenant;
         }
 
+        private IQueryableBuilder<TEntity> GetFilteredQueryable()
+        {
+            var builder = _dbContext.Queryable<TEntity>();
+            var native = GetNativeQueryable(builder.GetNativeQuery());
+            var filtered = ApplyDefaultQueryFilters(native);
+            return ReferenceEquals(filtered, native)
+                ? builder
+                : new EfCoreQueryableBuilder<TEntity>(
+                    (IQueryable<TEntity>)filtered,
+                    builder is EfCoreQueryableBuilder<TEntity> concrete ? concrete.ChainNode : null);
+        }
+
+        protected virtual IQueryable<TEntity> ApplyDefaultQueryFilters(IQueryable<TEntity> query) => query;
+
         public override IQueryable<TEntity> GetQueryable()
         {
-            return GetNativeQueryable(_dbContext.Queryable<TEntity>().GetNativeQuery());
+            return GetNativeQueryable(GetFilteredQueryable().GetNativeQuery());
         }
 
         public override IQueryable<TEntity> GetQueryableUnfiltered()
@@ -50,29 +65,29 @@ namespace CrestCreates.Data.EFCore.Repositories
 
         public override async Task<List<TEntity>> GetListAsync(CancellationToken cancellationToken = default)
         {
-            return await _dbContext.Queryable<TEntity>().ToListAsync(cancellationToken);
+            return await GetFilteredQueryable().ToListAsync(cancellationToken);
         }
 
         public override async Task<List<TEntity>> GetListAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken = default)
         {
-            return await _dbContext.Queryable<TEntity>().Where(predicate).ToListAsync(cancellationToken);
+            return await GetFilteredQueryable().Where(predicate).ToListAsync(cancellationToken);
         }
 
         public override async Task<List<TEntity>> GetListAsync(Expression<Func<TEntity, bool>> predicate, Expression<Func<TEntity, object>> orderBy, bool ascending = true, CancellationToken cancellationToken = default)
         {
-            var query = _dbContext.Queryable<TEntity>().Where(predicate);
+            var query = GetFilteredQueryable().Where(predicate);
             query = ascending ? query.OrderBy(orderBy) : query.OrderByDescending(orderBy);
             return await query.ToListAsync(cancellationToken);
         }
 
         public override async Task<TEntity?> GetAsync(TId id, CancellationToken cancellationToken = default)
         {
-            return await _dbContext.Queryable<TEntity>().Where(e => e.Id.Equals(id)).FirstOrDefaultAsync(cancellationToken);
+            return await GetFilteredQueryable().Where(e => e.Id.Equals(id)).FirstOrDefaultAsync(cancellationToken);
         }
 
         public override async Task<TEntity?> GetAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken = default)
         {
-            return await _dbContext.Queryable<TEntity>().Where(predicate).FirstOrDefaultAsync(cancellationToken);
+            return await GetFilteredQueryable().Where(predicate).FirstOrDefaultAsync(cancellationToken);
         }
 
         public override async Task<TEntity> InsertAsync(TEntity entity, CancellationToken cancellationToken = default)
@@ -235,26 +250,26 @@ namespace CrestCreates.Data.EFCore.Repositories
             ThrowIfBatchDeleteHasNoPerRowStamp();
 
             using var linked = UnitOfWorkExecutionContext.CombineWithCurrent(cancellationToken, _chainNode, out var effective);
-            var entities = await _dbContext.Queryable<TEntity>().Where(predicate).ToListAsync(effective);
+            var entities = await GetFilteredQueryable().Where(predicate).ToListAsync(effective);
             _dbContext.Set<TEntity>().RemoveRange(entities);
             await SaveChangesIfNoActiveTransactionAsync(effective);
         }
 
         public override async Task<Domain.Shared.DTOs.PagedResult<TEntity>> GetPagedAsync(int pageIndex, int pageSize, CancellationToken cancellationToken = default)
         {
-            var result = await _dbContext.Queryable<TEntity>().ToPagedResultAsync(pageIndex, pageSize, cancellationToken);
+            var result = await GetFilteredQueryable().ToPagedResultAsync(pageIndex, pageSize, cancellationToken);
             return new Domain.Shared.DTOs.PagedResult<TEntity>(result.Items, (int)result.TotalCount, pageIndex, pageSize);
         }
 
         public override async Task<Domain.Shared.DTOs.PagedResult<TEntity>> GetPagedAsync(int pageIndex, int pageSize, Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken = default)
         {
-            var result = await _dbContext.Queryable<TEntity>().Where(predicate).ToPagedResultAsync(pageIndex, pageSize, cancellationToken);
+            var result = await GetFilteredQueryable().Where(predicate).ToPagedResultAsync(pageIndex, pageSize, cancellationToken);
             return new Domain.Shared.DTOs.PagedResult<TEntity>(result.Items, (int)result.TotalCount, pageIndex, pageSize);
         }
 
         public override async Task<Domain.Shared.DTOs.PagedResult<TEntity>> GetPagedAsync(int pageIndex, int pageSize, Expression<Func<TEntity, bool>> predicate, Expression<Func<TEntity, object>> orderBy, bool ascending = true, CancellationToken cancellationToken = default)
         {
-            var query = _dbContext.Queryable<TEntity>().Where(predicate);
+            var query = GetFilteredQueryable().Where(predicate);
             query = ascending ? query.OrderBy(orderBy) : query.OrderByDescending(orderBy);
             var result = await query.ToPagedResultAsync(pageIndex, pageSize, cancellationToken);
             return new Domain.Shared.DTOs.PagedResult<TEntity>(result.Items, (int)result.TotalCount, pageIndex, pageSize);
@@ -262,7 +277,7 @@ namespace CrestCreates.Data.EFCore.Repositories
 
         public override async Task<Domain.Shared.DTOs.PagedResult<TEntity>> GetPagedAsync(int pageIndex, int pageSize, Expression<Func<TEntity, object>> orderBy, bool ascending = true, CancellationToken cancellationToken = default)
         {
-            var query = _dbContext.Queryable<TEntity>();
+            var query = GetFilteredQueryable();
             query = ascending ? query.OrderBy(orderBy) : query.OrderByDescending(orderBy);
             var result = await query.ToPagedResultAsync(pageIndex, pageSize, cancellationToken);
             return new Domain.Shared.DTOs.PagedResult<TEntity>(result.Items, (int)result.TotalCount, pageIndex, pageSize);
@@ -270,27 +285,27 @@ namespace CrestCreates.Data.EFCore.Repositories
 
         public override async Task<long> GetCountAsync(CancellationToken cancellationToken = default)
         {
-            return await _dbContext.Queryable<TEntity>().LongCountAsync(cancellationToken);
+            return await GetFilteredQueryable().LongCountAsync(cancellationToken);
         }
 
         public override async Task<long> GetCountAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken = default)
         {
-            return await _dbContext.Queryable<TEntity>().Where(predicate).LongCountAsync(cancellationToken);
+            return await GetFilteredQueryable().Where(predicate).LongCountAsync(cancellationToken);
         }
 
         public override async Task<bool> AnyAsync(CancellationToken cancellationToken = default)
         {
-            return await _dbContext.Queryable<TEntity>().AnyAsync(cancellationToken);
+            return await GetFilteredQueryable().AnyAsync(cancellationToken);
         }
 
         public override async Task<bool> AnyAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken = default)
         {
-            return await _dbContext.Queryable<TEntity>().AnyAsync(predicate, cancellationToken);
+            return await GetFilteredQueryable().AnyAsync(predicate, cancellationToken);
         }
 
         public override async Task<bool> ExistsAsync(TId id, CancellationToken cancellationToken = default)
         {
-            return await _dbContext.Queryable<TEntity>().AnyAsync(e => e.Id.Equals(id), cancellationToken);
+            return await GetFilteredQueryable().AnyAsync(e => e.Id.Equals(id), cancellationToken);
         }
 
         private async Task DeleteStampedTrackedAsync(TId id, string expectedStamp, CancellationToken cancellationToken)

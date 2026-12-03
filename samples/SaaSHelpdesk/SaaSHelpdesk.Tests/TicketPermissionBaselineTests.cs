@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Permission;
 using CrestCreates.Domain.Shared.Permissions;
 using CrestCreates.Security.Abstractions;
@@ -50,7 +51,11 @@ public class TicketPermissionBaselineTests : BaseTest
         var withoutGrant = await client.GetAsync("/api/ticket/all");
         await AssertForbiddenAsync(withoutGrant, "Ticket.Search");
 
-        await GrantAsync(userId, "Ticket.GetAll");
+        var undefined = async () => await GrantAsync(userId, "Ticket.GetAll");
+        (await undefined.Should().ThrowAsync<PermissionGrantValidationException>())
+            .WithMessage("*'Ticket.GetAll' is not defined*");
+
+        await InsertLegacyGrantAsync(userId, "Ticket.GetAll");
         var legacyGrantOnly = await client.GetAsync("/api/ticket/all");
         await AssertForbiddenAsync(legacyGrantOnly, "Ticket.Search",
             "Ticket.GetAll is not a formal definition and must not satisfy the formal endpoint or service gate");
@@ -131,9 +136,25 @@ public class TicketPermissionBaselineTests : BaseTest
             new Claim("tenantid", tenantId),
             new Claim("is_super_admin", "false"),
         }, "review-direct"));
-        using var frame = scope.ServiceProvider.GetRequiredService<ICurrentPrincipalAccessor>().Change(principal);
+        using var principalChange = scope.ServiceProvider.GetRequiredService<ICurrentPrincipalAccessor>().Change(principal);
         using var tenantFrame = await scope.ServiceProvider
             .GetRequiredService<CrestCreates.MultiTenancy.Abstract.ICurrentTenant>().ChangeAsync(tenantId);
+        // The immutable execution frame is the single admission fact source; build it from the
+        // directory grants the same way the real boundary resolver does.
+        var effective = await scope.ServiceProvider.GetRequiredService<IPermissionGrantManager>()
+            .GetEffectivePermissionsAsync(new SubjectId(userId), Array.Empty<RoleId>(), new TenantId(tenantId));
+        using var executionFrame = scope.ServiceProvider.GetRequiredService<IExecutionFrameAccessor>()
+            .Change(new ExecutionFrame(
+                isAuthenticated: true,
+                isSuperAdmin: false,
+                subjectId: new SubjectId(userId),
+                tenantId: new TenantId(tenantId),
+                subjectTenantId: new TenantId(tenantId),
+                authenticationProvider: null,
+                roleNames: Array.Empty<string>(),
+                roleIds: Array.Empty<RoleId>(),
+                providerRoleKeys: Array.Empty<ProviderRoleKey>(),
+                permissions: effective));
         var checker = scope.ServiceProvider.GetRequiredService<IPermissionChecker>();
         (await checker.IsGrantedAsync(permission)).Should().Be(allowed,
             "the real permission service must establish the target condition before direct invocation");
@@ -169,22 +190,38 @@ public class TicketPermissionBaselineTests : BaseTest
     }
 
     private async Task GrantAsync(string userId, string permissionName)
-        => await Factory.Services.GetRequiredService<IPermissionGrantManager>().GrantAsync(new PermissionGrantInfo
+    {
+        using var scope = Factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IPermissionGrantManager>().GrantAsync(new PermissionGrantInfo
         {
-            PermissionName = permissionName,
-            ProviderType = PermissionGrantProviderType.User,
-            ProviderKey = userId,
+            PermissionName = new PermissionName(permissionName),
+            Subject = SubjectRef.ForUser(userId),
             Scope = PermissionGrantScope.Global,
         });
+    }
+
+    private async Task InsertLegacyGrantAsync(string userId, string permissionName)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<HelpdeskDbContext>();
+        db.PermissionGrants.Add(new PermissionGrant(
+            Guid.NewGuid(),
+            new PermissionName(permissionName),
+            SubjectRef.ForUser(userId),
+            PermissionGrantScope.Global));
+        await db.SaveChangesAsync();
+    }
 
     private async Task RevokeAsync(string userId, string permissionName)
-        => await Factory.Services.GetRequiredService<IPermissionGrantManager>().RevokeAsync(new PermissionGrantInfo
+    {
+        using var scope = Factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IPermissionGrantManager>().RevokeAsync(new PermissionGrantInfo
         {
-            PermissionName = permissionName,
-            ProviderType = PermissionGrantProviderType.User,
-            ProviderKey = userId,
+            PermissionName = new PermissionName(permissionName),
+            Subject = SubjectRef.ForUser(userId),
             Scope = PermissionGrantScope.Global,
         });
+    }
 
     private async Task<string> CreatePlainUserAsync()
     {

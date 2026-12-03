@@ -23,6 +23,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
@@ -233,7 +234,7 @@ public class OpenIddictSessionIntegrationTests
         SecurityKey[] signing, SecurityKey[] encryption, bool initialize = false, IdentityCalls? calls = null,
         string? currentTenant = "tenant-a", TimeProvider? timeProvider = null)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Development });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
         if (timeProvider is not null) builder.Services.AddSingleton(timeProvider);
@@ -245,7 +246,8 @@ public class OpenIddictSessionIntegrationTests
             o.EncryptionKeys.AddRange(encryption);
         });
         // HTTP is restricted to this loopback fixture; production keeps OpenIddict's HTTPS requirement.
-        builder.Services.AddOpenIddict().AddServer(o => o.UseAspNetCore().DisableTransportSecurityRequirement());
+        // The platform option is the sanctioned knob: it only applies with the Development environment.
+        builder.Services.Configure<OpenIddictServerOptions>(o => o.EnableDevelopmentHttpTransport = true);
         builder.Services.AddOpenIddictAuthentication();
         builder.Services.AddAuthorization();
         builder.Services.AddScoped<IIdentityClaimsBuilder, IdentityClaimsBuilder>();
@@ -260,6 +262,7 @@ public class OpenIddictSessionIntegrationTests
         var hasher = new Mock<IPasswordHasher>();
         hasher.Setup(x => x.VerifyPassword("fixture-hash", "fixture-password")).Returns(true);
         builder.Services.AddSingleton(hasher.Object);
+        builder.Services.RemoveAll<IIdentitySecurityLogWriter>();
         builder.Services.AddSingleton(Mock.Of<IIdentitySecurityLogWriter>());
         builder.Services.AddScoped<ICurrentTenant>(sp =>
         {

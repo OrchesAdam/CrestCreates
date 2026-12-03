@@ -1,6 +1,7 @@
 using System.Threading.Tasks;
 using FluentAssertions;
 using SaaSHelpdesk.Tests.Fixtures;
+using SaaSHelpdesk.Web;
 using Xunit;
 
 namespace SaaSHelpdesk.Tests.Authorization;

@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Caching;
 using CrestCreates.Caching.Abstractions;
 using CrestCreates.Data.EFCore.Repositories;
@@ -41,14 +42,13 @@ public sealed class PermissionCacheConsistencyIntegrationTests
     [Fact]
     public async Task CommittedRevoke_Should_BeObservedByIndependentPermissionScopes()
     {
-        var providerKey = $"role-{Guid.NewGuid():N}";
-        var permissionName = $"Tests.Permission.{Guid.NewGuid():N}";
-        var grant = Grant(permissionName, providerKey);
-        await InsertThroughRepositoryAsync(grant);
+        var subject = SubjectRef.ForRole(new RoleId(Guid.NewGuid()));
+        var permissionName = new PermissionName($"Tests.Permission.{Guid.NewGuid():N}");
+        await InsertThroughRepositoryAsync(Grant(permissionName, subject));
 
         using var instanceA = _factory.Services.CreateScope();
         var storeA = instanceA.ServiceProvider.GetRequiredService<IPermissionGrantStore>();
-        (await storeA.GetGrantedPermissionsAsync(PermissionGrantProviderType.Role, providerKey, null))
+        (await storeA.GetGrantedPermissionsAsync(subject, null))
             .Should().Contain(permissionName);
 
         using (var writer = _factory.Services.CreateScope())
@@ -56,8 +56,7 @@ public sealed class PermissionCacheConsistencyIntegrationTests
             var repository = writer.ServiceProvider.GetRequiredService<IPermissionGrantRepository>();
             var persisted = await repository.FindAsync(
                 permissionName,
-                PermissionGrantProviderType.Role,
-                providerKey,
+                subject,
                 PermissionGrantScope.Global,
                 null);
             persisted.Should().NotBeNull();
@@ -66,34 +65,34 @@ public sealed class PermissionCacheConsistencyIntegrationTests
 
         using var instanceB = _factory.Services.CreateScope();
         var storeB = instanceB.ServiceProvider.GetRequiredService<IPermissionGrantStore>();
-        (await storeB.GetGrantedPermissionsAsync(PermissionGrantProviderType.Role, providerKey, null))
+        (await storeB.GetGrantedPermissionsAsync(subject, null))
             .Should().NotContain(permissionName);
-        (await storeA.GetGrantedPermissionsAsync(PermissionGrantProviderType.Role, providerKey, null))
+        (await storeA.GetGrantedPermissionsAsync(subject, null))
             .Should().NotContain(permissionName);
     }
 
     [Fact]
     public async Task DirectRepositoryCommit_Should_BeObservedWithoutCacheInvalidation()
     {
-        var providerKey = $"role-{Guid.NewGuid():N}";
-        var permissionName = $"Tests.Permission.{Guid.NewGuid():N}";
+        var subject = SubjectRef.ForRole(new RoleId(Guid.NewGuid()));
+        var permissionName = new PermissionName($"Tests.Permission.{Guid.NewGuid():N}");
 
         using var reader = _factory.Services.CreateScope();
         var store = reader.ServiceProvider.GetRequiredService<IPermissionGrantStore>();
-        (await store.GetGrantedPermissionsAsync(PermissionGrantProviderType.Role, providerKey, null))
+        (await store.GetGrantedPermissionsAsync(subject, null))
             .Should().NotContain(permissionName);
 
-        await InsertThroughRepositoryAsync(Grant(permissionName, providerKey));
+        await InsertThroughRepositoryAsync(Grant(permissionName, subject));
 
-        (await store.GetGrantedPermissionsAsync(PermissionGrantProviderType.Role, providerKey, null))
+        (await store.GetGrantedPermissionsAsync(subject, null))
             .Should().Contain(permissionName);
     }
 
     [Fact]
     public async Task RetiredPositiveCacheEntry_Should_NotAuthorizeMissingAuthorityGrant()
     {
-        var providerKey = $"role-{Guid.NewGuid():N}";
-        var permissionName = $"Tests.Permission.{Guid.NewGuid():N}";
+        var subject = SubjectRef.ForRole(new RoleId(Guid.NewGuid()));
+        var permissionName = new PermissionName($"Tests.Permission.{Guid.NewGuid():N}");
 
         using (var cacheScope = _factory.Services.CreateScope())
         {
@@ -105,54 +104,50 @@ public sealed class PermissionCacheConsistencyIntegrationTests
                     new()
                     {
                         PermissionName = permissionName,
-                        ProviderType = PermissionGrantProviderType.Role,
-                        ProviderKey = providerKey,
+                        Subject = subject,
                         Scope = PermissionGrantScope.Global
                     }
                 },
-                $"{PermissionGrantProviderType.Role}:{providerKey}");
+                subject.CanonicalKey);
         }
 
         using var authorityScope = _factory.Services.CreateScope();
         var store = authorityScope.ServiceProvider.GetRequiredService<IPermissionGrantStore>();
-        (await store.GetGrantedPermissionsAsync(PermissionGrantProviderType.Role, providerKey, null))
+        (await store.GetGrantedPermissionsAsync(subject, null))
             .Should().NotContain(permissionName);
     }
 
     [Fact]
     public async Task TenantAndGlobalGrants_Should_PreserveExactEfScopeFiltering()
     {
-        var providerKey = $"role-{Guid.NewGuid():N}";
-        var globalPermission = $"Tests.Permission.Global.{Guid.NewGuid():N}";
-        var tenantPermission = $"Tests.Permission.Tenant.{Guid.NewGuid():N}";
+        var subject = SubjectRef.ForRole(new RoleId(Guid.NewGuid()));
+        var globalPermission = new PermissionName($"Tests.Permission.Global.{Guid.NewGuid():N}");
+        var tenantPermission = new PermissionName($"Tests.Permission.Tenant.{Guid.NewGuid():N}");
 
         await InsertThroughRepositoryAsync(Grant(
             globalPermission,
-            providerKey,
+            subject,
             PermissionGrantScope.Global,
             tenantId: null));
         await InsertThroughRepositoryAsync(Grant(
             tenantPermission,
-            providerKey,
+            subject,
             PermissionGrantScope.Tenant,
-            tenantId: "tenant-a"));
+            tenantId: new TenantId("tenant-a")));
 
         using var scope = _factory.Services.CreateScope();
         var store = scope.ServiceProvider.GetRequiredService<IPermissionGrantStore>();
 
         (await store.GetGrantedPermissionsAsync(
-                PermissionGrantProviderType.Role,
-                providerKey,
-                tenantId: "tenant-a"))
+                subject,
+                tenantId: new TenantId("tenant-a")))
             .Should().BeEquivalentTo(new[] { globalPermission, tenantPermission });
         (await store.GetGrantedPermissionsAsync(
-                PermissionGrantProviderType.Role,
-                providerKey,
-                tenantId: "tenant-b"))
+                subject,
+                tenantId: new TenantId("tenant-b")))
             .Should().Equal(globalPermission);
         (await store.GetGrantedPermissionsAsync(
-                PermissionGrantProviderType.Role,
-                providerKey,
+                subject,
                 tenantId: null))
             .Should().Equal(globalPermission);
     }
@@ -160,9 +155,9 @@ public sealed class PermissionCacheConsistencyIntegrationTests
     [Fact]
     public async Task PermissionCacheBackendFailure_Should_NotAffectDirectEfAuthority()
     {
-        var providerKey = $"role-{Guid.NewGuid():N}";
-        var permissionName = $"Tests.Permission.CacheFailure.{Guid.NewGuid():N}";
-        await InsertThroughRepositoryAsync(Grant(permissionName, providerKey));
+        var subject = SubjectRef.ForRole(new RoleId(Guid.NewGuid()));
+        var permissionName = new PermissionName($"Tests.Permission.CacheFailure.{Guid.NewGuid():N}");
+        await InsertThroughRepositoryAsync(Grant(permissionName, subject));
 
         using var failingCacheFactory = _factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services =>
@@ -178,7 +173,7 @@ public sealed class PermissionCacheConsistencyIntegrationTests
         using var scope = failingCacheFactory.Services.CreateScope();
         var store = scope.ServiceProvider.GetRequiredService<IPermissionGrantStore>();
 
-        (await store.GetGrantedPermissionsAsync(PermissionGrantProviderType.Role, providerKey, null))
+        (await store.GetGrantedPermissionsAsync(subject, null))
             .Should().Contain(permissionName,
                 "the retired Permission cache must not participate in the direct EF authority read path");
     }
@@ -186,15 +181,26 @@ public sealed class PermissionCacheConsistencyIntegrationTests
     [Fact]
     public async Task PermissionRepositoryFailure_Should_FailClosedWithoutStaleCacheFallback()
     {
-        var providerKey = $"role-{Guid.NewGuid():N}";
-        var permissionName = $"Tests.Permission.RepositoryFailure.{Guid.NewGuid():N}";
+        var subject = SubjectRef.ForRole(new RoleId(Guid.NewGuid()));
+        var permissionName = new PermissionName($"Tests.Permission.RepositoryFailure.{Guid.NewGuid():N}");
 
+        var throwSwitch = new ThrowingPermissionGrantSwitch();
         using var failingRepositoryFactory = _factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services =>
             {
+                services.AddSingleton(throwSwitch);
                 services.RemoveAll<IPermissionGrantRepository>();
-                services.AddScoped<IPermissionGrantRepository, ThrowingPermissionGrantRepository>();
+                services.AddScoped<IPermissionGrantRepository>(sp => new ThrowingPermissionGrantRepository(
+                    sp.GetRequiredService<IDataBaseContext>(),
+                    sp.GetRequiredService<ICurrentTenant>(),
+                    sp.GetRequiredService<DataFilterState>(),
+                    throwSwitch));
             }));
+
+        // The host starts (and seeds) through the real read path first; only the scenario
+        // under test arms the injected failure.
+        _ = failingRepositoryFactory.Services;
+        throwSwitch.Armed = true;
 
         using (var cacheScope = failingRepositoryFactory.Services.CreateScope())
         {
@@ -206,44 +212,65 @@ public sealed class PermissionCacheConsistencyIntegrationTests
                     new()
                     {
                         PermissionName = permissionName,
-                        ProviderType = PermissionGrantProviderType.Role,
-                        ProviderKey = providerKey,
+                        Subject = subject,
                         Scope = PermissionGrantScope.Global
                     }
                 },
-                $"{PermissionGrantProviderType.Role}:{providerKey}");
+                subject.CanonicalKey);
         }
 
         using var authorityScope = failingRepositoryFactory.Services.CreateScope();
         var store = authorityScope.ServiceProvider.GetRequiredService<IPermissionGrantStore>();
 
         await store.Invoking(value =>
-                value.GetGrantedPermissionsAsync(PermissionGrantProviderType.Role, providerKey, null))
+                value.GetGrantedPermissionsAsync(subject, null))
             .Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("*injected EF permission repository read failure*");
     }
 
     [Fact]
-    public async Task SuperAdmin_Should_BypassRepositoryAccess_InRealEfHost()
+    public async Task ForgedSuperAdminClaim_Should_NotAdmitOrBypassRepositoryBackedAuthorization()
     {
+        var throwSwitch = new ThrowingPermissionGrantSwitch();
         using var failingRepositoryFactory = _factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services =>
             {
+                services.AddSingleton(throwSwitch);
                 services.RemoveAll<IPermissionGrantRepository>();
-                services.AddScoped<IPermissionGrantRepository, ThrowingPermissionGrantRepository>();
+                services.AddScoped<IPermissionGrantRepository>(sp => new ThrowingPermissionGrantRepository(
+                    sp.GetRequiredService<IDataBaseContext>(),
+                    sp.GetRequiredService<ICurrentTenant>(),
+                    sp.GetRequiredService<DataFilterState>(),
+                    throwSwitch));
             }));
 
+        _ = failingRepositoryFactory.Services;
+        throwSwitch.Armed = true;
+
         using var scope = failingRepositoryFactory.Services.CreateScope();
-        var checker = scope.ServiceProvider.GetRequiredService<IPermissionChecker>();
+        var principalAccessor = scope.ServiceProvider.GetRequiredService<ICurrentPrincipalAccessor>();
         var principal = new ClaimsPrincipal(new ClaimsIdentity(
         [
             new Claim(ClaimTypes.NameIdentifier, $"super-{Guid.NewGuid():N}"),
             new Claim("is_super_admin", "true")
         ], authenticationType: "phase9d-test"));
 
-        (await checker.IsGrantedAsync(principal, $"Tests.Permission.SuperAdmin.{Guid.NewGuid():N}"))
-            .Should().BeTrue(
-                "the existing SuperAdmin bypass must remain ahead of repository-backed authorization");
+        ExecutionFrameResolution resolution;
+        using (principalAccessor.Change(principal))
+        {
+            resolution = await scope.ServiceProvider
+                .GetRequiredService<IExecutionFrameResolver>()
+                .ResolveAsync(ExecutionFrameResolutionContext.Default);
+        }
+
+        resolution.Succeeded.Should().BeFalse(
+            "a token claim cannot prove a directory identity; admission fails closed without an active identity record");
+        resolution.Rejection.Should().Be(ExecutionFrameRejection.IdentityNotActive);
+
+        var checker = scope.ServiceProvider.GetRequiredService<IPermissionChecker>();
+        (await checker.IsGrantedAsync(new PermissionName($"Tests.Permission.SuperAdmin.{Guid.NewGuid():N}")))
+            .Should().BeFalse(
+                "a forged is_super_admin claim must not bypass repository-backed authorization nor read the directory");
     }
 
     private async Task InsertThroughRepositoryAsync(PermissionGrant grant)
@@ -253,38 +280,47 @@ public sealed class PermissionCacheConsistencyIntegrationTests
         await repository.InsertAsync(grant);
     }
 
-    private static PermissionGrant Grant(string permissionName, string providerKey)
-        => Grant(permissionName, providerKey, PermissionGrantScope.Global, tenantId: null);
+    private static PermissionGrant Grant(PermissionName permissionName, SubjectRef subject)
+        => Grant(permissionName, subject, PermissionGrantScope.Global, tenantId: null);
 
     private static PermissionGrant Grant(
-        string permissionName,
-        string providerKey,
+        PermissionName permissionName,
+        SubjectRef subject,
         PermissionGrantScope scope,
-        string? tenantId)
+        TenantId? tenantId)
         => new(
             Guid.NewGuid(),
             permissionName,
-            PermissionGrantProviderType.Role,
-            providerKey,
+            subject,
             scope,
             tenantId);
+
+    private sealed class ThrowingPermissionGrantSwitch
+    {
+        public bool Armed { get; set; }
+    }
 
     private sealed class ThrowingPermissionGrantRepository
         : PermissionGrantRepository, IPermissionGrantRepository
     {
+        private readonly ThrowingPermissionGrantSwitch _switch;
+
         public ThrowingPermissionGrantRepository(
             IDataBaseContext dbContext,
             ICurrentTenant currentTenant,
-            DataFilterState dataFilterState)
+            DataFilterState dataFilterState,
+            ThrowingPermissionGrantSwitch @switch)
             : base(dbContext, currentTenant, dataFilterState)
         {
+            _switch = @switch;
         }
 
-        Task<List<PermissionGrant>> IPermissionGrantRepository.GetListByProviderAsync(
-            PermissionGrantProviderType providerType,
-            string providerKey,
+        Task<List<PermissionGrant>> IPermissionGrantRepository.GetListBySubjectAsync(
+            SubjectRef subject,
             CancellationToken cancellationToken)
-            => throw new InvalidOperationException("injected EF permission repository read failure");
+            => _switch.Armed
+                ? throw new InvalidOperationException("injected EF permission repository read failure")
+                : base.GetListBySubjectAsync(subject, cancellationToken);
     }
 
     private sealed class PermissionPrefixThrowingCacheService : ICrestCacheService

@@ -3,12 +3,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using CrestCreates.AspNetCore.Authentication.OpenIddict.Handlers;
 using CrestCreates.AspNetCore.Authentication.OpenIddict.Services;
+using CrestCreates.Infrastructure.Authorization;
 using CrestCreates.Security.Abstractions;
 using CrestCreates.Domain.Permission;
 using CrestCreates.Domain.Repositories.Permission;
 using CrestCreates.MultiTenancy.Abstract;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Moq;
 using Xunit;
 
@@ -34,14 +36,18 @@ public class PasswordGrantHandlerTests
         _loggerMock = new Mock<ILogger<PasswordGrantHandlerImpl>>();
         _currentTenantMock.SetupGet(t => t.Id).Returns(string.Empty);
 
-        _handler = new PasswordGrantHandlerImpl(
+        _handler = CreateHandler(new IdentityAuthenticationOptions());
+    }
+
+    private PasswordGrantHandlerImpl CreateHandler(IdentityAuthenticationOptions identityOptions)
+        => new(
             _userRepositoryMock.Object,
             _roleRepositoryMock.Object,
             _passwordHasherMock.Object,
             _currentTenantMock.Object,
             _securityLogWriterMock.Object,
-            _loggerMock.Object);
-    }
+            _loggerMock.Object,
+            Options.Create(identityOptions));
 
     [Fact]
     public async Task HandleAsync_WithValidCredentials_ReturnsSuccess()
@@ -195,6 +201,41 @@ public class PasswordGrantHandlerTests
         result.IsSuccess.Should().BeFalse();
         user.AccessFailedCount.Should().Be(5);
         user.LockoutEndTime.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task HandleAsync_WithConfiguredLockout_UsesConfiguredThresholdAndDuration()
+    {
+        var handler = CreateHandler(new IdentityAuthenticationOptions
+        {
+            MaxAccessFailedCount = 2,
+            LockoutMinutes = 30,
+        });
+        var user = new User(Guid.NewGuid(), "alice", "alice@test.com", "tenant-a")
+        {
+            PasswordHash = "hashed-pw",
+            IsActive = true,
+            LockoutEnabled = true,
+            AccessFailedCount = 1,
+        };
+        _userRepositoryMock
+            .Setup(repository => repository.FindByUserNameAsync("alice", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _passwordHasherMock
+            .Setup(hasher => hasher.VerifyPassword("hashed-pw", "wrong-password"))
+            .Returns(false);
+        _userRepositoryMock
+            .Setup(repository => repository.UpdateAsync(user, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        var before = DateTime.UtcNow;
+
+        var result = await handler.HandleAsync("alice", "wrong-password");
+
+        result.IsSuccess.Should().BeFalse();
+        user.AccessFailedCount.Should().Be(2);
+        user.LockoutEndTime.Should().NotBeNull();
+        user.LockoutEndTime!.Value.Should().BeOnOrAfter(before.AddMinutes(29));
+        user.LockoutEndTime.Value.Should().BeOnOrBefore(DateTime.UtcNow.AddMinutes(31));
     }
 
     [Fact]

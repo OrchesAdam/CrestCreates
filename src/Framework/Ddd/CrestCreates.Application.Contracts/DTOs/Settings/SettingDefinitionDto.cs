@@ -21,4 +21,8 @@ public class SettingDefinitionDto
     public bool IsEncrypted { get; set; }
 
     public SettingScope Scopes { get; set; }
+
+    public int? Minimum { get; set; }
+
+    public int? Maximum { get; set; }
 }

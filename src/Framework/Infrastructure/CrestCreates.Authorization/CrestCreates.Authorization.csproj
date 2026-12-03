@@ -19,11 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="InMemoryPermissionStore.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="Rougamo.Extensions.DependencyInjection.Microsoft" />
+    <PackageReference Include="Rougamo.Fody" />
   </ItemGroup>
 
 </Project>

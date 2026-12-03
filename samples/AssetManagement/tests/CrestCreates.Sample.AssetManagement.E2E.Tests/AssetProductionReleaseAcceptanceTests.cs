@@ -412,7 +412,8 @@ public sealed class AssetProductionReleaseAcceptanceTests
             ], "agent"));
             using var principalScope = scope.ServiceProvider.GetRequiredService<CrestCreates.Authorization.Abstractions.ICurrentPrincipalAccessor>().Change(principal);
             var expert = new MicrosoftAgentAssetExpert(chat, scope.ServiceProvider.GetRequiredService<IAgentToolInvoker>());
-            var answer = await expert.RunAsync($"Look up asset {assetId:D} and report its asset tag.", hostCoordinator, context, cancellationToken);
+            var answer = await CrestCreates.Sample.AssetManagement.Host.AssetGoldenExecutionFrame.RunAsync(scope.ServiceProvider,
+                () => expert.RunAsync($"Look up asset {assetId:D} and report its asset tag.", hostCoordinator, context, cancellationToken));
             chat.Answer = answer;
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(answer)));
             return new AgentRunResult(AgentResultKind.Returned, "ExpertReport", new AgentArtifactReference("maf-expert-report", hash));

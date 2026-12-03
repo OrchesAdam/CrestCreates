@@ -142,6 +142,15 @@ public static class HttpWireEmitter
             Line(builder, QuintIndent + "CapabilityKind = global::CrestCreates.Metadata.Abstractions.DescriptorCapability.CapabilityKind."
                 + (action.OperationKind == AppServiceHttpOperationKind.Query ? "Query," : "Command,"));
             Line(builder, QuintIndent + "Permissions = " + StringArray(action.Permissions) + ",");
+            if (action.ContextRequirement != AppServiceHttpContextRequirement.Host)
+            {
+                Line(builder, QuintIndent + "ContextRequirement = global::CrestCreates.Metadata.Abstractions.DescriptorCapability.CapabilityContextRequirement."
+                    + action.ContextRequirement + ",");
+            }
+            if (action.RequiresAuthenticatedIdentity)
+            {
+                Line(builder, QuintIndent + "IdentityRequirement = global::CrestCreates.Metadata.Abstractions.DescriptorCapability.CapabilityIdentityRequirement.Authenticated,");
+            }
             Line(builder, QuintIndent + "RiskLevel = global::CrestCreates.Metadata.Abstractions.DescriptorCapability.CapabilityRiskLevel.Medium,");
             Line(builder, QuintIndent + "InputSchema = null,");
             Line(builder, QuintIndent + "OutputSchema = null,");
@@ -169,7 +178,8 @@ public static class HttpWireEmitter
             Line(builder, QuintIndent + "HttpMethod = " + DynamicApi + "CapabilityEndpointHttpMethod."
                 + EnumMethod(action.HttpMethod) + ",");
             Line(builder, QuintIndent + "RoutePattern = \"" + Escape(action.RoutePattern) + "\",");
-            Line(builder, QuintIndent + "AuthorizationMode = " + DynamicApi + "CapabilityEndpointAuthorizationMode.InheritCapability,");
+            Line(builder, QuintIndent + "AuthorizationMode = " + DynamicApi + "CapabilityEndpointAuthorizationMode."
+                + (action.ContextRequirement == AppServiceHttpContextRequirement.Anonymous ? "AllowAnonymous," : "InheritCapability,"));
             Line(builder, QuintIndent + "InputBindings = new " + DynamicApi + "CapabilityEndpointInputBinding[]");
             Line(builder, QuintIndent + "{");
             foreach (var parameter in action.Parameters.Where(parameter => parameter.Source != "CancellationToken"))

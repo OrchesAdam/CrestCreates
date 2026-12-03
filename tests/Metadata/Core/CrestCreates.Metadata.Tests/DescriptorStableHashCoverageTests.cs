@@ -105,6 +105,8 @@ public sealed class DescriptorStableHashCoverageTests
             new(nameof(CapabilityDescriptor.Permissions), HashFieldCoverage.Contract, "Permissions gate execution — changes security contract"),
             new(nameof(CapabilityDescriptor.RiskLevel), HashFieldCoverage.Contract, "Risk level affects execution policy and audit"),
             new(nameof(CapabilityDescriptor.ProjectionKind), HashFieldCoverage.DefinitionOnly, "Projection origin is governance metadata, not execution contract"),
+            new(nameof(CapabilityDescriptor.ContextRequirement), HashFieldCoverage.Contract, "Tenant-context requirement changes execution admission (capability-contract-hash-v2)"),
+            new(nameof(CapabilityDescriptor.IdentityRequirement), HashFieldCoverage.Contract, "Identity requirement changes execution admission (capability-contract-hash-v2)"),
         },
 
         [typeof(McpToolDescriptor)] = new FieldCoverage[]

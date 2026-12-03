@@ -114,6 +114,11 @@ public class HostMigrationAndSeedRunner
         }
         else
         {
+            if (dbContext is ILegacyDatabaseMigrationBaseline baseline)
+            {
+                await baseline.ApplyAsync(dbContext, cancellationToken);
+            }
+
             await dbContext.Database.MigrateAsync(cancellationToken);
         }
     }

@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using CrestCreates.Application.Contracts.DTOs.Identity;
 using CrestCreates.Application.Identity;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Features;
 using CrestCreates.Domain.Permission;
 using CrestCreates.Domain.Repositories.Permission;
@@ -42,7 +43,7 @@ public class UserAppServiceAuthorizationTests
         _currentUserMock.SetupGet(user => user.Id).Returns(CallerId.ToString());
         _currentUserMock.SetupGet(user => user.IsSuperAdmin).Returns(false);
         _permissionCheckerMock
-            .Setup(checker => checker.CheckAsync(It.IsAny<string>()))
+            .Setup(checker => checker.CheckAsync(It.IsAny<PermissionName>()))
             .Returns(Task.CompletedTask);
         _featureCheckerMock
             .Setup(checker => checker.IsEnabledAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))

@@ -11,13 +11,7 @@ using GeneratedEventDescriptor = CrestCreates.Event.Abstractions.GeneratedEventD
 namespace CrestCreates.DescriptorDraft;
 
 /// <summary>
-/// Internal Phase 7a-local proposed inventory snapshot helper.
-/// Clones descriptors and their mutable collection state so the proposed
-/// inventory does not share references with currentInventory or draft payload.
-/// <para>
-/// This is temporary until #35 (ISnapshotable adoption across boundary models).
-/// Do not use outside of Phase 7a materialization.
-/// </para>
+/// Clones descriptors and their mutable collections for draft and proposed inventory snapshots.
 /// </summary>
 internal static class DescriptorDraftSnapshotHelper
 {
@@ -118,7 +112,7 @@ internal static class DescriptorDraftSnapshotHelper
         Metadata = f.Metadata.ToDictionary(kvp => kvp.Key, kvp => kvp.Value, StringComparer.Ordinal)
     };
 
-    private static CapabilityDescriptor SnapshotCapability(CapabilityDescriptor d) => new()
+    internal static CapabilityDescriptor SnapshotCapability(CapabilityDescriptor d) => new()
     {
         Namespace = d.Namespace,
         Id = d.Id,
@@ -134,7 +128,10 @@ internal static class DescriptorDraftSnapshotHelper
         InputSchema = d.InputSchema,
         OutputSchema = d.OutputSchema,
         Permissions = d.Permissions.ToArray(),
-        RiskLevel = d.RiskLevel
+        RiskLevel = d.RiskLevel,
+        ContextRequirement = d.ContextRequirement,
+        IdentityRequirement = d.IdentityRequirement,
+        ProjectionKind = d.ProjectionKind
     };
 
     private static HumanTaskDescriptor SnapshotHumanTask(HumanTaskDescriptor d) => new()

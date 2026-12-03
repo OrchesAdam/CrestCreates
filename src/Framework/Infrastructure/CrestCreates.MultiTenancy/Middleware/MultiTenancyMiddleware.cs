@@ -2,10 +2,8 @@ using System;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
-using CrestCreates.Authorization.Abstractions;
 using CrestCreates.MultiTenancy.Abstract;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Logging;
 
 namespace CrestCreates.MultiTenancy.Middleware
@@ -83,7 +81,7 @@ namespace CrestCreates.MultiTenancy.Middleware
 
         private static bool ShouldSkipTenantResolution(HttpContext context)
         {
-            if (context.Features.Get<IEndpointFeature>()?.Endpoint?.Metadata.GetMetadata<SkipTenantResolutionMetadata>() is not null)
+            if (context.GetEndpoint()?.Metadata.GetMetadata<SkipTenantResolutionMetadata>() is not null)
             {
                 return true;
             }
@@ -129,56 +127,6 @@ namespace CrestCreates.MultiTenancy.Middleware
             }
 
             return terminal ?? TenantResolutionResult.NotResolved("Composite");
-        }
-    }
-
-    public class TenantBoundaryMiddleware
-    {
-        private readonly RequestDelegate _next;
-        private readonly ILogger<TenantBoundaryMiddleware> _logger;
-
-        public TenantBoundaryMiddleware(
-            RequestDelegate next,
-            ILogger<TenantBoundaryMiddleware> logger)
-        {
-            _next = next;
-            _logger = logger;
-        }
-
-        public async Task InvokeAsync(
-            HttpContext context,
-            ICurrentTenant currentTenant,
-            ICurrentUser currentUser)
-        {
-            if (!currentUser.IsAuthenticated || string.IsNullOrWhiteSpace(currentTenant.Id))
-            {
-                await _next(context);
-                return;
-            }
-
-            if (currentUser.IsSuperAdmin)
-            {
-                await _next(context);
-                return;
-            }
-
-            if (string.IsNullOrWhiteSpace(currentUser.TenantId) ||
-                !string.Equals(currentUser.TenantId, currentTenant.Id, StringComparison.OrdinalIgnoreCase))
-            {
-                _logger.LogWarning(
-                    "Tenant boundary violation. User tenant: {UserTenantId}, current tenant: {CurrentTenantId}",
-                    currentUser.TenantId,
-                    currentTenant.Id);
-
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                context.Response.ContentType = "application/json";
-                await context.Response.WriteAsync(JsonSerializer.Serialize(
-                    new TenantErrorResponse(StatusCodes.Status403Forbidden, "当前用户无权访问该租户上下文", context.TraceIdentifier),
-                    TenantErrorJsonContext.Default.TenantErrorResponse));
-                return;
-            }
-
-            await _next(context);
         }
     }
 

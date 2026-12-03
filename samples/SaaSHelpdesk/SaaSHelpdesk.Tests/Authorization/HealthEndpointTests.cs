@@ -1,8 +1,12 @@
+using System.Collections.Generic;
 using System.Net;
 using System.Text.Json;
 using System.Threading.Tasks;
 using FluentAssertions;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
 using SaaSHelpdesk.Tests.Fixtures;
+using SaaSHelpdesk.Web;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -28,6 +32,34 @@ public class HealthEndpointTests : IClassFixture<HelpdeskWebApplicationFactory>
     /// and include a healthy "modules" check with its stable public code.
     /// Module counts and failure details stay internal to the health check.
     /// </summary>
+    [Fact]
+    public async Task Valid_host_configuration_starts_and_serves_health()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/health");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Disabled_file_logging_ignores_malformed_file_limits_at_startup()
+    {
+        using var factory = _factory.WithWebHostBuilder(builder =>
+            builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["CrestLogging:EnableFile"] = "false",
+                    ["CrestLogging:FileSizeLimitBytes"] = "not-a-number",
+                    ["CrestLogging:RetainedFileCountLimit"] = "not-a-number",
+                })));
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/health");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+    }
+
     [Fact]
     public async Task HealthEndpoint_Should_Return_Healthy_With_Module_Checks()
     {

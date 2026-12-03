@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using CrestCreates.Application.Contracts.DTOs.Settings;
 using CrestCreates.Application.Settings;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Caching;
 using CrestCreates.Domain.Permission;
 using CrestCreates.Domain.Repositories.Permission;
@@ -42,7 +43,7 @@ public class SettingAppServiceTests
         _currentTenantMock.SetupGet(tenant => tenant.Id).Returns(string.Empty);
 
         _permissionCheckerMock
-            .Setup(checker => checker.CheckAsync(It.IsAny<string>()))
+            .Setup(checker => checker.CheckAsync(It.IsAny<PermissionName>()))
             .Returns(Task.CompletedTask);
 
         _settingProviderMock

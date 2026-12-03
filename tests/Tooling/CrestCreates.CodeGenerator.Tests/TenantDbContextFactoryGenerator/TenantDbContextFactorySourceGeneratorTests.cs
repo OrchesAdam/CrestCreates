@@ -10,7 +10,8 @@ public class TenantDbContextFactorySourceGeneratorTests
         namespace Microsoft.EntityFrameworkCore
         {
             public class DbContext { }
-            public class DbContextOptions<T> where T : DbContext { }
+            public class DbContextOptions { }
+            public class DbContextOptions<T> : DbContextOptions where T : DbContext { }
         }
         """;
 
@@ -63,6 +64,32 @@ public class TenantDbContextFactorySourceGeneratorTests
         Assert.Contains("GeneratedTenantDbContextFactory : ITenantDbContextFactory", generated.SourceText);
         Assert.Contains("CreateAppDbContext", generated.SourceText);
         Assert.Contains("new AppDbContext(options)", generated.SourceText);
+    }
+
+    [Fact]
+    public void SkipsAbstractDbContextModelBases()
+    {
+        var source = """
+            using Microsoft.EntityFrameworkCore;
+
+            public abstract class BusinessDbContextBase : DbContext
+            {
+                protected BusinessDbContextBase(DbContextOptions options) { }
+            }
+
+            public class AppDbContext : BusinessDbContextBase
+            {
+                public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+            }
+            """;
+
+        var result = SourceGeneratorTestHelper.RunGenerator<TenantDbContextFactorySourceGenerator>(source, additionalSources: AllStubs);
+
+        Assert.True(result.CompilationSuccess, string.Join(System.Environment.NewLine, result.GetErrors()));
+        var generated = result.GetSourceByFileName("TenantDbContextFactory.g.cs");
+        Assert.NotNull(generated);
+        Assert.Contains("CreateAppDbContext", generated.SourceText);
+        Assert.DoesNotContain("BusinessDbContextBase", generated.SourceText);
     }
 
     [Fact]

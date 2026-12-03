@@ -77,6 +77,19 @@ public sealed class CapabilityCompatibilityRule : IDescriptorCompatibilityRule
                 $"Capability kind changed from {cb.CapabilityKind} to {ca.CapabilityKind}.",
                 affectedRefs, "CapabilityKind"));
 
+        // Admission context contract: tightening breaks host-context callers, loosening weakens admission.
+        if (cb != null && cb.ContextRequirement != ca.ContextRequirement)
+            findings.Add(MakeFinding(change, "COMPAT_CAPABILITY_CONTEXT_CHANGED",
+                DescriptorCompatibilityLevel.SecuritySensitive,
+                $"Capability context requirement changed from {cb.ContextRequirement} to {ca.ContextRequirement}.",
+                affectedRefs, "ContextRequirement"));
+
+        if (cb != null && cb.IdentityRequirement != ca.IdentityRequirement)
+            findings.Add(MakeFinding(change, "COMPAT_CAPABILITY_IDENTITY_CHANGED",
+                DescriptorCompatibilityLevel.SecuritySensitive,
+                $"Capability identity requirement changed from {cb.IdentityRequirement} to {ca.IdentityRequirement}.",
+                affectedRefs, "IdentityRequirement"));
+
         // Semantic tags
         if (cb != null && !cb.SemanticTags.SequenceEqual(ca.SemanticTags))
             findings.Add(MakeFinding(change, "COMPAT_CAPABILITY_TAGS_CHANGED",

@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using CrestCreates.Aop.Abstractions;
 using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Authorization.Interceptors;
+using CrestCreates.Core.Abstractions.Identity;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -163,40 +164,26 @@ public class PermissionMoAcceptanceTests
 
     private sealed class DelayedDenialPermissionChecker : IPermissionChecker
     {
-        public Task<bool> IsGrantedAsync(string permissionName) => Task.FromResult(false);
+        public Task<bool> IsGrantedAsync(PermissionName permissionName) => Task.FromResult(false);
 
-        public Task<bool> IsGrantedAsync(ClaimsPrincipal principal, string permissionName)
-            => Task.FromResult(false);
+        public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames)
+            => Task.FromResult(new MultiplePermissionGrantResult(new Dictionary<PermissionName, bool>()));
 
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(string[] permissionNames)
-            => Task.FromResult(new MultiplePermissionGrantResult(new Dictionary<string, bool>()));
-
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(
-            ClaimsPrincipal principal, string[] permissionNames)
-            => Task.FromResult(new MultiplePermissionGrantResult(new Dictionary<string, bool>()));
-
-        public async Task CheckAsync(string permissionName)
+        public async Task CheckAsync(PermissionName permissionName)
         {
             await Task.Yield();
-            throw new CrestPermissionException(permissionName);
+            throw new CrestPermissionException(permissionName.RequireValue());
         }
     }
 
     private sealed class FaultingPermissionChecker : IPermissionChecker
     {
-        public Task<bool> IsGrantedAsync(string permissionName) => Task.FromResult(false);
+        public Task<bool> IsGrantedAsync(PermissionName permissionName) => Task.FromResult(false);
 
-        public Task<bool> IsGrantedAsync(ClaimsPrincipal principal, string permissionName)
-            => Task.FromResult(false);
+        public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames)
+            => Task.FromResult(new MultiplePermissionGrantResult(new Dictionary<PermissionName, bool>()));
 
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(string[] permissionNames)
-            => Task.FromResult(new MultiplePermissionGrantResult(new Dictionary<string, bool>()));
-
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(
-            ClaimsPrincipal principal, string[] permissionNames)
-            => Task.FromResult(new MultiplePermissionGrantResult(new Dictionary<string, bool>()));
-
-        public async Task CheckAsync(string permissionName)
+        public async Task CheckAsync(PermissionName permissionName)
         {
             await Task.Yield();
             throw new InvalidOperationException("permission store is unavailable");
@@ -214,33 +201,26 @@ public class PermissionMoAcceptanceTests
 
         public string? CheckedPermission { get; private set; }
 
-        public Task<bool> IsGrantedAsync(string permissionName)
+        public Task<bool> IsGrantedAsync(PermissionName permissionName)
             => Task.FromResult(_granted);
 
-        public Task<bool> IsGrantedAsync(ClaimsPrincipal principal, string permissionName)
-            => Task.FromResult(_granted);
-
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(string[] permissionNames)
+        public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames)
             => Task.FromResult(BuildResult(permissionNames));
 
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(
-            ClaimsPrincipal principal, string[] permissionNames)
-            => Task.FromResult(BuildResult(permissionNames));
-
-        public Task CheckAsync(string permissionName)
+        public Task CheckAsync(PermissionName permissionName)
         {
-            CheckedPermission = permissionName;
+            CheckedPermission = permissionName.RequireValue();
             if (!_granted)
             {
-                throw new CrestPermissionException(permissionName);
+                throw new CrestPermissionException(permissionName.RequireValue());
             }
 
             return Task.CompletedTask;
         }
 
-        private MultiplePermissionGrantResult BuildResult(string[] permissionNames)
+        private MultiplePermissionGrantResult BuildResult(IReadOnlyCollection<PermissionName> permissionNames)
         {
-            var result = new System.Collections.Generic.Dictionary<string, bool>();
+            var result = new Dictionary<PermissionName, bool>();
             foreach (var permissionName in permissionNames)
             {
                 result[permissionName] = _granted;

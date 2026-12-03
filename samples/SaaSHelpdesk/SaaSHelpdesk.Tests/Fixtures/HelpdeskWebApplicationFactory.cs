@@ -34,6 +34,7 @@ using SaaSHelpdesk.Application.Services;
 using SaaSHelpdesk.Domain.Repositories;
 using SaaSHelpdesk.EntityFrameworkCore;
 using SaaSHelpdesk.EntityFrameworkCore.Repositories;
+using SaaSHelpdesk.Web;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -155,13 +156,17 @@ public sealed class HelpdeskWebApplicationFactory
         {
             ClientId = "test-client",
             ClientType = ClientTypes.Public,
-            ConsentType = ConsentTypes.Implicit,
+            ConsentType = ConsentTypes.External,
             DisplayName = "Test Client"
         };
 
+        descriptor.RedirectUris.Add(new Uri("https://localhost/callback", UriKind.Absolute));
         descriptor.Permissions.UnionWith(new[]
         {
+            Permissions.Endpoints.Authorization,
             Permissions.Endpoints.Token,
+            Permissions.GrantTypes.AuthorizationCode,
+            Permissions.ResponseTypes.Code,
             Permissions.GrantTypes.Password,
             Permissions.GrantTypes.RefreshToken,
             Permissions.Prefixes.Scope + Scopes.OpenId,
@@ -305,6 +310,8 @@ public sealed class HelpdeskWebApplicationFactory
                 ["SeedIdentity:UserName"] = "admin",
                 ["SeedIdentity:Email"] = "admin@helpdesk.local",
                 ["SeedIdentity:Password"] = "Admin123!",
+                ["OpenIddict:EnableDevelopmentEphemeralKeys"] = "true",
+                ["OpenIddict:Issuer"] = "https://localhost",
                 ["CrestLogging:EnableFile"] = "false",
                 ["AuditLogging:IsEnabledForGetRequests"] = "true"
             });
@@ -378,6 +385,7 @@ public sealed class HelpdeskWebApplicationFactory
             // Generic repository registrations (normally provided by EntityFrameworkCoreModule)
             services.AddScoped(typeof(CrestCreates.Domain.Repositories.IRepository<,>), typeof(DomainRepositoryAdapter<,>));
             services.AddScoped(typeof(ICrestRepositoryBase<,>), typeof(EfCoreRepository<,>));
+            services.AddScoped<ICrestRepositoryBase<SaaSHelpdesk.Domain.Entities.Category, Guid>, HelpdeskCategoryRepository>();
 
             // Unit of Work is owned by the platform preset plus the sample EntityFrameworkCoreModule.
             // The fixture must not declare a third EfCore binding (issue #129 rev.2 §14.3); the
@@ -385,9 +393,8 @@ public sealed class HelpdeskWebApplicationFactory
 
             // Framework repositories
             services.AddScoped<IPermissionGrantRepository, PermissionGrantRepository>();
-            services.AddScoped<IPermissionRepository, PermissionRepository>();
             services.AddScoped<IRoleRepository, RoleRepository>();
-            services.AddScoped<ITenantRepository, TenantRepository>();
+            services.AddScoped<ITenantRepository, HelpdeskTenantRepository>();
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<IUserRoleRepository, UserRoleRepository>();
             services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
@@ -410,7 +417,6 @@ public sealed class HelpdeskWebApplicationFactory
 
             // Tenant infrastructure — no-op stubs for PostgreSQL testing
             services.AddScoped<ITenantDatabaseProvisioner, NoOpTenantDatabaseProvisioner>();
-            services.AddScoped<ITenantSchemaMigrator, NoOpTenantSchemaMigrator>();
             services.AddScoped<ITenantInitializationStore, NoOpTenantInitializationStore>();
         });
     }
@@ -422,13 +428,6 @@ public sealed class HelpdeskWebApplicationFactory
         public Task<TenantDatabaseInitializeResult> InitializeAsync(
             TenantInitializationContext context, CancellationToken cancellationToken = default)
             => Task.FromResult(TenantDatabaseInitializeResult.Succeeded());
-    }
-
-    private sealed class NoOpTenantSchemaMigrator : ITenantSchemaMigrator
-    {
-        public Task<TenantMigrationResult> RunAsync(
-            TenantInitializationContext context, CancellationToken cancellationToken = default)
-            => Task.FromResult(TenantMigrationResult.Succeeded());
     }
 
     private sealed class NoOpTenantInitializationStore : ITenantInitializationStore

@@ -1,5 +1,5 @@
+using CrestCreates.Aop.Abstractions;
 using CrestCreates.AuditLogging.Abstractions.MethodAccountability;
-using Microsoft.Extensions.DependencyInjection;
 using Rougamo;
 using Rougamo.Context;
 using Rougamo.Metadatas;
@@ -94,6 +94,6 @@ public class AuditedMoAttribute : AsyncMoAttribute
     private static IAuditedMethodAccountabilityRuntime? ResolveRuntime(MethodContext context)
     {
         return AuditedMethodAccountabilityRuntimeContext.Current
-            ?? MethodContextPinnedExtensions.GetService<IAuditedMethodAccountabilityRuntime>(context);
+            ?? (context.Target as IServiceProviderAccessor).ResolveService<IAuditedMethodAccountabilityRuntime>();
     }
 }

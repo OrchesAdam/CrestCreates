@@ -200,6 +200,38 @@ public sealed class TicketNativeHttpGateTests
         }
     }
 
+    [Fact]
+    public async Task Permission_closure_negative_fails_startup_before_scenarios()
+    {
+        RequireLinuxX64();
+        var fixture = await Published.Value;
+        var evidence = new EvidenceCollector("ticket-native-http-permission-closure", fixture);
+        string? failure = null;
+        try
+        {
+            fixture.PublishExitCode.Should().Be(0, fixture.PublishLog);
+            var execution = await RunProcessAsync(
+                fixture.ExecutablePath,
+                "--ticket-closure-negative",
+                TimeSpan.FromMinutes(5));
+            evidence.Add("gateExitCode", execution.ExitCode);
+            evidence.Add("gateOutput", execution.Output);
+            execution.TimedOut.Should().BeFalse();
+            execution.ExitCode.Should().NotBe(0);
+            execution.Output.Should().Contain("Capability permission declaration closure failed");
+            execution.Output.Should().NotContain(TicketNativeGate.TotalSentinel);
+        }
+        catch (Exception exception)
+        {
+            failure = $"{exception.GetType().Name}: {exception.Message}";
+            throw;
+        }
+        finally
+        {
+            evidence.Write(failure is null ? "passed" : "failed", failure);
+        }
+    }
+
     private static Task<ProcessOutcome> RunGateAsync(
         string executable,
         string? mutation,

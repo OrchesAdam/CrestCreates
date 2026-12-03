@@ -31,6 +31,13 @@ public class AuthorizationStartupTests
         // host must supply its own leaf instead of the framework registering a second truth source.
         builder.Services.AddScoped(_ => Mock.Of<ITenantProvider>());
         builder.Services.AddScoped(_ => Mock.Of<IPermissionGrantRepository>());
+        // ACL evaluation and management resolve their rows through the data-layer port as well.
+        builder.Services.AddScoped(_ => Mock.Of<IResourceAclRepository>());
+        // The admission frame resolver reads the identity record through the data-layer port,
+        // so a minimal authorization-only host supplies that leaf explicitly as well.
+        builder.Services.AddScoped(_ => Mock.Of<IUserRepository>());
+        // Same rule for the role repository behind IPermissionRoleResolver: the data layer owns it.
+        builder.Services.AddScoped(_ => Mock.Of<IRoleRepository>());
 
         var app = builder.Build();
         app.UseRouting();

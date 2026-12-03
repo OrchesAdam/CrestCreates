@@ -72,6 +72,9 @@ namespace CrestCreates.CodeGenerator.EntityGenerator
             if (entityClasses.IsDefaultOrEmpty) return;
 
             var hasPermissionName = compilation.GetTypeByMetadataName("CrestCreates.Core.Abstractions.Identity.PermissionName") != null;
+            var hasPermissionDefinitionProvider =
+                compilation.GetTypeByMetadataName("CrestCreates.Authorization.Abstractions.IPermissionDefinitionProvider") != null;
+            var permissionGroups = new List<(string GroupName, List<string> Permissions)>();
 
             var processedEntities = new HashSet<string>();
 
@@ -114,7 +117,11 @@ namespace CrestCreates.CodeGenerator.EntityGenerator
 
                     if (GetAttributeProperty(entityClass, "GeneratePermissions", true))
                     {
-                        GenerateEntityPermissions(context, entityClass, hasPermissionName);
+                        var contribution = GenerateEntityPermissions(context, entityClass, hasPermissionName);
+                        if (hasPermissionDefinitionProvider && contribution.Permissions.Count > 0)
+                        {
+                            permissionGroups.Add(contribution);
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -125,6 +132,16 @@ namespace CrestCreates.CodeGenerator.EntityGenerator
                             "CodeGeneration", DiagnosticSeverity.Warning, true),
                         Location.None));
                 }
+            }
+
+            if (hasPermissionDefinitionProvider && permissionGroups.Count > 0)
+            {
+                GenerateEntityPermissionDefinitionProvider(
+                    context,
+                    compilation.AssemblyName ?? "Generated",
+                    permissionGroups
+                        .OrderBy(group => group.GroupName, StringComparer.Ordinal)
+                        .ToList());
             }
         }
 
@@ -1364,7 +1381,10 @@ namespace CrestCreates.CodeGenerator.EntityGenerator
             context.AddSource(entityName + "Validator.g.cs", SourceText.From(sourceCode, Encoding.UTF8));
         }
 
-        private void GenerateEntityPermissions(SourceProductionContext context, INamedTypeSymbol entityClass, bool hasPermissionName)
+        private (string GroupName, List<string> Permissions) GenerateEntityPermissions(
+            SourceProductionContext context,
+            INamedTypeSymbol entityClass,
+            bool hasPermissionName)
         {
             var entityName = entityClass.Name;
             var namespaceName = entityClass.ContainingNamespace.ToDisplayString();
@@ -1374,17 +1394,12 @@ namespace CrestCreates.CodeGenerator.EntityGenerator
                 : namespaceName;
             
             var targetNamespace = $"{baseNamespace}.Domain.Permissions";
+
             var moduleName = string.IsNullOrWhiteSpace(baseNamespace)
                 ? entityClass.ContainingAssembly.Name
                 : baseNamespace;
-            var permissionPrefix = $"{moduleName}.{entityName}";
 
-            var defaultPermissions = new List<string> { "Create", "Update", "Delete", "Search", "Get", "Export" };
-            
-            var customPermissions = GetAttributeProperty<string[]?>(entityClass, "CustomPermissions", default);
-            var permissions = customPermissions != null && customPermissions.Length > 0 
-                ? customPermissions.ToList() 
-                : defaultPermissions;
+            var permissions = GetEntityPermissionSpecs(entityClass);
 
             var sourceCode = new StringBuilder();
             sourceCode.AppendLine("#nullable enable");
@@ -1402,11 +1417,8 @@ namespace CrestCreates.CodeGenerator.EntityGenerator
 
             foreach (var permission in permissions)
             {
-                var actionName = ToPermissionConstantName(permission);
-                var permissionValue = permission.Contains(".")
-                    ? permission
-                    : $"{permissionPrefix}.{permission}";
-                sourceCode.AppendLine($"        private const string {actionName}Value = \"{EscapeStringLiteral(permissionValue)}\";");
+                var actionName = ToPermissionConstantName(permission.Raw);
+                sourceCode.AppendLine($"        private const string {actionName}Value = \"{EscapeStringLiteral(permission.Value)}\";");
                 if (hasPermissionName) sourceCode.AppendLine($"        public static global::CrestCreates.Core.Abstractions.Identity.PermissionName {actionName} {{ get; }} = new({actionName}Value);");
             }
 
@@ -1422,7 +1434,7 @@ namespace CrestCreates.CodeGenerator.EntityGenerator
 
             foreach (var permission in permissions)
             {
-                var actionName = ToPermissionConstantName(permission);
+                var actionName = ToPermissionConstantName(permission.Raw);
                 sourceCode.AppendLine($"            yield return {actionName}Value;");
             }
 
@@ -1433,6 +1445,90 @@ namespace CrestCreates.CodeGenerator.EntityGenerator
             sourceCode.AppendLine("}");
 
             context.AddSource($"{entityName}Permissions.g.cs", SourceText.From(sourceCode.ToString(), Encoding.UTF8));
+
+            return (entityName, permissions
+                .Select(permission => permission.Value)
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(value => value, StringComparer.Ordinal)
+                .ToList());
+        }
+
+        private List<(string Raw, string Value)> GetEntityPermissionSpecs(INamedTypeSymbol entityClass)
+        {
+            var entityName = entityClass.Name;
+            var defaultPermissions = new List<string> { "Create", "Update", "Delete", "Search", "Get", "Export" };
+
+            var customPermissions = GetAttributeProperty<string[]?>(entityClass, "CustomPermissions", default);
+            var rawPermissions = customPermissions != null && customPermissions.Length > 0
+                ? customPermissions.ToList()
+                : defaultPermissions;
+
+            return rawPermissions
+                .Select(raw => (Raw: raw, Value: raw.Contains(".") ? raw : $"{entityName}.{raw}"))
+                .ToList();
+        }
+
+        private static void GenerateEntityPermissionDefinitionProvider(
+            SourceProductionContext context,
+            string assemblyName,
+            IReadOnlyList<(string GroupName, List<string> Permissions)> groups)
+        {
+            var providerNamespace = SanitizeNamespace(assemblyName) + ".GeneratedPermissions";
+            var sourceCode = new StringBuilder();
+            sourceCode.AppendLine("// <auto-generated />");
+            sourceCode.AppendLine("#nullable enable");
+            sourceCode.AppendLine();
+            sourceCode.AppendLine($"namespace {providerNamespace}");
+            sourceCode.AppendLine("{");
+            sourceCode.AppendLine("    /// <summary>");
+            sourceCode.AppendLine("    /// Aggregated permission catalog contribution generated from the [Entity] declarations of");
+            sourceCode.AppendLine("    /// this assembly. Activated explicitly by the host module; no runtime scanning involved.");
+            sourceCode.AppendLine("    /// </summary>");
+            sourceCode.AppendLine("    public sealed class EntityPermissionDefinitionProvider");
+            sourceCode.AppendLine("        : global::CrestCreates.Authorization.Abstractions.IPermissionDefinitionProvider");
+            sourceCode.AppendLine("    {");
+            sourceCode.AppendLine("        public void Define(global::CrestCreates.Authorization.Abstractions.IPermissionDefinitionContext context)");
+            sourceCode.AppendLine("        {");
+
+            for (var groupIndex = 0; groupIndex < groups.Count; groupIndex++)
+            {
+                var group = groups[groupIndex];
+                var groupVariable = "group_" + groupIndex;
+                var escapedGroup = EscapeStringLiteral(group.GroupName);
+                sourceCode.AppendLine($"            var {groupVariable} = context.GetGroupOrNull(\"{escapedGroup}\") ?? context.AddGroup(\"{escapedGroup}\", \"{escapedGroup}\");");
+                foreach (var permission in group.Permissions)
+                {
+                    var escapedPermission = EscapeStringLiteral(permission);
+                    sourceCode.AppendLine($"            {groupVariable}.AddPermission(\"{escapedPermission}\", \"{escapedPermission}\");");
+                }
+            }
+
+            sourceCode.AppendLine("        }");
+            sourceCode.AppendLine("    }");
+            sourceCode.AppendLine("}");
+            context.AddSource("EntityPermissionDefinitionProvider.g.cs", SourceText.From(sourceCode.ToString(), Encoding.UTF8));
+        }
+
+        private static string SanitizeNamespace(string value)
+        {
+            var segments = value.Split('.');
+            for (var index = 0; index < segments.Length; index++)
+            {
+                var builder = new StringBuilder(segments[index].Length + 1);
+                foreach (var character in segments[index])
+                {
+                    builder.Append(char.IsLetterOrDigit(character) || character == '_' ? character : '_');
+                }
+
+                if (builder.Length == 0 || !SyntaxFacts.IsIdentifierStartCharacter(builder[0]))
+                {
+                    builder.Insert(0, '_');
+                }
+
+                segments[index] = builder.ToString();
+            }
+
+            return string.Join(".", segments);
         }
 
         private static string ToPermissionConstantName(string permission)

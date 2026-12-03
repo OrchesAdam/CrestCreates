@@ -1,13 +1,11 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using CrestCreates.Application.Contracts.DTOs.Tenants;
 using CrestCreates.Application.Tenants;
 using CrestCreates.MultiTenancy.Abstract;
 using CrestCreates.Security.Abstractions;
 using CrestCreates.Domain.Permission;
 using CrestCreates.Domain.Repositories.Permission;
-using CrestCreates.Domain.Shared.Permissions;
 using CrestCreates.MultiTenancy;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,7 +18,6 @@ namespace CrestCreates.Application.Tests.Tenants;
 
 public class TenantBootstrapperTests
 {
-    private readonly Mock<ITenantRepository> _tenantRepositoryMock;
     private readonly Mock<IUserRepository> _userRepositoryMock;
     private readonly Mock<IRoleRepository> _roleRepositoryMock;
     private readonly Mock<IPermissionGrantRepository> _permissionGrantRepositoryMock;
@@ -31,7 +28,6 @@ public class TenantBootstrapperTests
 
     public TenantBootstrapperTests()
     {
-        _tenantRepositoryMock = new Mock<ITenantRepository>();
         _userRepositoryMock = new Mock<IUserRepository>();
         _roleRepositoryMock = new Mock<IRoleRepository>();
         _permissionGrantRepositoryMock = new Mock<IPermissionGrantRepository>();
@@ -49,10 +45,7 @@ public class TenantBootstrapperTests
 
         var options = Options.Create(new TenantBootstrapOptions
         {
-            EnableAutoBootstrap = true,
-            BootstrapAdminRole = true,
-            BootstrapBasicPermissions = true,
-            BasicPermissions = new[] { "Test.Permission1", "Test.Permission2" }
+            EnableAutoBootstrap = true
         });
 
         var loggerMock = new Mock<ILogger<TenantBootstrapper>>();
@@ -73,19 +66,9 @@ public class TenantBootstrapperTests
     }
 
     [Fact]
-    public async Task SeedAsync_WithValidContext_CreatesDefaultRole()
+    public async Task SeedAsync_WithValidContext_CreatesPlainAdminAndDefaultRole()
     {
-        _userRepositoryMock
-            .Setup(r => r.InsertAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((User user, CancellationToken _) => user);
-
-        _roleRepositoryMock
-            .Setup(r => r.InsertAsync(It.IsAny<Role>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Role role, CancellationToken _) => role);
-
-        _permissionGrantRepositoryMock
-            .Setup(p => p.InsertAsync(It.IsAny<PermissionGrant>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((PermissionGrant grant, CancellationToken _) => grant);
+        SetupSuccessfulSeeding();
 
         var result = await _bootstrapper.SeedAsync(_testContext);
 
@@ -95,10 +78,11 @@ public class TenantBootstrapperTests
             r => r.InsertAsync(
                 It.Is<User>(u =>
                     u.UserName == "admin" &&
-                    u.IsSuperAdmin &&
+                    !u.IsSuperAdmin &&
                     u.TenantId == _testContext.TenantId.ToString()),
                 It.IsAny<CancellationToken>()),
-            Times.Once);
+            Times.Once,
+            "tenant bootstrap must never create a superadmin; superadmin is a host-bootstrap directory fact");
 
         _roleRepositoryMock.Verify(
             r => r.InsertAsync(
@@ -107,40 +91,36 @@ public class TenantBootstrapperTests
                     role.TenantId == _testContext.TenantId.ToString()),
                 It.IsAny<CancellationToken>()),
             Times.Once);
+
+        _permissionGrantRepositoryMock.Verify(
+            p => p.InsertAsync(It.IsAny<PermissionGrant>(), It.IsAny<CancellationToken>()),
+            Times.Never,
+            "tenant bootstrap performs no implicit grants; permissions come from explicit directory grants only");
     }
 
     [Fact]
-    public async Task SeedAsync_WithValidContext_GrantsBasicPermissions()
+    public async Task SeedAsync_WhenAdminAndRoleExist_SkipsCreation()
     {
         _userRepositoryMock
-            .Setup(r => r.InsertAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((User user, CancellationToken _) => user);
-
+            .Setup(r => r.FindByUserNameAsync("admin", _testContext.TenantId.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new User(Guid.NewGuid(), "admin", "admin@test.local", _testContext.TenantId.ToString()));
         _roleRepositoryMock
-            .Setup(r => r.InsertAsync(It.IsAny<Role>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Role role, CancellationToken _) => role);
-
-        _permissionGrantRepositoryMock
-            .Setup(p => p.InsertAsync(It.IsAny<PermissionGrant>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((PermissionGrant grant, CancellationToken _) => grant);
+            .Setup(r => r.FindByNameAsync("Default", _testContext.TenantId.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Role(Guid.NewGuid(), "Default", _testContext.TenantId.ToString()));
 
         var result = await _bootstrapper.SeedAsync(_testContext);
 
         result.Success.Should().BeTrue();
-
-        _permissionGrantRepositoryMock.Verify(
-            p => p.InsertAsync(
-                It.Is<PermissionGrant>(grant =>
-                    grant.ProviderType == PermissionGrantProviderType.Role &&
-                    grant.ProviderKey == "Default" &&
-                    grant.Scope == PermissionGrantScope.Tenant &&
-                    grant.TenantId == _testContext.TenantId.ToString()),
-                It.IsAny<CancellationToken>()),
-            Times.Exactly(2));
+        _userRepositoryMock.Verify(
+            r => r.InsertAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _roleRepositoryMock.Verify(
+            r => r.InsertAsync(It.IsAny<Role>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Fact]
-    public async Task SeedAsync_WhenDisabled_DoesNotCreateRoleOrPermissions()
+    public async Task SeedAsync_WhenDisabled_DoesNotCreateAdminRoleOrPermissions()
     {
         var disabledOptions = Options.Create(new TenantBootstrapOptions
         {
@@ -156,6 +136,10 @@ public class TenantBootstrapperTests
 
         result.Success.Should().BeTrue();
 
+        _userRepositoryMock.Verify(
+            r => r.InsertAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+
         _roleRepositoryMock.Verify(
             r => r.InsertAsync(It.IsAny<Role>(), It.IsAny<CancellationToken>()),
             Times.Never);
@@ -163,5 +147,23 @@ public class TenantBootstrapperTests
         _permissionGrantRepositoryMock.Verify(
             p => p.InsertAsync(It.IsAny<PermissionGrant>(), It.IsAny<CancellationToken>()),
             Times.Never);
+    }
+
+    private void SetupSuccessfulSeeding()
+    {
+        _userRepositoryMock
+            .Setup(r => r.InsertAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((User user, CancellationToken _) => user);
+
+        _roleRepositoryMock
+            .Setup(r => r.InsertAsync(It.IsAny<Role>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Role role, CancellationToken _) => role);
+        _roleRepositoryMock
+            .Setup(r => r.FindByNameAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Role?)null);
+
+        _permissionGrantRepositoryMock
+            .Setup(p => p.InsertAsync(It.IsAny<PermissionGrant>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((PermissionGrant grant, CancellationToken _) => grant);
     }
 }

@@ -1,6 +1,6 @@
 using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Capability.Abstractions;
-using System.Security.Claims;
+using CrestCreates.Core.Abstractions.Identity;
 
 namespace CrestCreates.Capability;
 
@@ -18,14 +18,6 @@ public sealed class PermissionCapabilityAuthorizationService : ICapabilityAuthor
         string? userId,
         IReadOnlyList<string> requiredPermissions,
         CancellationToken ct)
-        => await AuthorizeAsync(capabilityName, userId, requiredPermissions, ct, principal: null).ConfigureAwait(false);
-
-    public async Task<bool> AuthorizeAsync(
-        string capabilityName,
-        string? userId,
-        IReadOnlyList<string> requiredPermissions,
-        CancellationToken ct,
-        ClaimsPrincipal? principal)
     {
         if (requiredPermissions.Count == 0)
             return true;
@@ -35,9 +27,11 @@ public sealed class PermissionCapabilityAuthorizationService : ICapabilityAuthor
                 "Capability requires permissions but no IPermissionChecker is registered. " +
                 "Register IPermissionChecker via AddCrestAuthorization() to enable capability authorization.");
 
-        var result = principal is null
-            ? await _permissionChecker.IsGrantedAsync(requiredPermissions.ToArray())
-            : await _permissionChecker.IsGrantedAsync(principal, requiredPermissions.ToArray());
+        var permissions = requiredPermissions
+            .Select(permission => PermissionName.Parse(permission))
+            .ToArray();
+
+        var result = await _permissionChecker.IsGrantedAsync(permissions);
         return result.AllGranted;
     }
 }

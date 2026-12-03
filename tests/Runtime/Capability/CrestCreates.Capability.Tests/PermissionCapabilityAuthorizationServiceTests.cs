@@ -1,4 +1,5 @@
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Accountability.Bootstrap;
 using CrestCreates.Capability.Abstractions;
 using CrestCreates.Capability.Internal;
@@ -11,7 +12,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
-using System.Security.Claims;
 using Xunit;
 
 namespace CrestCreates.Capability.Tests;
@@ -30,7 +30,7 @@ public class PermissionCapabilityAuthorizationServiceTests
 
         result.Should().BeTrue();
         mockChecker.Verify(
-            c => c.IsGrantedAsync(It.IsAny<string[]>()),
+            c => c.IsGrantedAsync(It.IsAny<IReadOnlyCollection<PermissionName>>()),
             Times.Never);
     }
 
@@ -65,9 +65,13 @@ public class PermissionCapabilityAuthorizationServiceTests
     {
         var mockChecker = new Mock<IPermissionChecker>();
         mockChecker
-            .Setup(c => c.IsGrantedAsync(It.IsAny<string[]>()))
+            .Setup(c => c.IsGrantedAsync(It.IsAny<IReadOnlyCollection<PermissionName>>()))
             .ReturnsAsync(new MultiplePermissionGrantResult(
-                new Dictionary<string, bool> { ["perm.read"] = true, ["perm.write"] = true }));
+                new Dictionary<PermissionName, bool>
+                {
+                    [new PermissionName("perm.read")] = true,
+                    [new PermissionName("perm.write")] = true
+                }));
 
         var service = new PermissionCapabilityAuthorizationService(mockChecker.Object);
 
@@ -83,9 +87,13 @@ public class PermissionCapabilityAuthorizationServiceTests
     {
         var mockChecker = new Mock<IPermissionChecker>();
         mockChecker
-            .Setup(c => c.IsGrantedAsync(It.IsAny<string[]>()))
+            .Setup(c => c.IsGrantedAsync(It.IsAny<IReadOnlyCollection<PermissionName>>()))
             .ReturnsAsync(new MultiplePermissionGrantResult(
-                new Dictionary<string, bool> { ["perm.read"] = true, ["perm.write"] = false }));
+                new Dictionary<PermissionName, bool>
+                {
+                    [new PermissionName("perm.read")] = true,
+                    [new PermissionName("perm.write")] = false
+                }));
 
         var service = new PermissionCapabilityAuthorizationService(mockChecker.Object);
 
@@ -93,24 +101,6 @@ public class PermissionCapabilityAuthorizationServiceTests
             "test.cap", "user1", new[] { "perm.read", "perm.write" }, CancellationToken.None);
 
         result.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task Authorize_ExplicitPrincipal_UsesPrincipalPermissionOverload()
-    {
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim(ClaimTypes.Role, "approver")], "outbox"));
-        var checker = new Mock<IPermissionChecker>();
-        checker.Setup(c => c.IsGrantedAsync(principal, It.IsAny<string[]>()))
-            .ReturnsAsync(new MultiplePermissionGrantResult(
-                new Dictionary<string, bool> { ["perm.approve"] = true }));
-
-        var result = await new PermissionCapabilityAuthorizationService(checker.Object)
-            .AuthorizeAsync("test.cap", "approver-1", ["perm.approve"], CancellationToken.None, principal);
-
-        result.Should().BeTrue();
-        checker.Verify(c => c.IsGrantedAsync(principal, It.IsAny<string[]>()), Times.Once);
-        checker.Verify(c => c.IsGrantedAsync(It.IsAny<string[]>()), Times.Never);
     }
 
     // === T4: AuthorizationMiddleware passes RequiredPermissions (not capability name) ===
@@ -163,10 +153,15 @@ public class PermissionCapabilityAuthorizationServiceTests
         string[]? capturedPermissions = null;
         var mockPermissionChecker = new Mock<IPermissionChecker>();
         mockPermissionChecker
-            .Setup(c => c.IsGrantedAsync(It.IsAny<string[]>()))
-            .Callback<string[]>(perms => capturedPermissions = perms)
+            .Setup(c => c.IsGrantedAsync(It.IsAny<IReadOnlyCollection<PermissionName>>()))
+            .Callback<IReadOnlyCollection<PermissionName>>(
+                perms => capturedPermissions = perms.Select(p => p.RequireValue()).ToArray())
             .ReturnsAsync(new MultiplePermissionGrantResult(
-                new Dictionary<string, bool> { ["perm.read"] = true, ["perm.write"] = true }));
+                new Dictionary<PermissionName, bool>
+                {
+                    [new PermissionName("perm.read")] = true,
+                    [new PermissionName("perm.write")] = true
+                }));
 
         var services = new ServiceCollection();
         services.AddSingleton<IPermissionChecker>(mockPermissionChecker.Object);
@@ -215,9 +210,9 @@ public class PermissionCapabilityAuthorizationServiceTests
 
         var mockPermissionChecker = new Mock<IPermissionChecker>();
         mockPermissionChecker
-            .Setup(c => c.IsGrantedAsync(It.IsAny<string[]>()))
+            .Setup(c => c.IsGrantedAsync(It.IsAny<IReadOnlyCollection<PermissionName>>()))
             .ReturnsAsync(new MultiplePermissionGrantResult(
-                new Dictionary<string, bool> { ["perm.read"] = true }));
+                new Dictionary<PermissionName, bool> { [new PermissionName("perm.read")] = true }));
 
         var services = new ServiceCollection();
         services.AddSingleton<IPermissionChecker>(mockPermissionChecker.Object);
@@ -264,9 +259,9 @@ public class PermissionCapabilityAuthorizationServiceTests
 
         var mockPermissionChecker = new Mock<IPermissionChecker>();
         mockPermissionChecker
-            .Setup(c => c.IsGrantedAsync(It.IsAny<string[]>()))
+            .Setup(c => c.IsGrantedAsync(It.IsAny<IReadOnlyCollection<PermissionName>>()))
             .ReturnsAsync(new MultiplePermissionGrantResult(
-                new Dictionary<string, bool> { ["perm.write"] = false }));
+                new Dictionary<PermissionName, bool> { [new PermissionName("perm.write")] = false }));
 
         var services = new ServiceCollection();
         services.AddSingleton<IPermissionChecker>(mockPermissionChecker.Object);

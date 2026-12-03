@@ -11,6 +11,7 @@ using CrestCreates.Agent.Memory.Stores;
 using CrestCreates.Agent.Memory.Tools;
 using CrestCreates.Accountability.Bootstrap;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Capability;
 using CrestCreates.Capability.Abstractions;
 using CrestCreates.Generated;
@@ -705,15 +706,11 @@ public sealed class McpMemoryToolInvocationE2ETests
 
     private sealed class AllowAllPermissionChecker : IPermissionChecker
     {
-        public Task<bool> IsGrantedAsync(string permissionName) => Task.FromResult(true);
-        public Task<bool> IsGrantedAsync(ClaimsPrincipal principal, string permissionName) => Task.FromResult(true);
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(string[] permissionNames)
+        public Task<bool> IsGrantedAsync(PermissionName permissionName) => Task.FromResult(true);
+        public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames)
             => Task.FromResult(new MultiplePermissionGrantResult(
                 permissionNames.ToDictionary(p => p, _ => true)));
-        public Task<MultiplePermissionGrantResult> IsGrantedAsync(ClaimsPrincipal principal, string[] permissionNames)
-            => Task.FromResult(new MultiplePermissionGrantResult(
-                permissionNames.ToDictionary(p => p, _ => true)));
-        public Task CheckAsync(string permissionName) => Task.CompletedTask;
+        public Task CheckAsync(PermissionName permissionName) => Task.CompletedTask;
     }
 
     // ── Tenant-filtering ReadCore mock ────────────────────────────

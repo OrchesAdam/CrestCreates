@@ -1,9 +1,6 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Security.Claims;
 using System.Threading.Tasks;
-using CrestCreates.Authorization.Abstractions;
 using CrestCreates.MultiTenancy;
 using CrestCreates.MultiTenancy.Abstract;
 using CrestCreates.MultiTenancy.Middleware;
@@ -122,29 +119,6 @@ public class MultiTenancyMiddlewareTests
         context.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
     }
 
-    [Fact]
-    public async Task InvokeAsync_WithTenantMismatchAfterAuthentication_ReturnsForbidden()
-    {
-        var middleware = new TenantBoundaryMiddleware(
-            _ => Task.CompletedTask,
-            NullLogger<TenantBoundaryMiddleware>.Instance);
-        var currentTenant = new FakeCurrentTenant("tenant-a");
-        var currentUser = new FakeCurrentUser("tenant-b", isAuthenticated: true, isSuperAdmin: false);
-        var context = new DefaultHttpContext
-        {
-            TraceIdentifier = "trace-tenant-boundary"
-        };
-        context.Response.Body = new MemoryStream();
-        context.User = new ClaimsPrincipal(new ClaimsIdentity(new[]
-        {
-            new Claim(ClaimTypes.NameIdentifier, "user-1")
-        }, "Test"));
-
-        await middleware.InvokeAsync(context, currentTenant, currentUser);
-
-        context.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
-    }
-
     private sealed class StaticTenantResolver : ITenantResolver
     {
         private readonly string _tenantId;
@@ -243,27 +217,4 @@ public class MultiTenancyMiddlewareTests
         public void SetTenantId(string tenantId) => throw new NotSupportedException();
     }
 
-    private sealed class FakeCurrentUser : ICurrentUser
-    {
-        public FakeCurrentUser(string tenantId, bool isAuthenticated, bool isSuperAdmin)
-        {
-            TenantId = tenantId;
-            IsAuthenticated = isAuthenticated;
-            IsSuperAdmin = isSuperAdmin;
-        }
-
-        public string Id => "user-1";
-        public string UserName => "tester";
-        public bool IsAuthenticated { get; }
-        public string TenantId { get; }
-        public string[] Roles => Array.Empty<string>();
-        public Guid? OrganizationId => null;
-        public IReadOnlyList<Guid> OrganizationIds => Array.Empty<Guid>();
-        public int DataScopeValue => 0;
-        public bool IsSuperAdmin { get; }
-        public string FindClaimValue(string claimType) => string.Empty;
-        public string[] FindClaimValues(string claimType) => Array.Empty<string>();
-        public bool IsInRole(string roleName) => false;
-        public bool IsInOrganization(Guid orgId) => false;
-    }
 }

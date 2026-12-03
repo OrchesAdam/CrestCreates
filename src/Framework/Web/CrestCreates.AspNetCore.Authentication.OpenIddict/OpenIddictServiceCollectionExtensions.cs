@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using OpenIddict.Validation.AspNetCore;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -21,21 +22,33 @@ namespace CrestCreates.AspNetCore.Authentication.OpenIddict;
 
 public static class OpenIddictServiceCollectionExtensions
 {
+    public static global::OpenIddict.Server.OpenIddictServerOptions ValidateOpenIddictServerConfiguration(
+        this IServiceProvider services)
+    {
+        // Resolving the monitors runs every Configure/PostConfigure and all registered
+        // validators on the FINAL options, so preflight covers transport, issuer and
+        // lifetimes before any migration or seeding runs.
+        var options = services.GetRequiredService<IOptionsMonitor<global::OpenIddict.Server.OpenIddictServerOptions>>()
+            .CurrentValue;
+        _ = services.GetRequiredService<IOptionsMonitor<global::OpenIddict.Server.AspNetCore.OpenIddictServerAspNetCoreOptions>>()
+            .CurrentValue;
+        _ = services.GetRequiredService<OpenIddictKeyMaterial>();
+        return options;
+    }
+
     public static IServiceCollection AddOpenIddictServer(
         this IServiceCollection services,
         Action<OpenIddictServerOptions>? configure = null)
     {
-        // Module and host share one configuration, including when the module registers first.
-        var existing = services.FirstOrDefault(x => x.ServiceType == typeof(OpenIddictServerOptions))
-            ?.ImplementationInstance as OpenIddictServerOptions;
-        if (existing is not null)
+        if (configure is not null)
         {
-            configure?.Invoke(existing);
+            services.AddOptions<OpenIddictServerOptions>().Configure(configure);
+        }
+        if (services.Any(service => service.ServiceType == typeof(OpenIddictKeyMaterial)))
+        {
             return services;
         }
-        var options = new OpenIddictServerOptions();
-        configure?.Invoke(options);
-        services.AddSingleton(options);
+
         services.AddSingleton<OpenIddictKeyMaterial>();
 
         services.AddOpenIddict()
@@ -66,6 +79,7 @@ public static class OpenIddictServiceCollectionExtensions
                 services.AddOptions<global::OpenIddict.Server.OpenIddictServerOptions>()
                     .Configure<OpenIddictKeyMaterial>((server, material) =>
                     {
+                        var options = material.Options;
                         if (options.EnableAuthorizationCodeFlow)
                         {
                             server.GrantTypes.Add(GrantTypes.AuthorizationCode);
@@ -78,11 +92,9 @@ public static class OpenIddictServiceCollectionExtensions
                         {
                             if (!Uri.TryCreate(options.Issuer, UriKind.Absolute, out var issuer) ||
                                 issuer.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(issuer.Query) || !string.IsNullOrEmpty(issuer.Fragment))
-                                throw new InvalidOperationException("OpenIddict Issuer must be an absolute HTTPS URI without query or fragment.");
+                                throw new InvalidOperationException("Configuration key 'OpenIddict:Issuer' must be an absolute HTTPS URI without query or fragment.");
                             server.Issuer = issuer;
                         }
-                        if (options.AccessTokenLifetimeMinutes <= 0 || options.RefreshTokenLifetimeDays <= 0)
-                            throw new InvalidOperationException("OpenIddict token lifetimes must be positive.");
                         server.AccessTokenLifetime = TimeSpan.FromMinutes(options.AccessTokenLifetimeMinutes);
                         server.RefreshTokenLifetime = TimeSpan.FromDays(options.RefreshTokenLifetimeDays);
                         foreach (var key in material.SigningKeys)
@@ -96,6 +108,21 @@ public static class OpenIddictServiceCollectionExtensions
                         "OpenIddict selected signing certificate is outside its validity period.")
                     .Validate(server => IsSelectedCertificateValid(server.EncryptionCredentials.FirstOrDefault()?.Key, server.TimeProvider!),
                         "OpenIddict selected encryption certificate is outside its validity period.")
+                    // Final-value guards: PostConfigure must not bypass issuer or lifetime semantics.
+                    .Validate(server => server.Issuer is null ||
+                            (server.Issuer.IsAbsoluteUri && server.Issuer.Scheme == Uri.UriSchemeHttps &&
+                             string.IsNullOrEmpty(server.Issuer.Query) && string.IsNullOrEmpty(server.Issuer.Fragment)),
+                        "Configuration key 'OpenIddict:Issuer' must be an absolute HTTPS URI without query or fragment.")
+                    // The expiry (now + lifetime) must stay representable as DateTimeOffset; an
+                    // int-scale cap on TotalDays would still admit DateTimeOffset overflow.
+                    .Validate(server => server.AccessTokenLifetime is null ||
+                            (server.AccessTokenLifetime > TimeSpan.Zero &&
+                             server.AccessTokenLifetime <= DateTimeOffset.MaxValue - server.TimeProvider!.GetUtcNow()),
+                        "Configuration key 'OpenIddict:AccessTokenLifetimeMinutes' must be positive and must not overflow the supported lifetime range.")
+                    .Validate(server => server.RefreshTokenLifetime is null ||
+                            (server.RefreshTokenLifetime > TimeSpan.Zero &&
+                             server.RefreshTokenLifetime <= DateTimeOffset.MaxValue - server.TimeProvider!.GetUtcNow()),
+                        "Configuration key 'OpenIddict:RefreshTokenLifetimeDays' must be positive and must not overflow the supported lifetime range.")
                     .ValidateOnStart();
 
                 serverOptions.DisableAccessTokenEncryption();
@@ -105,16 +132,22 @@ public static class OpenIddictServiceCollectionExtensions
                     .EnableTokenEndpointPassthrough()
                     .EnableUserInfoEndpointPassthrough();
 
-                if (options.EnableDevelopmentHttpTransport)
-                {
-                    serverOptions.UseAspNetCore().DisableTransportSecurityRequirement();
-                }
             })
             .AddValidation(validationOptions =>
             {
                 validationOptions.UseAspNetCore();
                 validationOptions.UseLocalServer();
             });
+
+        services.AddOptions<global::OpenIddict.Server.AspNetCore.OpenIddictServerAspNetCoreOptions>()
+            .Configure<OpenIddictKeyMaterial>((server, material) =>
+            {
+                server.DisableTransportSecurityRequirement = material.Options.EnableDevelopmentHttpTransport;
+            })
+            .Validate<IHostEnvironment>(
+                (server, environment) => environment.IsDevelopment() || !server.DisableTransportSecurityRequirement,
+                "Configuration key 'OpenIddict:EnableDevelopmentHttpTransport' may only disable HTTPS transport security in the Development environment.")
+            .ValidateOnStart();
 
         services.AddHttpContextAccessor();
         services.TryAddScoped<IIdentitySecurityLogWriter, IdentitySecurityLogServiceImpl>();
@@ -156,36 +189,39 @@ internal sealed class OpenIddictKeyMaterial : IDisposable
     public List<SecurityKey> SigningKeys { get; } = new();
     public List<SecurityKey> EncryptionKeys { get; } = new();
 
-    public OpenIddictKeyMaterial(OpenIddictServerOptions options, IHostEnvironment environment)
+    public OpenIddictServerOptions Options { get; }
+
+    public OpenIddictKeyMaterial(IOptions<OpenIddictServerOptions> options, IHostEnvironment environment)
     {
-        if ((options.EnableDevelopmentEphemeralKeys || options.EnableDevelopmentPublicPasswordClient || options.EnableDevelopmentHttpTransport) && !environment.IsDevelopment())
-            throw new InvalidOperationException("OpenIddict development opt-ins require the Development host environment.");
-        if (options.EnableDevelopmentPublicPasswordClient && !options.EnablePasswordFlow)
-            throw new InvalidOperationException("The development password client requires the password flow.");
+        Options = options.Value;
+        if ((Options.EnableDevelopmentEphemeralKeys || Options.EnableDevelopmentPublicPasswordClient || Options.EnableDevelopmentHttpTransport) && !environment.IsDevelopment())
+            throw new InvalidOperationException("Configuration keys 'OpenIddict:EnableDevelopmentEphemeralKeys', 'OpenIddict:EnableDevelopmentPublicPasswordClient' and 'OpenIddict:EnableDevelopmentHttpTransport' require the Development host environment.");
+        if (Options.EnableDevelopmentPublicPasswordClient && !Options.EnablePasswordFlow)
+            throw new InvalidOperationException("Configuration key 'OpenIddict:EnableDevelopmentPublicPasswordClient' requires 'OpenIddict:EnablePasswordFlow'.");
         try
         {
-            SigningKeys.AddRange(options.SigningKeys);
-            EncryptionKeys.AddRange(options.EncryptionKeys);
-            SigningKeys.AddRange(options.SigningCertificates.Select(c => new X509SecurityKey(c)));
-            EncryptionKeys.AddRange(options.EncryptionCertificates.Select(c => new X509SecurityKey(c)));
-            Load(options.SigningCertificateFiles, SigningKeys);
-            Load(options.EncryptionCertificateFiles, EncryptionKeys);
-            if (options.EnableDevelopmentEphemeralKeys)
+            SigningKeys.AddRange(Options.SigningKeys);
+            EncryptionKeys.AddRange(Options.EncryptionKeys);
+            SigningKeys.AddRange(Options.SigningCertificates.Select(c => new X509SecurityKey(c)));
+            EncryptionKeys.AddRange(Options.EncryptionCertificates.Select(c => new X509SecurityKey(c)));
+            Load(Options.SigningCertificateFiles, SigningKeys, "OpenIddict:SigningCertificateFiles");
+            Load(Options.EncryptionCertificateFiles, EncryptionKeys, "OpenIddict:EncryptionCertificateFiles");
+            if (Options.EnableDevelopmentEphemeralKeys)
             {
                 if (SigningKeys.Count == 0) SigningKeys.Add(Ephemeral());
                 if (EncryptionKeys.Count == 0) EncryptionKeys.Add(Ephemeral());
             }
             if (SigningKeys.Count == 0 || EncryptionKeys.Count == 0)
-                throw new InvalidOperationException("OpenIddict requires configured signing and encryption keys. Development ephemeral keys require explicit opt-in.");
-            ValidateCertificateUsage(SigningKeys, X509KeyUsageFlags.DigitalSignature);
-            ValidateCertificateUsage(EncryptionKeys, X509KeyUsageFlags.KeyEncipherment);
+                throw new InvalidOperationException("OpenIddict requires configured signing and encryption keys ('OpenIddict:SigningCertificateFiles' / 'OpenIddict:EncryptionCertificateFiles'); development ephemeral keys require explicit 'OpenIddict:EnableDevelopmentEphemeralKeys' opt-in.");
+            ValidateCertificateUsage(SigningKeys, X509KeyUsageFlags.DigitalSignature, "OpenIddict:SigningCertificateFiles");
+            ValidateCertificateUsage(EncryptionKeys, X509KeyUsageFlags.KeyEncipherment, "OpenIddict:EncryptionCertificateFiles");
             foreach (var key in SigningKeys.Concat(EncryptionKeys))
             {
                 if (key.KeySize < 2048 || !key.IsSupportedAlgorithm(SecurityAlgorithms.RsaSha256) ||
                     !key.IsSupportedAlgorithm(SecurityAlgorithms.RsaOAEP) ||
                     (key is RsaSecurityKey rsa && rsa.PrivateKeyStatus != PrivateKeyStatus.Exists) ||
                     (key is X509SecurityKey certificate && !certificate.Certificate.HasPrivateKey))
-                    throw new InvalidOperationException("OpenIddict requires RSA private keys of at least 2048 bits for signing and encryption.");
+                    throw new InvalidOperationException("OpenIddict requires RSA private keys of at least 2048 bits for signing and encryption ('OpenIddict:SigningCertificateFiles' / 'OpenIddict:EncryptionCertificateFiles').");
             }
         }
         catch
@@ -195,13 +231,13 @@ internal sealed class OpenIddictKeyMaterial : IDisposable
         }
     }
 
-    private static void ValidateCertificateUsage(IEnumerable<SecurityKey> keys, X509KeyUsageFlags requiredUsage)
+    private static void ValidateCertificateUsage(IEnumerable<SecurityKey> keys, X509KeyUsageFlags requiredUsage, string configurationKey)
     {
         foreach (var certificate in keys.OfType<X509SecurityKey>().Select(k => k.Certificate))
         {
             var usages = certificate.Extensions.OfType<X509KeyUsageExtension>().ToArray();
             if (certificate.Version >= 3 && usages.Length != 0 && !usages.Any(u => u.KeyUsages.HasFlag(requiredUsage)))
-                throw new InvalidOperationException("OpenIddict certificate key usage does not permit its configured purpose.");
+                throw new InvalidOperationException($"OpenIddict certificate key usage does not permit its configured purpose (configuration key '{configurationKey}').");
         }
     }
 
@@ -212,8 +248,12 @@ internal sealed class OpenIddictKeyMaterial : IDisposable
         return new RsaSecurityKey(rsa) { KeyId = Guid.NewGuid().ToString("N") };
     }
 
-    private void Load(IEnumerable<OpenIddictCertificateOptions> files, List<SecurityKey> keys)
+    private void Load(
+        IEnumerable<OpenIddictCertificateOptions> files,
+        List<SecurityKey> keys,
+        string configurationKey)
     {
+        var index = 0;
         foreach (var file in files)
         {
             X509Certificate2 certificate;
@@ -223,11 +263,12 @@ internal sealed class OpenIddictKeyMaterial : IDisposable
             }
             catch (Exception exception) when (exception is CryptographicException or System.IO.IOException or UnauthorizedAccessException or ArgumentException)
             {
-                // Exclude paths, passwords and provider exception payloads from diagnostics.
-                throw new InvalidOperationException("Unable to load configured OpenIddict certificate.");
+                throw new InvalidOperationException(
+                    $"Configuration key '{configurationKey}[{index}]' could not be loaded.");
             }
             _ownedCertificates.Add(certificate);
             keys.Add(new X509SecurityKey(certificate));
+            index++;
         }
     }
 

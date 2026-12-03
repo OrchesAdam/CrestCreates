@@ -1,6 +1,6 @@
-using System.Security.Claims;
 using CrestCreates.Agent.Abstractions;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.MultiTenancy.Abstract;
 
 namespace CrestCreates.Sample.Procurement.Host;
@@ -83,21 +83,16 @@ public sealed class SampleExecutionIdentity : ICurrentUser, ITenantContext, IAge
 
 public sealed class SamplePermissionChecker(ICurrentUser currentUser) : IPermissionChecker
 {
-    public Task<bool> IsGrantedAsync(string permissionName)
-        => Task.FromResult(IsGranted(permissionName));
+    public Task<bool> IsGrantedAsync(PermissionName permissionName)
+        => Task.FromResult(IsGranted(permissionName.RequireValue()));
 
-    public Task<bool> IsGrantedAsync(ClaimsPrincipal principal, string permissionName)
-        => Task.FromResult(IsGranted(principal, permissionName));
-
-    public Task<MultiplePermissionGrantResult> IsGrantedAsync(string[] permissionNames)
+    public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames)
         => Task.FromResult(new MultiplePermissionGrantResult(
-            permissionNames.ToDictionary(name => name, IsGranted, StringComparer.Ordinal)));
+            permissionNames
+                .Distinct()
+                .ToDictionary(name => name, name => IsGranted(name.RequireValue()))));
 
-    public Task<MultiplePermissionGrantResult> IsGrantedAsync(ClaimsPrincipal principal, string[] permissionNames)
-        => Task.FromResult(new MultiplePermissionGrantResult(
-            permissionNames.ToDictionary(name => name, name => IsGranted(principal, name), StringComparer.Ordinal)));
-
-    public async Task CheckAsync(string permissionName)
+    public async Task CheckAsync(PermissionName permissionName)
     {
         if (!await IsGrantedAsync(permissionName).ConfigureAwait(false))
             throw new UnauthorizedAccessException($"Permission '{permissionName}' is required.");
@@ -110,16 +105,6 @@ public sealed class SamplePermissionChecker(ICurrentUser currentUser) : IPermiss
             "Procurement.Get" => currentUser.IsAuthenticated,
             "Procurement.Search" => currentUser.IsInRole("procurement-requester")
                 || currentUser.IsInRole("procurement-manager"),
-            _ => false
-        };
-
-    private static bool IsGranted(ClaimsPrincipal principal, string permissionName)
-        => permissionName switch
-        {
-            "procurement.approve" => principal.IsInRole("procurement-manager"),
-            "Procurement.Get" => principal.Identity?.IsAuthenticated == true,
-            "Procurement.Search" => principal.IsInRole("procurement-requester")
-                || principal.IsInRole("procurement-manager"),
             _ => false
         };
 }

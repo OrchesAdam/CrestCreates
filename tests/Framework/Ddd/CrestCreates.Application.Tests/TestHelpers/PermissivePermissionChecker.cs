@@ -1,7 +1,8 @@
+using System.Collections.Generic;
 using System.Linq;
-using System.Security.Claims;
 using System.Threading.Tasks;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using Moq;
 
 namespace CrestCreates.Application.Tests.TestHelpers;
@@ -15,19 +16,15 @@ public static class PermissivePermissionChecker
     public static IPermissionChecker Create()
     {
         var mock = new Mock<IPermissionChecker>();
-        mock.Setup(checker => checker.CheckAsync(It.IsAny<string>()))
+        mock.Setup(checker => checker.CheckAsync(It.IsAny<PermissionName>()))
             .Returns(Task.CompletedTask);
-        mock.Setup(checker => checker.IsGrantedAsync(It.IsAny<string>()))
+        mock.Setup(checker => checker.IsGrantedAsync(It.IsAny<PermissionName>()))
             .Returns(Task.FromResult(true));
-        mock.Setup(checker => checker.IsGrantedAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<string>()))
-            .Returns(Task.FromResult(true));
-        mock.Setup(checker => checker.IsGrantedAsync(It.IsAny<string[]>()))
-            .Returns((string[] permissionNames) => Task.FromResult(AllGranted(permissionNames)));
-        mock.Setup(checker => checker.IsGrantedAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<string[]>()))
-            .Returns((ClaimsPrincipal _, string[] permissionNames) => Task.FromResult(AllGranted(permissionNames)));
+        mock.Setup(checker => checker.IsGrantedAsync(It.IsAny<IReadOnlyCollection<PermissionName>>()))
+            .Returns((IReadOnlyCollection<PermissionName> permissionNames) => Task.FromResult(AllGranted(permissionNames)));
         return mock.Object;
     }
 
-    private static MultiplePermissionGrantResult AllGranted(string[] permissionNames)
-        => new(permissionNames.ToDictionary(name => name, _ => true));
+    private static MultiplePermissionGrantResult AllGranted(IReadOnlyCollection<PermissionName> permissionNames)
+        => new(permissionNames.Distinct().ToDictionary(name => name, _ => true));
 }

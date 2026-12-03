@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using SaaSHelpdesk.Web;
 using Xunit;
 
 namespace SaaSHelpdesk.Tests;

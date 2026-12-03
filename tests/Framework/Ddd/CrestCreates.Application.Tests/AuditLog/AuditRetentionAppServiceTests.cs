@@ -7,6 +7,7 @@ using CrestCreates.Accountability.Abstractions.Retention;
 using CrestCreates.Application.AuditLog;
 using CrestCreates.Application.Contracts.AuditRetention;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestPermissionException = CrestCreates.Domain.Exceptions.CrestPermissionException;
 using CrestCreates.Domain.Settings;
 using CrestCreates.MultiTenancy.Abstract;
@@ -468,12 +469,12 @@ public sealed class AuditRetentionAppServiceTests
             if (_permissionDenied)
             {
                 permissions
-                    .Setup(checker => checker.CheckAsync(It.IsAny<string>()))
+                    .Setup(checker => checker.CheckAsync(It.IsAny<PermissionName>()))
                     .ThrowsAsync(new CrestPermissionException("denied"));
             }
             else
             {
-                permissions.Setup(checker => checker.CheckAsync(It.IsAny<string>())).Returns(Task.CompletedTask);
+                permissions.Setup(checker => checker.CheckAsync(It.IsAny<PermissionName>())).Returns(Task.CompletedTask);
             }
 
             var tenant = new Mock<ICurrentTenant>();

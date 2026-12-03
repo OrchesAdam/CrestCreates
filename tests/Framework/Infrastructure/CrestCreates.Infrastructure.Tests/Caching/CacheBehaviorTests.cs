@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using CrestCreates.Aop.Abstractions;
 using CrestCreates.Caching;
 using CrestCreates.Caching.Abstractions;
 using CrestCreates.Caching.Interceptors;
@@ -180,7 +181,6 @@ public class CacheBehaviorTests
         Action<CacheOptions>? configure = null)
     {
         return Host.CreateDefaultBuilder()
-            .UsePinnedScopeServiceProvider()
             .ConfigureServices(services =>
             {
                 services.AddSingleton(cache);
@@ -200,8 +200,15 @@ public class CacheBehaviorTests
 
     private static string NewPrefix() => $"Crest-test-{Guid.NewGuid():N}:";
 
-    public sealed class CacheProbeService
+    public sealed class CacheProbeService : IServiceProviderAccessor
     {
+        public CacheProbeService(IServiceProvider serviceProvider)
+        {
+            ServiceProvider = serviceProvider;
+        }
+
+        public IServiceProvider? ServiceProvider { get; }
+
         [CacheMo("probe-explicit", expirationMinutes: 2)]
         public Task<string> WithExplicitTtlAsync(string key)
         {

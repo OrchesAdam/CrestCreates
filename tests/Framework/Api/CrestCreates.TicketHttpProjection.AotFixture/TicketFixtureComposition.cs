@@ -1,13 +1,17 @@
 using CrestCreates.Accountability.Bootstrap;
+using CrestCreates.Application.Settings;
 using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Capability;
 using CrestCreates.Capability.Middleware;
 using CrestCreates.Data.Abstractions;
 using CrestCreates.Domain.Repositories;
+using CrestCreates.Domain.Repositories.Permission;
+using CrestCreates.Domain.Settings;
 using CrestCreates.Domain.Shared.DataFilter;
 using CrestCreates.DynamicApi;
 using CrestCreates.Metadata.Abstractions.Bootstrap;
 using CrestCreates.Metadata.Abstractions.DescriptorBinding;
+using CrestCreates.MultiTenancy.Abstract;
 using CrestCreates.Validation.Modules;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +20,7 @@ using SaaSHelpdesk.Application.Contracts.Interfaces;
 using SaaSHelpdesk.Application.Services;
 using SaaSHelpdesk.Domain.Entities;
 using SaaSHelpdesk.Domain.Repositories;
+using SaaSHelpdesk.Domain.Settings;
 
 namespace CrestCreates.TicketHttpProjection.AotFixture;
 
@@ -25,7 +30,9 @@ namespace CrestCreates.TicketHttpProjection.AotFixture;
 /// </summary>
 public static class TicketFixtureComposition
 {
-    public static IServiceCollection AddTicketFixture(this IServiceCollection services)
+    public static IServiceCollection AddTicketFixture(
+        this IServiceCollection services,
+        bool registerPermissionCatalog = true)
     {
         services.AddCapabilityRuntime();
         services.AddAccountability();
@@ -33,8 +40,17 @@ public static class TicketFixtureComposition
         services.RemoveAll<IBootstrapValidator>();
         services.RemoveAll<IDescriptorBindingStatusContributor>();
         services.AddSingleton(new CapabilityPipelineBuilder()
+            .Use<ContextRequirementMiddleware>()
             .Use<AuthorizationMiddleware>());
         services.AddCrestCompatibilityProjection();
+
+        // §6 declaration closure: the real frozen catalog over the Helpdesk declarations joins the
+        // real map-time validation. The negative probe drops the provider so closure must fail startup.
+        services.TryAddSingleton<IPermissionDefinitionManager, CrestCreates.Authorization.PermissionDefinitionManager>();
+        if (registerPermissionCatalog)
+        {
+            services.AddTransient<IPermissionDefinitionProvider, SaaSHelpdesk.Application.Authorization.HelpdeskPermissionDefinitionProvider>();
+        }
 
         TicketActivation.Add(services);
 
@@ -45,6 +61,18 @@ public static class TicketFixtureComposition
         services.AddSingleton<ICrestRepositoryBase<Ticket, Guid>>(provider => provider.GetRequiredService<MemoryTicketRepository>());
         services.AddSingleton<MemorySlaPolicyRepository>();
         services.AddSingleton<ICrestRepositoryBase<SLAPolicy, Guid>>(provider => provider.GetRequiredService<MemorySlaPolicyRepository>());
+        services.AddSingleton<MemoryCustomerRepository>();
+        services.AddSingleton<ICrestRepositoryBase<Customer, Guid>>(provider => provider.GetRequiredService<MemoryCustomerRepository>());
+        services.AddScoped<SaaSHelpdesk.Domain.Services.CustomerEligibilityChecker>();
+
+        // The formal Setting Management chain as the real host composes it; only the persistence
+        // leaf and the host-context/value-protection seams are fixture-local.
+        services.AddSettingManagement();
+        services.AddSettingDefinitionProvider<HelpdeskSettingDefinitionProvider>();
+        services.AddSingleton<ISettingRepository, MemorySettingRepository>();
+        services.AddSingleton<IUserRepository, FixtureUserRepository>();
+        services.AddSingleton<ISettingEncryptionService, FixtureSettingEncryptionService>();
+        services.AddSingleton<ICurrentTenant, FixtureCurrentTenant>();
 
         services.AddScoped<TicketAppService>();
         services.AddScoped<ITicketAppService>(provider => new CountingTicketAppService(

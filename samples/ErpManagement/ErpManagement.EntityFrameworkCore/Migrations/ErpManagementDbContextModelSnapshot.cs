@@ -209,42 +209,13 @@ namespace ErpManagement.EntityFrameworkCore.Migrations
                     b.ToTable("IdentitySecurityLogs", (string)null);
                 });
 
-            modelBuilder.Entity("CrestCreates.Domain.Permission.Permission", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("DisplayName")
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)");
-
-                    b.Property<string>("GroupName")
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
-
-                    b.Property<bool>("IsEnabled")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)");
-
-                    b.Property<Guid?>("ParentId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Name")
-                        .IsUnique();
-
-                    b.ToTable("Permissions", (string)null);
-                });
-
             modelBuilder.Entity("CrestCreates.Domain.Permission.PermissionGrant", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PermissionName")
                         .IsRequired()
@@ -308,6 +279,50 @@ namespace ErpManagement.EntityFrameworkCore.Migrations
                     b.HasIndex("UserId", "RevokedTime", "ExpirationTime");
 
                     b.ToTable("RefreshTokens", (string)null);
+                });
+
+            modelBuilder.Entity("CrestCreates.Domain.Permission.ResourceAclEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Effect")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PermissionName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("ResourceId")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("ResourceType")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("SubjectKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<int>("SubjectKind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ResourceType", "ResourceId", "PermissionName", "SubjectKind", "SubjectKey")
+                        .IsUnique();
+
+                    b.ToTable("ResourceAclEntries", (string)null);
                 });
 
             modelBuilder.Entity("CrestCreates.Domain.Permission.Role", b =>
@@ -1817,7 +1832,8 @@ namespace ErpManagement.EntityFrameworkCore.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "MaterialId", "WarehouseId", "StorageLocationId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_StockBalances_TenantId_MaterialId_WarehouseId_StorageLocati~");
 
                     b.ToTable("StockBalances", (string)null);
                 });

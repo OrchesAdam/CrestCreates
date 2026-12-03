@@ -17,21 +17,18 @@
   <UsingTask TaskName="CrestCreates.BuildTasks.ScanModulesFromSource" AssemblyFile="$(CrestCreatesBuildTasksAssembly)" />
   <UsingTask TaskName="CrestCreates.BuildTasks.CollectModuleManifests" AssemblyFile="$(CrestCreatesBuildTasksAssembly)" />
   <UsingTask TaskName="CrestCreates.BuildTasks.GenerateAggregatedModuleCode" AssemblyFile="$(CrestCreatesBuildTasksAssembly)" />
-  <UsingTask TaskName="CrestCreates.BuildTasks.ScanEntityPermissions" AssemblyFile="$(CrestCreatesBuildTasksAssembly)" />
 
   <PropertyGroup>
     <EnableModuleManifestGeneration Condition="'$(EnableModuleManifestGeneration)' == ''">true</EnableModuleManifestGeneration>
-    <EnableEntityPermissionsScan Condition="'$(EnableEntityPermissionsScan)' == ''">true</EnableEntityPermissionsScan>
   </PropertyGroup>
 
   <Target Name="InitializeCrestCreatesBuildTaskPaths"
-          BeforeTargets="CleanStaleModuleAutoInitializer;GenerateModuleManifest;CollectAndGenerateAggregatedModules;GetCrestCreatesModuleManifestPath;ScanEntityPermissions">
+          BeforeTargets="CleanStaleModuleAutoInitializer;GenerateModuleManifest;CollectAndGenerateAggregatedModules;GetCrestCreatesModuleManifestPath">
     <PropertyGroup>
       <ModuleManifestOutputPath Condition="'$(ModuleManifestOutputPath)' == ''">$(IntermediateOutputPath)ModuleManifest.json</ModuleManifestOutputPath>
       <AggregatedModuleManifestPath Condition="'$(AggregatedModuleManifestPath)' == ''">$(IntermediateOutputPath)AggregatedModuleManifest.json</AggregatedModuleManifestPath>
       <CrestCreatesModuleAutoInitializerFile Condition="'$(CrestCreatesModuleAutoInitializerFile)' == ''">$(IntermediateOutputPath)ModuleAutoInitializer.g.cs</CrestCreatesModuleAutoInitializerFile>
       <AggregatedModuleCodePath Condition="'$(AggregatedModuleCodePath)' == ''">$(CrestCreatesModuleAutoInitializerFile)</AggregatedModuleCodePath>
-      <EntityPermissionsManifestOutputPath Condition="'$(EntityPermissionsManifestOutputPath)' == ''">$(IntermediateOutputPath)EntityPermissionsManifest.json</EntityPermissionsManifestOutputPath>
     </PropertyGroup>
   </Target>
 
@@ -114,34 +111,6 @@
                Link="ModuleAutoInitializer.g.cs"
                Visible="false" />
     </ItemGroup>
-  </Target>
-
-  <Target Name="ScanEntityPermissions"
-          AfterTargets="Build"
-          Condition="'$(EnableEntityPermissionsScan)' == 'true'">
-
-    <ItemGroup>
-      <_EntityPermissionSourceFiles Include="@(Compile->'%(FullPath)')" />
-      <_EntityPermissionSourceFiles Include="$(CompilerGeneratedFilesOutputPath)\**\*Permissions.g.cs" Condition="'$(CompilerGeneratedFilesOutputPath)' != ''" />
-      <_EntityPermissionSourceFiles Include="$(IntermediateOutputPath)generated\**\*Permissions.g.cs" />
-    </ItemGroup>
-
-    <ScanEntityPermissions
-      SourceFiles="@(_EntityPermissionSourceFiles)"
-      OutputPath="$(EntityPermissionsManifestOutputPath)" />
-
-    <Copy SourceFiles="$(EntityPermissionsManifestOutputPath)"
-          DestinationFolder="$(OutputPath)"
-          Condition="Exists('$(EntityPermissionsManifestOutputPath)')" />
-
-    <ItemGroup Condition="Exists('$(EntityPermissionsManifestOutputPath)')">
-      <Content Include="$(EntityPermissionsManifestOutputPath)"
-               Link="EntityPermissionsManifest.json"
-               CopyToOutputDirectory="PreserveNewest"
-               CopyToPublishDirectory="PreserveNewest" />
-    </ItemGroup>
-
-    <Message Text="Generated entity permissions manifest at $(EntityPermissionsManifestOutputPath)" Importance="high" />
   </Target>
 
 </Project>

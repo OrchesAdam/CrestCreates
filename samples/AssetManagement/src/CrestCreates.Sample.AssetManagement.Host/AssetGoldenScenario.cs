@@ -236,20 +236,26 @@ public static class AssetGoldenScenario
                 var principalAccessor = scope.ServiceProvider.GetRequiredService<ICurrentPrincipalAccessor>();
                 using var principalScope = principalAccessor.Change(new ClaimsPrincipal(new ClaimsIdentity(
                     [new Claim(ClaimTypes.NameIdentifier, "user-1"), new Claim(ClaimTypes.Role, "asset-user")], "golden-mcp")));
-                var mcp = await scope.ServiceProvider.GetRequiredService<IMcpToolInvoker>().InvokeAsync(AssetContractIds.GetTool, JsonSerializer.SerializeToElement(new AssetQueryInput { AssetId = assetId }, AssetJsonContext.Default.AssetQueryInput), new McpToolCallContext(new McpToolHostContext("asset-golden", "native-aot"), "mcp-1", "mcp-request-1"));
-                if (mcp.IsError)
-                    throw new InvalidOperationException($"MCP get failed ({mcp.ErrorCode}): {string.Join(" | ", mcp.Content.OfType<McpToolTextContent>().Select(content => content.Text))}");
-                if (mcp.StructuredContent is null || !mcp.StructuredContent.Value.TryGetProperty("id", out var mcpId) || mcpId.GetGuid() != assetId)
-                    throw new InvalidOperationException($"MCP get returned an unexpected structured result: {mcp.StructuredContent}");
+                await AssetGoldenExecutionFrame.RunAsync(scope.ServiceProvider, async () =>
+                {
+                    var mcp = await scope.ServiceProvider.GetRequiredService<IMcpToolInvoker>().InvokeAsync(AssetContractIds.GetTool, JsonSerializer.SerializeToElement(new AssetQueryInput { AssetId = assetId }, AssetJsonContext.Default.AssetQueryInput), new McpToolCallContext(new McpToolHostContext("asset-golden", "native-aot"), "mcp-1", "mcp-request-1"));
+                    if (mcp.IsError)
+                        throw new InvalidOperationException($"MCP get failed ({mcp.ErrorCode}): {string.Join(" | ", mcp.Content.OfType<McpToolTextContent>().Select(content => content.Text))}");
+                    if (mcp.StructuredContent is null || !mcp.StructuredContent.Value.TryGetProperty("id", out var mcpId) || mcpId.GetGuid() != assetId)
+                        throw new InvalidOperationException($"MCP get returned an unexpected structured result: {mcp.StructuredContent}");
+                });
                 identity.SetAgent("asset-agent-execution", "asset-agent-invocation");
                 var tools = await scope.ServiceProvider.GetRequiredService<IAgentToolCatalog>().ListAsync();
                 if (!tools.Any(tool => tool.ToolName == AssetContractIds.GetTool)) return 13;
-                using var agentArguments = JsonDocument.Parse(JsonSerializer.Serialize(new AssetQueryInput { AssetId = assetId }, AssetJsonContext.Default.AssetQueryInput));
-                var agent = await scope.ServiceProvider.GetRequiredService<IAgentToolInvoker>().InvokeAsync(new AgentToolInvocationRequest(AssetContractIds.GetTool, agentArguments.RootElement.Clone()));
-                if (!agent.IsSuccess)
-                    throw new InvalidOperationException($"Agent get failed ({agent.Code}): {agent.Message}");
-                if (agent.StructuredOutput is null || !agent.StructuredOutput.Value.TryGetProperty("id", out var agentId) || agentId.GetGuid() != assetId)
-                    throw new InvalidOperationException($"Agent get returned an unexpected structured result: {agent.StructuredOutput}");
+                await AssetGoldenExecutionFrame.RunAsync(scope.ServiceProvider, async () =>
+                {
+                    using var agentArguments = JsonDocument.Parse(JsonSerializer.Serialize(new AssetQueryInput { AssetId = assetId }, AssetJsonContext.Default.AssetQueryInput));
+                    var agent = await scope.ServiceProvider.GetRequiredService<IAgentToolInvoker>().InvokeAsync(new AgentToolInvocationRequest(AssetContractIds.GetTool, agentArguments.RootElement.Clone()));
+                    if (!agent.IsSuccess)
+                        throw new InvalidOperationException($"Agent get failed ({agent.Code}): {agent.Message}");
+                    if (agent.StructuredOutput is null || !agent.StructuredOutput.Value.TryGetProperty("id", out var agentId) || agentId.GetGuid() != assetId)
+                        throw new InvalidOperationException($"Agent get returned an unexpected structured result: {agent.StructuredOutput}");
+                });
             }
 
             var accountabilityRecords = app.Services.GetRequiredService<InMemoryAuditSink>().GetRecords();

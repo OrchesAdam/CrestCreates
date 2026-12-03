@@ -24,6 +24,7 @@ using CrestCreates.Capability;
 using CrestCreates.Metadata.Abstractions.DescriptorCapability;
 using CrestCreates.Metadata.Abstractions;
 using CrestCreates.Metadata.Abstractions.CanonicalHashing;
+using CrestCreates.Metadata.CanonicalHashing;
 using CrestCreates.Metadata.Abstractions.Runtime;
 using CrestCreates.Metadata.Bootstrap;
 using CrestCreates.Metadata.AgentTool;
@@ -990,6 +991,37 @@ static async Task RunControlPlaneReferenceDataMainlineAsync(PostgreSqlRuntimePer
     await drafts.SaveAsync(draft);
     if ((await drafts.GetAsync(draft.TenantId, draft.DraftId))?.DescriptorId != draft.DescriptorId)
         throw new InvalidOperationException("Reference Data Draft AOT round-trip failed.");
+
+    var capability = new CrestCreates.Metadata.CapabilityDescriptor
+    {
+        Id = "reference-data-capability",
+        Name = "Reference Data Capability",
+        Version = 1,
+        ContextRequirement = CapabilityContextRequirement.Tenant,
+        IdentityRequirement = CapabilityIdentityRequirement.Authenticated,
+        ProjectionKind = CapabilityProjectionKind.AppServiceCompatibility
+    };
+    var capabilityDraft = draft with
+    {
+        DraftId = "reference-data-capability-draft",
+        DescriptorKind = DescriptorKind.Capability,
+        DescriptorId = capability.Id,
+        Payload = new CapabilityDescriptorDraftPayload(capability)
+    };
+    await drafts.SaveAsync(capabilityDraft);
+    var restoredDraft = await drafts.GetAsync(capabilityDraft.TenantId, capabilityDraft.DraftId);
+    var hashComputer = new DefaultCanonicalHashComputer();
+    if (restoredDraft?.Payload is not CapabilityDescriptorDraftPayload restoredCapability
+        || restoredCapability.Descriptor.ContextRequirement != CapabilityContextRequirement.Tenant
+        || restoredCapability.Descriptor.IdentityRequirement != CapabilityIdentityRequirement.Authenticated
+        || hashComputer.ComputeContractHash(restoredCapability.Descriptor, CanonicalHashScope.InternalFull)
+            != hashComputer.ComputeContractHash(capability, CanonicalHashScope.InternalFull)
+        || hashComputer.ComputeDefinitionHash(restoredCapability.Descriptor, CanonicalHashScope.InternalFull)
+            != hashComputer.ComputeDefinitionHash(capability, CanonicalHashScope.InternalFull))
+    {
+        throw new InvalidOperationException("Reference Data Capability admission contract changed on round-trip.");
+    }
+    Console.WriteLine("CRESTCREATES_DURABLE_CONTROL_PLANE_CAPABILITY_CONTEXT_OK");
 
     var workflowTargets = new (string Name, InteractionTarget Target)[]
     {

@@ -1,4 +1,5 @@
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Repositories.Permission;
 using CrestCreates.Domain.Shared.Permissions;
 
@@ -7,63 +8,60 @@ namespace CrestCreates.Authorization;
 public class PermissionGrantStore : IPermissionGrantStore
 {
     private readonly IPermissionGrantRepository _permissionGrantRepository;
+    private readonly TimeProvider _timeProvider;
 
     public PermissionGrantStore(
-        IPermissionGrantRepository permissionGrantRepository)
+        IPermissionGrantRepository permissionGrantRepository,
+        TimeProvider timeProvider)
     {
         _permissionGrantRepository = permissionGrantRepository;
+        _timeProvider = timeProvider;
     }
 
     public async Task<IReadOnlyList<PermissionGrantInfo>> GetGrantsAsync(
-        PermissionGrantProviderType providerType,
-        string providerKey,
+        SubjectRef subject,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(providerKey))
+        if (subject.IsEmpty)
         {
             return Array.Empty<PermissionGrantInfo>();
         }
 
-        var grants = await _permissionGrantRepository.GetListByProviderAsync(providerType, providerKey.Trim(), cancellationToken);
-        return grants.Select(MapToGrantInfo).ToArray();
-    }
-
-    public async Task<IReadOnlyList<string>> GetGrantedPermissionsAsync(
-        PermissionGrantProviderType providerType,
-        string providerKey,
-        string? tenantId,
-        CancellationToken cancellationToken = default)
-    {
-        var grants = await GetGrantsAsync(providerType, providerKey, cancellationToken);
-
+        var utcNow = _timeProvider.GetUtcNow();
+        var grants = await _permissionGrantRepository.GetListBySubjectAsync(subject, cancellationToken);
         return grants
-            .Where(grant => MatchesScope(grant, tenantId))
-            .Select(grant => grant.PermissionName)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(permissionName => permissionName, StringComparer.OrdinalIgnoreCase)
+            .Where(grant => IsActive(grant, utcNow))
+            .Select(MapToGrantInfo)
             .ToArray();
     }
+
+    public async Task<IReadOnlyList<PermissionName>> GetGrantedPermissionsAsync(
+        SubjectRef subject,
+        TenantId? tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        var grants = await GetGrantsAsync(subject, cancellationToken);
+
+        return grants
+            .Where(grant => PermissionGrantScopeMatcher.Matches(grant, tenantId))
+            .Select(grant => grant.PermissionName)
+            .Distinct()
+            .OrderBy(permissionName => permissionName.Value, StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    private static bool IsActive(Domain.Permission.PermissionGrant grant, DateTimeOffset utcNow)
+        => grant.ExpiresAt is null || grant.ExpiresAt > utcNow.UtcDateTime;
 
     private static PermissionGrantInfo MapToGrantInfo(Domain.Permission.PermissionGrant grant)
     {
         return new PermissionGrantInfo
         {
-            PermissionName = grant.PermissionName,
-            ProviderType = grant.ProviderType,
-            ProviderKey = grant.ProviderKey,
+            PermissionName = new PermissionName(grant.PermissionName),
+            Subject = SubjectRef.Parse(grant.ProviderType, grant.ProviderKey),
             Scope = grant.Scope,
-            TenantId = grant.TenantId
+            TenantId = TenantId.From(grant.TenantId),
+            ExpiresAt = grant.ExpiresAt
         };
-    }
-
-    private static bool MatchesScope(PermissionGrantInfo grant, string? tenantId)
-    {
-        if (grant.Scope == PermissionGrantScope.Global)
-        {
-            return true;
-        }
-
-        return !string.IsNullOrWhiteSpace(tenantId) &&
-               string.Equals(grant.TenantId, tenantId, StringComparison.OrdinalIgnoreCase);
     }
 }

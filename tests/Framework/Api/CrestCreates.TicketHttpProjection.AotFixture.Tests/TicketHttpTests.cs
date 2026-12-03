@@ -30,7 +30,7 @@ public sealed class TicketHttpTests : IClassFixture<WebApplicationFactory<Progra
         var store = _factory.Services.GetRequiredService<TicketMemoryStore>();
         var observer = _factory.Services.GetRequiredService<TicketBusinessObserver>();
         var checker = (FixturePermissionChecker)_factory.Services.GetRequiredService<IPermissionChecker>();
-        var customerId = Guid.NewGuid();
+        var customerId = MemoryCustomerRepository.SeedCustomerId;
         var agentId = Guid.NewGuid();
 
         var beforeCreate = observer.Capture();

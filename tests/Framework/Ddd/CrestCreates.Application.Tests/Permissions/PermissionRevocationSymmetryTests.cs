@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CrestCreates.Authorization;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Permission;
 using CrestCreates.Domain.Repositories.Permission;
 using CrestCreates.Domain.Shared.Permissions;
@@ -26,25 +27,26 @@ public class PermissionRevocationSymmetryTests
         var grants = new List<PermissionGrant>();
         var repository = new Mock<IPermissionGrantRepository>();
         repository
-            .Setup(repo => repo.GetListByProviderAsync(
-                It.IsAny<PermissionGrantProviderType>(),
-                It.IsAny<string>(),
+            .Setup(repo => repo.GetListBySubjectAsync(
+                It.IsAny<SubjectRef>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => grants.ToList());
+            .ReturnsAsync((SubjectRef subject, CancellationToken _) => grants
+                .Where(grant => grant.ProviderType == subject.Kind &&
+                                grant.ProviderKey == subject.CanonicalKey)
+                .ToList());
         repository
             .Setup(repo => repo.FindAsync(
-                It.IsAny<string>(),
-                It.IsAny<PermissionGrantProviderType>(),
-                It.IsAny<string>(),
+                It.IsAny<PermissionName>(),
+                It.IsAny<SubjectRef>(),
                 It.IsAny<PermissionGrantScope>(),
-                It.IsAny<string?>(),
+                It.IsAny<TenantId?>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string permissionName, PermissionGrantProviderType providerType, string providerKey,
-                PermissionGrantScope scope, string? tenantId, CancellationToken _) =>
+            .ReturnsAsync((PermissionName permissionName, SubjectRef subject,
+                PermissionGrantScope scope, TenantId? _, CancellationToken __) =>
                 grants.FirstOrDefault(grant =>
-                    grant.PermissionName == permissionName &&
-                    grant.ProviderType == providerType &&
-                    grant.ProviderKey == providerKey &&
+                    grant.PermissionName == permissionName.RequireValue() &&
+                    grant.ProviderType == subject.Kind &&
+                    grant.ProviderKey == subject.CanonicalKey &&
                     grant.Scope == scope));
         repository
             .Setup(repo => repo.InsertAsync(It.IsAny<PermissionGrant>(), It.IsAny<CancellationToken>()))
@@ -65,38 +67,77 @@ public class PermissionRevocationSymmetryTests
             new Mock<ITenantProvider>().Object,
             Mock.Of<ILogger<TenantPermissionScopeValidator>>());
 
-        var manager = new PermissionGrantManager(repository.Object, new PermissionGrantStore(repository.Object), validator);
-
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(new[]
-        {
-            new Claim(ClaimTypes.NameIdentifier, "user-1"),
-            new Claim(ClaimTypes.Role, "Librarian")
-        }, "revocation-authority-test"));
-        var accessor = new Mock<ICurrentPrincipalAccessor>();
-        accessor.SetupGet(value => value.Principal).Returns(principal);
-
-        var checker = new PermissionChecker(
-            manager,
-            accessor.Object,
+        var manager = new PermissionGrantManager(
+            repository.Object,
+            new PermissionGrantStore(repository.Object, TimeProvider.System),
+            validator,
+            PermissionKernelTestDefinitions.CreateDefault(),
+            Mock.Of<IPermissionGrantAuditSink>(),
             currentUser.Object,
-            tenant.Object,
+            TimeProvider.System,
+            new PermissionEvaluationCache());
+
+        var roleId = new RoleId(Guid.NewGuid());
+
+        var frameAccessor = new RevocationFrameAccessor();
+        var checker = new PermissionChecker(
+            frameAccessor,
+            Mock.Of<IPermissionDecisionAuditSink>(),
+            TimeProvider.System,
             NullLogger<PermissionChecker>.Instance);
+
+        async Task CheckViewAsync(bool expectGranted)
+        {
+            var permissions = await manager.GetEffectivePermissionsAsync(
+                new SubjectId("user-1"),
+                new[] { roleId },
+                tenantId: null);
+            frameAccessor.Frame = new ExecutionFrame(
+                isAuthenticated: true,
+                isSuperAdmin: false,
+                subjectId: new SubjectId("user-1"),
+                tenantId: null,
+                subjectTenantId: null,
+                authenticationProvider: null,
+                roleNames: Array.Empty<string>(),
+                roleIds: new[] { roleId },
+                providerRoleKeys: Array.Empty<ProviderRoleKey>(),
+                permissions: permissions);
+            (await checker.IsGrantedAsync(new PermissionName("Books.View"))).Should().Be(expectGranted);
+        }
 
         var grant = new PermissionGrantInfo
         {
-            PermissionName = "Books.View",
-            ProviderType = PermissionGrantProviderType.Role,
-            ProviderKey = "Librarian",
+            PermissionName = new PermissionName("Books.View"),
+            Subject = SubjectRef.ForRole(roleId),
             Scope = PermissionGrantScope.Global
         };
 
         await manager.GrantAsync(grant);
-        (await checker.IsGrantedAsync("Books.View")).Should().BeTrue();
+        await CheckViewAsync(expectGranted: true);
 
         await manager.RevokeAsync(grant);
-        (await checker.IsGrantedAsync("Books.View")).Should().BeFalse();
+        await CheckViewAsync(expectGranted: false);
 
         await manager.RevokeAsync(grant);
         grants.Should().BeEmpty();
+    }
+
+    private sealed class RevocationFrameAccessor : IExecutionFrameAccessor
+    {
+        public ExecutionFrame? Frame { get; set; }
+
+        public IDisposable Change(ExecutionFrame? frame)
+        {
+            Frame = frame;
+            return new NoopDisposable();
+        }
+    }
+
+    private sealed class NoopDisposable : IDisposable
+    {
+        public void Dispose()
+        {
+        }
     }
 }

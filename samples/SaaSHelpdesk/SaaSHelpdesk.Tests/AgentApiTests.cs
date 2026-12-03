@@ -1,4 +1,5 @@
 using CrestCreates.Domain.Repositories;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace SaaSHelpdesk.Tests;
@@ -27,7 +28,7 @@ public class AgentApiTests : BaseTest, IClassFixture<Fixtures.HelpdeskWebApplica
             role
         };
         var response = await PostAsync(client, "/api/agent", payload);
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         var apiResponse = await ReadApiResponseAsync<AgentResponse>(response);
         return apiResponse.Data!;
     }
@@ -50,7 +51,7 @@ public class AgentApiTests : BaseTest, IClassFixture<Fixtures.HelpdeskWebApplica
 
         // Act
         var response = await PostAsync(client, "/api/agent", payload);
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
 
         var apiResponse = await ReadApiResponseAsync<AgentResponse>(response);
         var agent = apiResponse.Data!;
@@ -78,7 +79,7 @@ public class AgentApiTests : BaseTest, IClassFixture<Fixtures.HelpdeskWebApplica
 
         // Act
         var response = await PostAsync(client, "/api/agent", payload);
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
 
         var apiResponse = await ReadApiResponseAsync<AgentResponse>(response);
         var agent = apiResponse.Data!;
@@ -107,7 +108,7 @@ public class AgentApiTests : BaseTest, IClassFixture<Fixtures.HelpdeskWebApplica
 
         // Act — agent should still be created even if role doesn't exist
         var response = await PostAsync(client, "/api/agent", payload);
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
 
         var apiResponse = await ReadApiResponseAsync<AgentResponse>(response);
         var agent = apiResponse.Data!;
@@ -131,7 +132,7 @@ public class AgentApiTests : BaseTest, IClassFixture<Fixtures.HelpdeskWebApplica
 
         // Act
         var response = await GetAsync(client, $"/api/agent/{created.Id}");
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
 
         var apiResponse = await ReadApiResponseAsync<AgentResponse>(response);
 
@@ -168,7 +169,7 @@ public class AgentApiTests : BaseTest, IClassFixture<Fixtures.HelpdeskWebApplica
         // Act
         var response = await GetAsync(client,
             $"/api/agent/deactivate?id={created.Id}");
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
 
         var apiResponse = await ReadApiResponseAsync<AgentResponse>(response);
 
@@ -203,6 +204,26 @@ public class AgentApiTests : BaseTest, IClassFixture<Fixtures.HelpdeskWebApplica
             ICrestRepositoryBase<CrestCreates.Domain.Permission.User, Guid>>();
         var users = await repository.GetListAsync(user => user.UserName == userName);
         users.Should().BeEmpty("the typed validator must run before the business service or unit of work");
+    }
+
+    [Fact]
+    public async Task CreateAsync_WeakPassword_UsesFormalIdentityPolicyAndPersistsNothing()
+    {
+        var (client, _) = await CreateAuthenticatedAdminClientAsync();
+        var userName = $"weak-agent-{Guid.NewGuid():N}";
+
+        var response = await PostAsync<object>(client, "/api/agent", new
+        {
+            userName,
+            email = userName + "@helpdesk.local",
+            password = "weak"
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SaaSHelpdesk.EntityFrameworkCore.HelpdeskDbContext>();
+        (await db.Users.CountAsync(user => user.UserName == userName)).Should().Be(0);
+        (await db.IdentitySecurityLogs.CountAsync(log => log.UserName == userName)).Should().Be(0);
     }
 
     [Fact]

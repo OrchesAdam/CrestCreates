@@ -131,8 +131,8 @@ public class IntegrationTests : IClassFixture<ErpManagementWebApplicationFactory
         createdUser.UserName.Should().NotBeNullOrWhiteSpace($"user creation should return a username. Response: {rawCreateResponse}");
         createdUser.TenantId.Should().Be(adminTenantId, $"created user should have correct tenantId. Response: {rawCreateResponse}");
 
-        // Try to login as the new reader user
-        var (readerClient, readerToken) = await CreateAuthenticatedClientAsync(createdUser.UserName, "Reader123!", HostTenantId);
+        // 读者用户属于宿主租户：必须以该租户 GUID 建立请求上下文，否则租户边界在权限检查前拒绝。
+        var (readerClient, readerToken) = await CreateAuthenticatedClientAsync(createdUser.UserName, "Reader123!", adminTenantId);
 
         var deniedResponse = await readerClient.GetAsync("/api/material/all");
         deniedResponse.StatusCode.Should().Be(

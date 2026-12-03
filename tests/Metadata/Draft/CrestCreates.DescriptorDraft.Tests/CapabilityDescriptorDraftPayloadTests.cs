@@ -9,13 +9,15 @@ namespace CrestCreates.DescriptorDraft.Tests;
 public class CapabilityDescriptorDraftPayloadTests
 {
     [Fact]
-    public void Snapshot_PreservesProjectionKind()
+    public void Snapshot_PreservesContextIdentityAndProjection()
     {
-        // Arrange
         var original = new CapabilityDescriptor
         {
+            Namespace = "test",
             Id = "cap1",
             Name = "Test Capability",
+            ContextRequirement = CapabilityContextRequirement.Tenant,
+            IdentityRequirement = CapabilityIdentityRequirement.Authenticated,
             ProjectionKind = CapabilityProjectionKind.AppServiceCompatibility
         };
         var payload = new CapabilityDescriptorDraftPayload(original);
@@ -26,7 +28,8 @@ public class CapabilityDescriptorDraftPayloadTests
         // Assert
         var snapshotDescriptor = snapshot.Should().BeOfType<CapabilityDescriptorDraftPayload>()
             .Subject.Descriptor;
-        snapshotDescriptor.ProjectionKind.Should().Be(CapabilityProjectionKind.AppServiceCompatibility);
+        snapshotDescriptor.Should().BeEquivalentTo(original);
+        snapshotDescriptor.Should().NotBeSameAs(original);
     }
 
     [Fact]

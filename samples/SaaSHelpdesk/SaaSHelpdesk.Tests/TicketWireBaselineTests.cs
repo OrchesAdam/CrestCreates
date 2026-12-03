@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 
 namespace SaaSHelpdesk.Tests;
 
@@ -137,7 +138,7 @@ public class TicketWireBaselineTests : BaseTest
     }
 
     [Fact]
-    public async Task Assign_without_an_active_sla_policy_leaves_due_date_null()
+    public async Task Assign_without_an_active_sla_policy_emits_the_setting_default_due_date()
     {
         var (client, _) = await CreateAuthenticatedAdminClient(Factory);
         var ticketId = await CreateTicketThroughHttpAsync(client);
@@ -149,7 +150,8 @@ public class TicketWireBaselineTests : BaseTest
         var data = document.RootElement.GetProperty("data");
         data.GetProperty("status").GetString().Should().Be("InProgress");
         data.GetProperty("assigneeId").ValueKind.Should().Be(JsonValueKind.String);
-        data.GetProperty("dueDate").ValueKind.Should().Be(JsonValueKind.Null);
+        data.GetProperty("dueDate").ValueKind.Should().Be(JsonValueKind.String);
+        DateTimeOffset.Parse(data.GetProperty("dueDate").GetString()!).Should().BeAfter(DateTimeOffset.UtcNow);
     }
 
     private async Task<Guid> CreateTicketThroughHttpAsync(HttpClient client)
@@ -193,11 +195,12 @@ internal static class HelpdeskTestData
     {
         using var scope = scopeFactory.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<SaaSHelpdesk.EntityFrameworkCore.HelpdeskDbContext>();
+        var hostTenantId = (await dbContext.Tenants.AsNoTracking().SingleAsync(tenant => tenant.Name == "host")).Id;
         var customer = new SaaSHelpdesk.Domain.Entities.Customer(
             Guid.NewGuid(),
             $"Base Customer {Guid.NewGuid():N}"[..20],
             $"base_{Guid.NewGuid():N}@test.com",
-            Guid.NewGuid());
+            hostTenantId);
         dbContext.Customers.Add(customer);
         await dbContext.SaveChangesAsync();
         return customer.Id;

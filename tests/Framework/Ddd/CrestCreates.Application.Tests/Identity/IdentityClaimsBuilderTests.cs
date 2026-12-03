@@ -121,35 +121,38 @@ public class IdentityClaimsBuilderTests
     }
 
     [Fact]
-    public void Build_DeduplicatesRoles_CaseInsensitive()
+    public void Build_DeduplicatesRoles_OrdinalSpelling()
     {
         var context = new IdentityClaimsContext
         {
             UserId = Guid.NewGuid(),
             UserName = "grace",
-            Roles = new[] { "admin", "ADMIN", "Admin" }
+            Roles = new[] { "admin", "admin", "Admin", "ADMIN" }
         };
 
         var claims = _builder.Build(context);
 
         var roleClaims = claims.Where(c => c.Type == ClaimTypes.Role).ToList();
-        roleClaims.Should().HaveCount(1);
+        roleClaims.Select(c => c.Value).Should().BeEquivalentTo(new[] { "admin", "Admin", "ADMIN" },
+            "role identity is the exact spelling; case variants are different roles");
     }
 
     [Fact]
-    public void Build_DeduplicatesPermissions_CaseInsensitive()
+    public void Build_DeduplicatesPermissions_OrdinalSpelling()
     {
         var context = new IdentityClaimsContext
         {
             UserId = Guid.NewGuid(),
             UserName = "hank",
-            Permissions = new[] { "books.create", "BOOKS.CREATE", "Books.Create" }
+            Permissions = new[] { "books.create", "books.create", "BOOKS.CREATE", "Books.Create" }
         };
 
         var claims = _builder.Build(context);
 
         var permClaims = claims.Where(c => c.Type == "permission").ToList();
-        permClaims.Should().HaveCount(1);
+        permClaims.Select(c => c.Value).Should().BeEquivalentTo(
+            new[] { "books.create", "BOOKS.CREATE", "Books.Create" },
+            "permission identity is ordinal; only exact duplicates collapse");
     }
 
     [Fact]

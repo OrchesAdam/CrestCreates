@@ -39,6 +39,7 @@ public class SettingManagementIntegrationTests : IClassFixture<ErpManagementWebA
     {
         var tenantId = await CreateTenantAndReturnIdAsync();
         var (tenantClient, _) = await CreateAuthenticatedClientAsync(AdminUserName, AdminPassword, tenantId);
+        await GrantTenantPermissionAsync(tenantId, tenantClient, "SettingManagement.Manage");
 
         var updateResponse = await tenantClient.PutAsJsonAsync(
             "/api/settings/current-tenant/App.DisplayName",
@@ -60,6 +61,7 @@ public class SettingManagementIntegrationTests : IClassFixture<ErpManagementWebA
     {
         var tenantId = await CreateTenantAndReturnIdAsync();
         var (tenantClient, _) = await CreateAuthenticatedClientAsync(AdminUserName, AdminPassword, tenantId);
+        await GrantTenantPermissionAsync(tenantId, tenantClient, "SettingManagement.Manage");
 
         var updateResponse = await tenantClient.PutAsJsonAsync(
             "/api/settings/current-tenant/Storage.SecretKey",
@@ -89,6 +91,7 @@ public class SettingManagementIntegrationTests : IClassFixture<ErpManagementWebA
 
         var tenantId = await CreateTenantAndReturnIdAsync();
         var (tenantClient, _) = await CreateAuthenticatedClientAsync(AdminUserName, AdminPassword, tenantId);
+        await GrantTenantPermissionAsync(tenantId, tenantClient, "SettingManagement.Manage");
 
         var tenantUpdateResponse = await tenantClient.PutAsJsonAsync(
             "/api/settings/current-tenant/App.DisplayName",
@@ -102,6 +105,30 @@ public class SettingManagementIntegrationTests : IClassFixture<ErpManagementWebA
         var deleteTenantResponse = await tenantClient.DeleteAsync("/api/settings/current-tenant/App.DisplayName");
         deleteTenantResponse.StatusCode.Should().Be(HttpStatusCode.OK, await deleteTenantResponse.Content.ReadAsStringAsync());
         (await GetCurrentSettingAsync(tenantClient, "App.DisplayName")).Value.Should().Be("Global Display");
+    }
+
+    private async Task GrantTenantPermissionAsync(
+        string tenantId,
+        HttpClient tenantClient,
+        string permissionName)
+    {
+        // B3-3: tenant bootstrap admins are ordinary subjects; platform permissions must be
+        // granted explicitly through the official host-directory grant chain.
+        var subjectId = await GetSubjectIdAsync(tenantClient);
+        var (hostClient, _) = await CreateAuthenticatedClientAsync(AdminUserName, AdminPassword, HostTenantId);
+        hostClient.DefaultRequestHeaders.Remove("X-Tenant-Id");
+        var response = await hostClient.PostAsJsonAsync(
+            $"/api/permission-grants/user/{subjectId}",
+            new { permissionName, scope = "Tenant", tenantId });
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+    }
+
+    private static async Task<Guid> GetSubjectIdAsync(HttpClient client)
+    {
+        var response = await client.GetAsync("/connect/userinfo");
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return document.RootElement.GetProperty("sub").GetGuid();
     }
 
     private async Task<string> CreateTenantAndReturnIdAsync()

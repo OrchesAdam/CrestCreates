@@ -1,3 +1,4 @@
+using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Metadata;
 using CrestCreates.Metadata.Abstractions;
 using CrestCreates.Metadata.Abstractions.DescriptorRelationship;
@@ -94,6 +95,16 @@ public static class CapabilityEndpointExtensions
         EnsureCapabilityRegistryCarriesHostContributions(
             endpoints.ServiceProvider.GetRequiredService<ICapabilityRegistry>(),
             endpoints.ServiceProvider.GetRequiredService<CapabilityEndpointHostActivation>());
+
+        // Declaration-side closure: every permission name declared by a capability descriptor must
+        // exist in the frozen permission catalog. Only enforced when this host wires authorization.
+        var permissionDefinitions = endpoints.ServiceProvider.GetService<IPermissionDefinitionManager>();
+        if (permissionDefinitions is not null)
+        {
+            CapabilityPermissionClosureValidator.Validate(
+                endpoints.ServiceProvider.GetRequiredService<ICapabilityRegistry>(),
+                permissionDefinitions);
+        }
 
         var bootstrapper = endpoints.ServiceProvider
             .GetRequiredService<CapabilityEndpointRegistryBootstrapper>();

@@ -12,6 +12,7 @@ using CrestCreates.AuditLogging.Middlewares;
 using CrestCreates.Capability;
 using CrestCreates.Capability.Abstractions;
 using CrestCreates.Capability.Middleware;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Shared.Permissions;
 using CrestCreates.DynamicApi;
 using CrestCreates.EventBus.Abstractions;
@@ -38,6 +39,7 @@ using CrestCreates.Runtime.Persistence;
 using CrestCreates.Runtime.Persistence.Abstractions.State;
 using CrestCreates.Runtime.Persistence.PostgreSql;
 using CrestCreates.Sample.AssetManagement.Application;
+using CrestCreates.Sample.AssetManagement.Application.Authorization;
 using CrestCreates.Sample.AssetManagement.Application.Handlers;
 using CrestCreates.Sample.AssetManagement.Contracts;
 using CrestCreates.Sample.AssetManagement.Contracts.Json;
@@ -146,6 +148,12 @@ internal sealed class AssetHostModule : ModuleBase
         services.AddMultiTenancy();
         services.AddInMemoryTenantProvider();
         services.AddDataFilterServices();
+        // Register before AddCrestAuthorization so its TryAdd defaults (role-repository backed
+        // resolver, directory-backed frame resolver) never land descriptors this host cannot satisfy.
+        services.AddScoped<IPermissionRoleResolver, AssetPermissionRoleResolver>();
+        services.AddPermissionDefinitionProvider<AssetPermissionDefinitionProvider>();
+        services.AddAssetExecutionFrameResolver();
+        services.AddScoped<AssetExecutionFrameScope>();
         services.AddCrestAuthorization();
         services.AddAccountability(options => options.RequireAtLeastOneSink = true);
         services.AddRuntimePersistence();
@@ -168,6 +176,7 @@ internal sealed class AssetHostModule : ModuleBase
         services.AddScoped<IAuditedMethodAccountabilityRuntime, AuditedMethodAccountabilityRuntime>();
         services.AddSingleton<ICapabilityHandlerModule>(new AssetCapabilityModule());
         services.AddSingleton<CrestCreates.Metadata.Abstractions.DescriptorCapability.ICapabilityHandlerRegistry>(new AssetCapabilityHandlerRegistry());
+        services.AddCapabilityDescriptorGovernance();
         services.AddSingleton<ICapabilityHandlerModule>(new ProductionRelease.AssetProductionCapabilityModule());
         services.AddAssetMes(_configuration);
         if (productionRelease is not null)
@@ -179,6 +188,7 @@ internal sealed class AssetHostModule : ModuleBase
         services.AddSingleton(new AssetProductionRunEvidence(productionRelease));
         services.AddSingleton<IAssetStore>(_assetStore);
         services.AddSingleton<CrestCreates.Domain.Repositories.Permission.IPermissionGrantRepository, AssetPermissionGrantRepository>();
+        services.AddSingleton<CrestCreates.Domain.Repositories.Permission.IResourceAclRepository, AssetResourceAclRepository>();
         services.AddScoped<AssetApplicationService>();
         services.AddScoped<AssetCompatibilityProjection>();
         services.AddCrestCapabilityEndpoints();
@@ -257,13 +267,27 @@ internal sealed class AssetHostModule : ModuleBase
             AssetPermissions.Assets.RequestMaintenance,
             AssetPermissions.Assets.CompleteMaintenance
         });
-        foreach (var permission in userPermissions)
-            await manager.GrantAsync(new PermissionGrantInfo { PermissionName = permission, ProviderType = PermissionGrantProviderType.Role, ProviderKey = "asset-user", Scope = PermissionGrantScope.Global });
-        foreach (var permission in managerPermissions)
-            await manager.GrantAsync(new PermissionGrantInfo { PermissionName = permission, ProviderType = PermissionGrantProviderType.Role, ProviderKey = "asset-manager", Scope = PermissionGrantScope.Global });
-        foreach (var permission in userPermissions.Concat(new[] { AssetPermissions.Assets.CompleteMaintenance, AssetPermissions.Assets.ReleaseProduction }))
-            await manager.GrantAsync(new PermissionGrantInfo { PermissionName = permission, ProviderType = PermissionGrantProviderType.Role, ProviderKey = ProductionRelease.AssetProductionDescriptors.QualityRole, Scope = PermissionGrantScope.Global });
-        foreach (var permission in userPermissions)
-            await manager.GrantAsync(new PermissionGrantInfo { PermissionName = permission, ProviderType = PermissionGrantProviderType.Role, ProviderKey = ProductionRelease.AssetProductionDescriptors.MesEvidenceRole, Scope = PermissionGrantScope.Global });
+        await GrantToRoleAsync(manager, AssetPermissionRoleResolver.AssetUserRole, userPermissions);
+        await GrantToRoleAsync(manager, AssetPermissionRoleResolver.AssetManagerRole, managerPermissions);
+        await GrantToRoleAsync(manager, AssetPermissionRoleResolver.QualityRole,
+            userPermissions.Concat(new[] { AssetPermissions.Assets.CompleteMaintenance, AssetPermissions.Assets.ReleaseProduction }));
+        await GrantToRoleAsync(manager, AssetPermissionRoleResolver.MesEvidenceRole, userPermissions);
+    }
+
+    private static async Task GrantToRoleAsync(
+        IPermissionGrantManager manager,
+        RoleId roleId,
+        IEnumerable<string> permissions)
+    {
+        var subject = SubjectRef.ForRole(roleId);
+        foreach (var permission in permissions)
+        {
+            await manager.GrantAsync(new PermissionGrantInfo
+            {
+                PermissionName = new PermissionName(permission),
+                Subject = subject,
+                Scope = PermissionGrantScope.Global
+            });
+        }
     }
 }

@@ -57,6 +57,12 @@ public sealed record HttpWireAction
 
     public required IReadOnlyList<string> Permissions { get; init; }
 
+    /// <summary>Descriptor context contract (S3); Host keeps the legacy no-tenant-requirement shape.</summary>
+    public AppServiceHttpContextRequirement ContextRequirement { get; init; } = AppServiceHttpContextRequirement.Host;
+
+    /// <summary>True when the action requires an authenticated identity independently of permissions.</summary>
+    public bool RequiresAuthenticatedIdentity { get; init; }
+
     public required string CapabilityId { get; init; }
 
     public required string EndpointId { get; init; }

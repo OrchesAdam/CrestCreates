@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Application.Tenants;
 using CrestCreates.MultiTenancy;
 using CrestCreates.MultiTenancy.Abstract;
 using CrestCreates.Domain.Permission;
 using CrestCreates.Domain.Repositories.Permission;
+using CrestCreates.Domain.Shared.Permissions;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -36,6 +38,7 @@ public class TenantDeletionManagerTests
         _deletionManager = new TenantDeletionManager(
             _tenantRepositoryMock.Object,
             _deletionGuardMock.Object,
+            Mock.Of<IPermissionGrantPurgeService>(),
             options,
             Mock.Of<ILogger<TenantDeletionManager>>());
     }
@@ -89,6 +92,45 @@ public class TenantDeletionManagerTests
     }
 
     [Fact]
+    public async Task SoftDeleteAsync_WithDeletableTenant_PurgesTenantGrants()
+    {
+        var purge = new Mock<IPermissionGrantPurgeService>();
+        purge
+            .Setup(p => p.PurgeTenantAsync(It.IsAny<TenantId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(3);
+        var manager = new TenantDeletionManager(
+            _tenantRepositoryMock.Object,
+            _deletionGuardMock.Object,
+            purge.Object,
+            Options.Create(new TenantDeletionOptions { Strategy = TenantDeletionStrategy.SoftDelete }),
+            Mock.Of<ILogger<TenantDeletionManager>>());
+
+        var tenant = new Tenant(Guid.NewGuid(), "TestTenant")
+        {
+            IsActive = true,
+            LifecycleState = TenantLifecycleState.Active
+        };
+
+        _tenantRepositoryMock
+            .Setup(r => r.FindByNameAsync("TestTenant", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(tenant);
+        _tenantRepositoryMock
+            .Setup(r => r.UpdateAsync(It.IsAny<Tenant>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Tenant t, CancellationToken _) => t);
+        _deletionGuardMock
+            .Setup(g => g.CanDeleteAsync(tenant, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(TenantDeletionGuardResult.Success());
+
+        await manager.SoftDeleteAsync("TestTenant");
+
+        purge.Verify(
+            p => p.PurgeTenantAsync(
+                new TenantId(tenant.Id.ToString("D")),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
     public async Task SoftDeleteAsync_WithTenantHavingUsers_ThrowsException()
     {
         var tenant = new Tenant(Guid.NewGuid(), "TestTenant")
@@ -122,6 +164,7 @@ public class TenantDeletionManagerTests
         var forbiddenManager = new TenantDeletionManager(
             _tenantRepositoryMock.Object,
             _deletionGuardMock.Object,
+            Mock.Of<IPermissionGrantPurgeService>(),
             forbiddenOptions,
             Mock.Of<ILogger<TenantDeletionManager>>());
 
@@ -151,6 +194,7 @@ public class TenantDeletionManagerTests
         var archiveManager = new TenantDeletionManager(
             _tenantRepositoryMock.Object,
             _deletionGuardMock.Object,
+            Mock.Of<IPermissionGrantPurgeService>(),
             archiveOptions,
             Mock.Of<ILogger<TenantDeletionManager>>());
 

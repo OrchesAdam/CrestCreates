@@ -1,8 +1,10 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Domain.Permission;
 using CrestCreates.Domain.Repositories.Permission;
+using CrestCreates.Domain.Shared.Permissions;
 using CrestCreates.MultiTenancy;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -13,17 +15,20 @@ public class TenantDeletionManager : ITenantDeletionManager
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ITenantDeletionGuard _deletionGuard;
+    private readonly IPermissionGrantPurgeService _permissionGrantPurgeService;
     private readonly TenantDeletionOptions _options;
     private readonly ILogger<TenantDeletionManager> _logger;
 
     public TenantDeletionManager(
         ITenantRepository tenantRepository,
         ITenantDeletionGuard deletionGuard,
+        IPermissionGrantPurgeService permissionGrantPurgeService,
         IOptions<TenantDeletionOptions> options,
         ILogger<TenantDeletionManager> logger)
     {
         _tenantRepository = tenantRepository;
         _deletionGuard = deletionGuard;
+        _permissionGrantPurgeService = permissionGrantPurgeService;
         _options = options.Value;
         _logger = logger;
     }
@@ -69,7 +74,14 @@ public class TenantDeletionManager : ITenantDeletionManager
         tenant.LastModificationTime = DateTime.UtcNow;
         await _tenantRepository.UpdateAsync(tenant, cancellationToken);
 
-        _logger.LogInformation("租户 {TenantName} 已软删除", tenant.Name);
+        var purgedGrants = await _permissionGrantPurgeService.PurgeTenantAsync(
+            new TenantId(tenant.Id.ToString("D")),
+            cancellationToken);
+
+        _logger.LogInformation(
+            "租户 {TenantName} 已软删除（清理租户授权 {PurgedGrantCount} 条）",
+            tenant.Name,
+            purgedGrants);
         return tenant;
     }
 
@@ -99,6 +111,13 @@ public class TenantDeletionManager : ITenantDeletionManager
         tenant.LastModificationTime = DateTime.UtcNow;
         await _tenantRepository.UpdateAsync(tenant, cancellationToken);
 
-        _logger.LogInformation("租户 {TenantName} 已删除（软删除）", tenant.Name);
+        var purgedGrants = await _permissionGrantPurgeService.PurgeTenantAsync(
+            new TenantId(tenant.Id.ToString("D")),
+            cancellationToken);
+
+        _logger.LogInformation(
+            "租户 {TenantName} 已删除（软删除，清理租户授权 {PurgedGrantCount} 条）",
+            tenant.Name,
+            purgedGrants);
     }
 }

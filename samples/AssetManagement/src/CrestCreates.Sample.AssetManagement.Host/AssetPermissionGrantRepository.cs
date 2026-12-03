@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Permission;
 using CrestCreates.Domain.Repositories;
 using CrestCreates.Domain.Repositories.Permission;
@@ -112,16 +113,55 @@ public sealed class AssetPermissionGrantRepository : CrestRepositoryBase<Permiss
     public override Task<bool> AnyAsync(Expression<Func<PermissionGrant, bool>> predicate, CancellationToken cancellationToken = default) => Task.FromResult(Snapshot(cancellationToken).Any(predicate.Compile()));
     public override Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(_grants.ContainsKey(id));
 
-    public Task<List<PermissionGrant>> GetListByProviderAsync(PermissionGrantProviderType providerType, string providerKey, CancellationToken cancellationToken = default)
-        => Task.FromResult(Snapshot(cancellationToken).Where(grant => grant.ProviderType == providerType && string.Equals(grant.ProviderKey, providerKey, StringComparison.Ordinal)).OrderBy(grant => grant.PermissionName, StringComparer.OrdinalIgnoreCase).ToList());
+    public Task<List<PermissionGrant>> GetListBySubjectAsync(SubjectRef subject, CancellationToken cancellationToken = default)
+    {
+        var providerKey = subject.CanonicalKey;
+        return Task.FromResult(Snapshot(cancellationToken)
+            .Where(grant => grant.ProviderType == subject.Kind &&
+                            string.Equals(grant.ProviderKey, providerKey, StringComparison.Ordinal) &&
+                            IsCanonicalRow(grant))
+            .OrderBy(grant => grant.PermissionName, StringComparer.Ordinal)
+            .ToList());
+    }
 
-    public Task<PermissionGrant?> FindAsync(string permissionName, PermissionGrantProviderType providerType, string providerKey, PermissionGrantScope scope, string? tenantId, CancellationToken cancellationToken = default)
-        => Task.FromResult(Snapshot(cancellationToken).FirstOrDefault(grant => string.Equals(grant.PermissionName, permissionName, StringComparison.OrdinalIgnoreCase)
-            && grant.ProviderType == providerType && string.Equals(grant.ProviderKey, providerKey, StringComparison.Ordinal)
-            && grant.Scope == scope && string.Equals(grant.TenantId, tenantId, StringComparison.OrdinalIgnoreCase)));
+    public Task<PermissionGrant?> FindAsync(
+        PermissionName permissionName,
+        SubjectRef subject,
+        PermissionGrantScope scope,
+        TenantId? tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        var canonicalPermissionName = permissionName.RequireValue();
+        var providerKey = subject.CanonicalKey;
+        var canonicalTenantId = scope == PermissionGrantScope.Global ? null : tenantId?.Value;
+        return Task.FromResult(Snapshot(cancellationToken).FirstOrDefault(grant =>
+            string.Equals(grant.PermissionName, canonicalPermissionName, StringComparison.Ordinal) &&
+            grant.ProviderType == subject.Kind &&
+            string.Equals(grant.ProviderKey, providerKey, StringComparison.Ordinal) &&
+            grant.Scope == scope &&
+            (canonicalTenantId is null
+                ? string.IsNullOrEmpty(grant.TenantId)
+                : string.Equals(grant.TenantId, canonicalTenantId, StringComparison.Ordinal)) &&
+            IsCanonicalRow(grant)));
+    }
 
-    public Task<List<PermissionGrant>> GetListByTenantIdAsync(string tenantId, CancellationToken cancellationToken = default)
-        => Task.FromResult(Snapshot(cancellationToken).Where(grant => string.Equals(grant.TenantId, tenantId, StringComparison.OrdinalIgnoreCase)).OrderBy(grant => grant.PermissionName, StringComparer.OrdinalIgnoreCase).ToList());
+    public Task<List<PermissionGrant>> GetListByTenantIdAsync(TenantId tenantId, CancellationToken cancellationToken = default)
+    {
+        var canonicalTenantId = tenantId.RequireValue();
+        return Task.FromResult(Snapshot(cancellationToken)
+            .Where(grant => string.Equals(grant.TenantId, canonicalTenantId, StringComparison.Ordinal) &&
+                            IsCanonicalRow(grant))
+            .OrderBy(grant => grant.PermissionName, StringComparer.Ordinal)
+            .ToList());
+    }
+
+    private static bool IsCanonicalRow(PermissionGrant grant)
+        => PermissionGrantCanonicality.IsCanonical(
+            grant.ProviderType,
+            grant.ProviderKey,
+            grant.PermissionName,
+            grant.Scope,
+            grant.TenantId);
 
     private List<PermissionGrant> Snapshot(CancellationToken cancellationToken)
     {

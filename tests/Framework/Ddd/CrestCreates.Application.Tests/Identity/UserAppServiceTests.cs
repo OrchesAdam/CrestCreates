@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using CrestCreates.Application.Contracts.DTOs.Identity;
 using CrestCreates.Application.Identity;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Security.Abstractions;
 using CrestCreates.Domain.Features;
 using CrestCreates.Domain.Permission;
@@ -46,7 +47,7 @@ public class UserAppServiceTests
         _currentUserMock.SetupGet(currentUser => currentUser.Id).Returns("99999999-9999-9999-9999-999999999999");
         _currentUserMock.SetupGet(currentUser => currentUser.IsSuperAdmin).Returns(false);
         _permissionCheckerMock
-            .Setup(checker => checker.CheckAsync(It.IsAny<string>()))
+            .Setup(checker => checker.CheckAsync(It.IsAny<PermissionName>()))
             .Returns(Task.CompletedTask);
         _featureCheckerMock = new Mock<IFeatureChecker>();
         _featureCheckerMock

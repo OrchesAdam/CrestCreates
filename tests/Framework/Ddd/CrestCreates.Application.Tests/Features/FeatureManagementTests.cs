@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using CrestCreates.Application.Features;
 using CrestCreates.AuditLogging.Context;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Caching;
 using CrestCreates.Caching.Abstractions;
 using CrestCreates.Domain.Features;
@@ -292,7 +293,7 @@ public class FeatureManagementTests
         currentTenant.SetupGet(x => x.Tenant).Returns(tenantInfo.Object);
 
         var permissionChecker = new Mock<IPermissionChecker>();
-        permissionChecker.Setup(x => x.IsGrantedAsync(It.IsAny<string>())).ReturnsAsync(true);
+        permissionChecker.Setup(x => x.IsGrantedAsync(It.IsAny<PermissionName>())).ReturnsAsync(true);
 
         var appService = new FeatureAppService(
             _featureManager,

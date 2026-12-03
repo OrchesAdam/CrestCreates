@@ -16,6 +16,7 @@ using CrestCreates.Accountability.InMemory;
 using CrestCreates.Agent.Memory.Accountability.Bootstrap;
 using CrestCreates.Agent.Memory.Accountability;
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Capability;
 using CrestCreates.Metadata;
 using CrestCreates.Metadata.Abstractions;
@@ -286,7 +287,7 @@ internal sealed class FixtureCurrentUser : ICurrentUser
 }
 internal sealed class FixturePermissionChecker : IPermissionChecker
 {
-    public Task<bool> IsGrantedAsync(string permissionName) => Task.FromResult(true); public Task<bool> IsGrantedAsync(System.Security.Claims.ClaimsPrincipal principal, string permissionName) => Task.FromResult(true);
-    public Task<MultiplePermissionGrantResult> IsGrantedAsync(string[] permissionNames) => Task.FromResult(new MultiplePermissionGrantResult(permissionNames.ToDictionary(name => name, _ => true, StringComparer.Ordinal)));
-    public Task<MultiplePermissionGrantResult> IsGrantedAsync(System.Security.Claims.ClaimsPrincipal principal, string[] permissionNames) => IsGrantedAsync(permissionNames); public Task CheckAsync(string permissionName) => Task.CompletedTask;
+    public Task<bool> IsGrantedAsync(PermissionName permissionName) => Task.FromResult(true);
+    public Task<MultiplePermissionGrantResult> IsGrantedAsync(IReadOnlyCollection<PermissionName> permissionNames) => Task.FromResult(new MultiplePermissionGrantResult(permissionNames.ToDictionary(name => name, _ => true)));
+    public Task CheckAsync(PermissionName permissionName) => Task.CompletedTask;
 }

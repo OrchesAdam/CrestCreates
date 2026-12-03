@@ -54,4 +54,10 @@ internal sealed class CapabilityContractSpec
 
     [AgentDraftUnsupported(Reason = "Permissions is an authorization collection managed through the permission management system, not draft editing.")]
     public IReadOnlyList<string> Permissions { get; init; } = [];
+
+    [AgentDraftUnsupported(Reason = "ContextRequirement is an execution admission contract declared on the source capability and projected by the generator, not draft editing.")]
+    public CapabilityContextRequirement ContextRequirement { get; init; }
+
+    [AgentDraftUnsupported(Reason = "IdentityRequirement is an execution admission contract declared on the source capability and projected by the generator, not draft editing.")]
+    public CapabilityIdentityRequirement IdentityRequirement { get; init; }
 }
