@@ -106,6 +106,11 @@ public class EntityFrameworkCoreModule : ModuleBase
                 DirectoryDatabaseContext(serviceProvider),
                 serviceProvider.GetRequiredService<CrestCreates.MultiTenancy.Abstract.ICurrentTenant>(),
                 serviceProvider.GetRequiredService<CrestCreates.Domain.DataFilter.DataFilterState>())));
+        services.Replace(ServiceDescriptor.Scoped<IResourceAclRepository>(serviceProvider =>
+            new ResourceAclRepository(
+                DirectoryDatabaseContext(serviceProvider),
+                serviceProvider.GetRequiredService<CrestCreates.MultiTenancy.Abstract.ICurrentTenant>(),
+                serviceProvider.GetRequiredService<CrestCreates.Domain.DataFilter.DataFilterState>())));
         services.Replace(ServiceDescriptor.Scoped<IUserRepository>(serviceProvider =>
             new UserRepository(
                 DirectoryDatabaseContext(serviceProvider),

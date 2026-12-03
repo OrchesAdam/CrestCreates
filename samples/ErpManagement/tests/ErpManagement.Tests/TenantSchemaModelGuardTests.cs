@@ -31,6 +31,7 @@ public class TenantSchemaModelGuardTests
             "Roles",
             "UserRoles",
             "PermissionGrants",
+            "ResourceAclEntries",
             "RefreshTokens",
             "IdentitySecurityLogs",
             "Tenants",

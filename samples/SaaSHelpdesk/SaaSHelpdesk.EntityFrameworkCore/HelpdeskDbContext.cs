@@ -56,10 +56,10 @@ public class HelpdeskDbContext : HelpdeskBusinessDbContext, ILegacyDatabaseMigra
         }
 
         var requiredColumns = dbContext.Model.GetEntityTypes()
-            .Where(entity => entity.GetTableName() is not null)
+            .Where(entity => entity.GetTableName() is not null && entity.GetTableName() != "ResourceAclEntries")
             .SelectMany(entity => entity.GetProperties().Select(property =>
                 (entity.GetTableName()!, property.GetColumnName(StoreObjectIdentifier.Table(entity.GetTableName()!, entity.GetSchema()))!)))
-            // 后置迁移新增的列不参与初始基线完整度判定，其存在性逐迁移单独 stamp。
+            // 后置迁移新增的列/表不参与初始基线完整度判定，其存在性逐迁移单独 stamp。
             .Where(column => column.Item1 != "Tenants" || column.Item2 != "DatabaseTargetKey")
             .Where(column => column.Item1 != "PermissionGrants" || column.Item2 != "ExpiresAt")
             .ToArray();
@@ -93,7 +93,7 @@ public class HelpdeskDbContext : HelpdeskBusinessDbContext, ILegacyDatabaseMigra
         }
 
         var requiredUniqueIndexes = dbContext.Model.GetEntityTypes()
-            .Where(entity => entity.GetTableName() is not null)
+            .Where(entity => entity.GetTableName() is not null && entity.GetTableName() != "ResourceAclEntries")
             .SelectMany(entity => entity.GetIndexes()
                 .Where(index => index.IsUnique)
                 .Where(index => entity.GetTableName() != "Tenants" ||
@@ -164,12 +164,12 @@ public class HelpdeskDbContext : HelpdeskBusinessDbContext, ILegacyDatabaseMigra
         }
 
         var requiredPrimaryKeys = dbContext.Model.GetEntityTypes()
-            .Where(entity => entity.GetTableName() is not null)
+            .Where(entity => entity.GetTableName() is not null && entity.GetTableName() != "ResourceAclEntries")
             .Select(entity => (entity.GetTableName()!, entity.FindPrimaryKey()!.GetName()!))
             .Distinct()
             .ToArray();
         var requiredForeignKeys = dbContext.Model.GetEntityTypes()
-            .Where(entity => entity.GetTableName() is not null)
+            .Where(entity => entity.GetTableName() is not null && entity.GetTableName() != "ResourceAclEntries")
             .SelectMany(entity => entity.GetForeignKeys())
             .Select(foreignKey => $"{foreignKey.DeclaringEntityType.GetTableName()}|{foreignKey.GetConstraintName()}")
             .Distinct()
@@ -242,6 +242,7 @@ public class HelpdeskDbContext : HelpdeskBusinessDbContext, ILegacyDatabaseMigra
 
         var hasExpiresAtColumn = actualColumns.Contains(("PermissionGrants", "ExpiresAt"));
         var hasLegacyPermissionsTable = actualColumns.Any(column => column.Table == "Permissions");
+        var hasResourceAclTable = actualColumns.Any(column => column.Table == "ResourceAclEntries");
 
         if (initialTablesComplete && !await HasAppliedMigrationAsync(connection, transaction, cancellationToken))
         {
@@ -270,6 +271,11 @@ public class HelpdeskDbContext : HelpdeskBusinessDbContext, ILegacyDatabaseMigra
             if (!hasLegacyPermissionsTable)
             {
                 stampedMigrations.Add("20261202081002_RemoveLegacyPermissionsTable");
+            }
+
+            if (hasResourceAclTable)
+            {
+                stampedMigrations.Add("20261203041102_AddResourceAclEntries");
             }
 
             command.CommandText = """
@@ -317,6 +323,7 @@ public class HelpdeskDbContext : HelpdeskBusinessDbContext, ILegacyDatabaseMigra
 
     // Host directory DbSets: identity, authorization, tenant directory and initialization records.
     public DbSet<PermissionGrant> PermissionGrants { get; set; } = null!;
+    public DbSet<ResourceAclEntry> ResourceAclEntries { get; set; } = null!;
     public DbSet<User> Users { get; set; } = null!;
     public DbSet<Role> Roles { get; set; } = null!;
     public DbSet<UserRole> UserRoles { get; set; } = null!;
@@ -335,6 +342,29 @@ public class HelpdeskDbContext : HelpdeskBusinessDbContext, ILegacyDatabaseMigra
             entity.Property<string>("DatabaseTargetKey").HasMaxLength(1024);
             entity.HasIndex("DatabaseTargetKey").IsUnique()
                 .HasFilter("\"DatabaseTargetKey\" IS NOT NULL");
+        });
+
+        modelBuilder.Entity<ResourceAclEntry>(entity =>
+        {
+            entity.ToTable("ResourceAclEntries");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.TenantId).IsRequired().HasMaxLength(64);
+            entity.Property(e => e.ResourceType).IsRequired().HasMaxLength(256);
+            entity.Property(e => e.ResourceId).IsRequired().HasMaxLength(256);
+            entity.Property(e => e.PermissionName).IsRequired().HasMaxLength(256);
+            entity.Property(e => e.SubjectKind).HasConversion<int>().IsRequired();
+            entity.Property(e => e.SubjectKey).IsRequired().HasMaxLength(128);
+            entity.Property(e => e.Effect).HasConversion<int>().IsRequired();
+            entity.HasIndex(e => new
+            {
+                e.TenantId,
+                e.ResourceType,
+                e.ResourceId,
+                e.PermissionName,
+                e.SubjectKind,
+                e.SubjectKey
+            }).IsUnique();
         });
 
         modelBuilder.Entity<TenantInitializationRecord>(entity =>

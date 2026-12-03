@@ -52,6 +52,7 @@ namespace CrestCreates.Data.EFCore.Modules
             services.AddScoped(typeof(ICrestRepositoryBase<,>), typeof(EfCoreRepository<,>));
 
             services.AddScoped<IPermissionGrantRepository, PermissionGrantRepository>();
+            services.AddScoped<IResourceAclRepository, ResourceAclRepository>();
             services.AddScoped<IRoleRepository, RoleRepository>();
             services.AddScoped<ITenantRepository, TenantRepository>();
             services.AddScoped<IUserRepository, UserRepository>();

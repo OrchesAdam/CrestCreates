@@ -103,6 +103,50 @@ public class ResourceAuthorizationArchitectureTests
             + string.Join(", ", mutators));
     }
 
+    [Fact]
+    public void RES05_ResourceAclStore_HasASingleConsumptionPoint()
+    {
+        var allowed = new[]
+        {
+            "src/Framework/Infrastructure/CrestCreates.Authorization.Abstractions/IResourceAclStore.cs",
+            "src/Framework/Infrastructure/CrestCreates.Authorization/ResourceAclStore.cs",
+            "src/Framework/Infrastructure/CrestCreates.Authorization/AuthorizationServiceCollectionExtensions.cs",
+            "src/Framework/Infrastructure/CrestCreates.Authorization/ResourceAuthorizationService.cs"
+        };
+
+        var actual = s_sources.Value
+            .Where(source => source.Text.Contains("IResourceAclStore", StringComparison.Ordinal))
+            .Select(source => source.Relative)
+            .OrderBy(relative => relative, StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(allowed.OrderBy(relative => relative, StringComparer.Ordinal), actual);
+    }
+
+    [Fact]
+    public void RES06_ResourceAclRepository_ConsumersStayOnTheWhitelist()
+    {
+        var allowed = new[]
+        {
+            "src/Framework/Ddd/CrestCreates.Domain/Repositories/Permission/IResourceAclRepository.cs",
+            "src/Framework/Infrastructure/CrestCreates.Authorization/ResourceAclStore.cs",
+            "src/Framework/Infrastructure/CrestCreates.Authorization/ResourceAclManager.cs",
+            "src/Persistence/CrestCreates.Data.EFCore/Repositories/ResourceAclRepository.cs",
+            "src/Persistence/CrestCreates.Data.EFCore/Modules/EfCoreOrmModule.cs",
+            "src/Platform/CrestCreates.Web/CrestCreatesWebApplicationExtensions.cs",
+            "samples/ErpManagement/ErpManagement.EntityFrameworkCore/Modules/EntityFrameworkCoreModule.cs",
+            "samples/SaaSHelpdesk/SaaSHelpdesk.EntityFrameworkCore/Modules/EntityFrameworkCoreModule.cs"
+        };
+
+        var actual = s_sources.Value
+            .Where(source => source.Text.Contains("IResourceAclRepository", StringComparison.Ordinal))
+            .Select(source => source.Relative)
+            .OrderBy(relative => relative, StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(allowed.OrderBy(relative => relative, StringComparer.Ordinal), actual);
+    }
+
     private static IReadOnlyList<(string Relative, string Text)> LoadActiveProductionSources()
     {
         var root = TenantIdentityArchitectureTests.FindRepositoryRoot();

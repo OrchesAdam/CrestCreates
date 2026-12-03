@@ -24,6 +24,7 @@ public class ResourceAuthorizationServiceTests
     private readonly StubFrameAccessor _frameAccessor = new();
     private readonly RecordingDecisionSink _decisionSink = new();
     private readonly StubOwnerProvider _ownerProvider = new();
+    private readonly StubAclStore _aclStore = new();
 
     [Fact]
     public async Task AuthorizeAsync_TenantMode_WhenPermissionGranted_Allows()
@@ -199,7 +200,7 @@ public class ResourceAuthorizationServiceTests
     }
 
     [Fact]
-    public async Task AuthorizeAsync_AclMode_DeniesFailClosedUntilStoreLands()
+    public async Task AuthorizeAsync_AclMode_WithoutEntries_DeniesByAcl()
     {
         var service = CreateService(context =>
             context.AddResource(AssetType, ResourceDataScopeMode.Acl));
@@ -209,6 +210,198 @@ public class ResourceAuthorizationServiceTests
 
         result.IsAllowed.Should().BeFalse();
         result.Code.Should().Be(ResourceAuthorizationDecisionCode.DeniedByAcl);
+        var query = _aclStore.Calls.Should().ContainSingle().Subject;
+        query.Tenant.Should().Be(Tenant);
+        query.Type.Should().Be(AssetType);
+        query.Ids.Should().Equal(ResourceId.FromCanonical("asset-1"));
+    }
+
+    [Fact]
+    public async Task AuthorizeAsync_AclMode_WithUserAllowEntry_Allows()
+    {
+        var service = CreateService(context =>
+            context.AddResource(AssetType, ResourceDataScopeMode.Acl));
+        _frameAccessor.Frame = CreateTenantFrame(permissions: [CompleteMaintenance]);
+        _aclStore.Add(Asset("asset-1"), SubjectRef.ForUser("user-1"), ResourceAclEffect.Allow);
+
+        var result = await service.AuthorizeAsync(Request(CompleteMaintenance, Tenant, Asset("asset-1")));
+
+        result.IsAllowed.Should().BeTrue();
+        result.Code.Should().Be(ResourceAuthorizationDecisionCode.Allowed);
+    }
+
+    [Fact]
+    public async Task AuthorizeAsync_AclMode_WithUserDenyEntry_DeniesEvenWhenAllowRowsExistFirst()
+    {
+        var service = CreateService(context =>
+            context.AddResource(AssetType, ResourceDataScopeMode.Acl));
+        _frameAccessor.Frame = CreateTenantFrame(permissions: [CompleteMaintenance]);
+        var user = SubjectRef.ForUser("user-1");
+        _aclStore.Add(Asset("asset-1"), user, ResourceAclEffect.Allow);
+        _aclStore.Add(Asset("asset-1"), user, ResourceAclEffect.Deny);
+
+        var result = await service.AuthorizeAsync(Request(CompleteMaintenance, Tenant, Asset("asset-1")));
+
+        result.IsAllowed.Should().BeFalse("a matching user deny beats any allow row regardless of order");
+        result.Code.Should().Be(ResourceAuthorizationDecisionCode.DeniedByAcl);
+    }
+
+    [Fact]
+    public async Task AuthorizeAsync_AclMode_WithRoleAllowEntry_AllowsWhenFrameCarriesTheRole()
+    {
+        var roleId = new RoleId(Guid.NewGuid());
+        var service = CreateService(context =>
+            context.AddResource(AssetType, ResourceDataScopeMode.Acl));
+        _frameAccessor.Frame = CreateTenantFrame(permissions: [CompleteMaintenance], roleIds: [roleId]);
+        _aclStore.Add(Asset("asset-1"), SubjectRef.ForRole(roleId), ResourceAclEffect.Allow);
+
+        var result = await service.AuthorizeAsync(Request(CompleteMaintenance, Tenant, Asset("asset-1")));
+
+        result.IsAllowed.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AuthorizeAsync_AclMode_WithProviderRoleAllowEntry_AllowsWhenFrameCarriesTheKey()
+    {
+        var providerRole = new ProviderRoleKey("github", "maintainers");
+        var service = CreateService(context =>
+            context.AddResource(AssetType, ResourceDataScopeMode.Acl));
+        _frameAccessor.Frame = CreateTenantFrame(
+            permissions: [CompleteMaintenance], providerRoleKeys: [providerRole]);
+        _aclStore.Add(Asset("asset-1"), SubjectRef.ForProviderRole(providerRole), ResourceAclEffect.Allow);
+
+        var result = await service.AuthorizeAsync(Request(CompleteMaintenance, Tenant, Asset("asset-1")));
+
+        result.IsAllowed.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AuthorizeAsync_AclMode_WithRoleAllowEntryForAnotherRole_Denies()
+    {
+        var service = CreateService(context =>
+            context.AddResource(AssetType, ResourceDataScopeMode.Acl));
+        _frameAccessor.Frame = CreateTenantFrame(
+            permissions: [CompleteMaintenance], roleIds: [new RoleId(Guid.NewGuid())]);
+        _aclStore.Add(
+            Asset("asset-1"), SubjectRef.ForRole(new RoleId(Guid.NewGuid())), ResourceAclEffect.Allow);
+
+        var result = await service.AuthorizeAsync(Request(CompleteMaintenance, Tenant, Asset("asset-1")));
+
+        result.IsAllowed.Should().BeFalse();
+        result.Code.Should().Be(ResourceAuthorizationDecisionCode.DeniedByAcl);
+    }
+
+    [Fact]
+    public async Task AuthorizeAsync_AclMode_WithHostContext_DeniesWithoutStoreCall()
+    {
+        var service = CreateService(context =>
+            context.AddResource(AssetType, ResourceDataScopeMode.Acl));
+        _frameAccessor.Frame = CreateHostFrame(permissions: [CompleteMaintenance]);
+
+        var result = await service.AuthorizeAsync(
+            Request(CompleteMaintenance, tenantId: null, Asset("asset-1")));
+
+        result.IsAllowed.Should().BeFalse("ACL rows are tenant truth; a host context has no rows");
+        result.Code.Should().Be(ResourceAuthorizationDecisionCode.DeniedByAcl);
+        _aclStore.Calls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AuthorizeAsync_AclMode_WhenStoreFails_PropagatesNeverAllows()
+    {
+        _aclStore.Failure = new InvalidOperationException("acl store unavailable");
+        var service = CreateService(context =>
+            context.AddResource(AssetType, ResourceDataScopeMode.Acl));
+        _frameAccessor.Frame = CreateTenantFrame(permissions: [CompleteMaintenance]);
+
+        var authorize = () => service.AuthorizeAsync(Request(CompleteMaintenance, Tenant, Asset("asset-1")));
+
+        await authorize.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*acl store unavailable*");
+    }
+
+    [Fact]
+    public async Task AuthorizeManyAsync_AclMode_PrefetchesOncePerResourceTypeAndDeniesMissingKeys()
+    {
+        var service = CreateService(context =>
+        {
+            context.AddResource(AssetType, ResourceDataScopeMode.Acl);
+            context.AddResource(WorkOrderType, ResourceDataScopeMode.Acl);
+        });
+        _frameAccessor.Frame = CreateTenantFrame(permissions: [CompleteMaintenance]);
+        var user = SubjectRef.ForUser("user-1");
+        _aclStore.Add(Asset("asset-1"), user, ResourceAclEffect.Allow);
+        _aclStore.Add(WorkOrder("work-order-1"), user, ResourceAclEffect.Allow);
+        var resources = new[]
+        {
+            Asset("asset-1"),
+            Asset("asset-2"),
+            WorkOrder("work-order-1")
+        };
+
+        var results = await service.AuthorizeManyAsync(
+            new ResourceAuthorizationBatchRequest(CompleteMaintenance, Tenant, resources));
+
+        results.Select(result => result.Code).Should().Equal(
+            ResourceAuthorizationDecisionCode.Allowed,
+            ResourceAuthorizationDecisionCode.DeniedByAcl,
+            ResourceAuthorizationDecisionCode.Allowed);
+        _aclStore.Calls.Should().HaveCount(2, "one store query per resource-type group");
+        _aclStore.Calls.Select(call => call.Type).Should().BeEquivalentTo(new[] { AssetType, WorkOrderType });
+        _aclStore.Calls.Single(call => call.Type == AssetType).Ids
+            .Should().BeEquivalentTo(new[] { ResourceId.FromCanonical("asset-1"), ResourceId.FromCanonical("asset-2") });
+    }
+
+    [Fact]
+    public async Task AuthorizeManyAsync_AclMode_PrefetchKeysAreResourceRefsSoIdsNeverCrossTypes()
+    {
+        var service = CreateService(context =>
+        {
+            context.AddResource(AssetType, ResourceDataScopeMode.Acl);
+            context.AddResource(WorkOrderType, ResourceDataScopeMode.Acl);
+        });
+        _frameAccessor.Frame = CreateTenantFrame(permissions: [CompleteMaintenance]);
+        _aclStore.Add(Asset("shared"), SubjectRef.ForUser("user-1"), ResourceAclEffect.Allow);
+        var resources = new[] { Asset("shared"), WorkOrder("shared") };
+
+        var results = await service.AuthorizeManyAsync(
+            new ResourceAuthorizationBatchRequest(CompleteMaintenance, Tenant, resources));
+
+        results.Select(result => result.Code).Should().Equal(
+            ResourceAuthorizationDecisionCode.Allowed,
+            ResourceAuthorizationDecisionCode.DeniedByAcl);
+        _aclStore.Calls.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task AuthorizeManyAsync_AclMode_WhenStoreFails_Propagates()
+    {
+        _aclStore.Failure = new InvalidOperationException("acl store unavailable");
+        var service = CreateService(context =>
+            context.AddResource(AssetType, ResourceDataScopeMode.Acl));
+        _frameAccessor.Frame = CreateTenantFrame(permissions: [CompleteMaintenance]);
+
+        var authorize = () => service.AuthorizeManyAsync(
+            new ResourceAuthorizationBatchRequest(CompleteMaintenance, Tenant, new[] { Asset("asset-1") }));
+
+        await authorize.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*acl store unavailable*");
+    }
+
+    [Fact]
+    public async Task AuthorizeManyAsync_AclMode_PrefetchIsSkippedWhenTheFrameLacksTheActionPermission()
+    {
+        var service = CreateService(context =>
+            context.AddResource(AssetType, ResourceDataScopeMode.Acl));
+        _frameAccessor.Frame = CreateTenantFrame();
+        _aclStore.Add(Asset("asset-1"), SubjectRef.ForUser("user-1"), ResourceAclEffect.Allow);
+
+        var results = await service.AuthorizeManyAsync(
+            new ResourceAuthorizationBatchRequest(CompleteMaintenance, Tenant, new[] { Asset("asset-1") }));
+
+        results.Should().ContainSingle()
+            .Which.Code.Should().Be(ResourceAuthorizationDecisionCode.DeniedPermission);
+        _aclStore.Calls.Should().BeEmpty("the L1 permission gate runs before any ACL lookup");
     }
 
     [Fact]
@@ -327,6 +520,7 @@ public class ResourceAuthorizationServiceTests
             _frameAccessor,
             registry,
             serviceProvider,
+            _aclStore,
             _decisionSink,
             TimeProvider.System,
             NullLogger<CrestCreates.Authorization.ResourceAuthorizationService>.Instance);
@@ -346,7 +540,9 @@ public class ResourceAuthorizationServiceTests
 
     private static ExecutionFrame CreateTenantFrame(
         bool isSuperAdmin = false,
-        PermissionName[]? permissions = null)
+        PermissionName[]? permissions = null,
+        RoleId[]? roleIds = null,
+        ProviderRoleKey[]? providerRoleKeys = null)
         => new(
             isAuthenticated: true,
             isSuperAdmin: isSuperAdmin,
@@ -355,8 +551,8 @@ public class ResourceAuthorizationServiceTests
             subjectTenantId: Tenant,
             authenticationProvider: null,
             roleNames: Array.Empty<string>(),
-            roleIds: Array.Empty<RoleId>(),
-            providerRoleKeys: Array.Empty<ProviderRoleKey>(),
+            roleIds: roleIds ?? Array.Empty<RoleId>(),
+            providerRoleKeys: providerRoleKeys ?? Array.Empty<ProviderRoleKey>(),
             permissions: permissions ?? Array.Empty<PermissionName>());
 
     private static ExecutionFrame CreateHostFrame(PermissionName[]? permissions = null)
@@ -397,6 +593,51 @@ public class ResourceAuthorizationServiceTests
             }
 
             return Task.FromResult(Owner);
+        }
+    }
+
+    private sealed class StubAclStore : IResourceAclStore
+    {
+        public List<(TenantId Tenant, ResourceAclRecord Record)> Rows { get; } = new();
+
+        public List<(TenantId Tenant, ResourceTypeRef Type, IReadOnlyCollection<ResourceId> Ids, PermissionName Permission)> Calls
+        {
+            get;
+        } = new();
+
+        public Exception? Failure { get; set; }
+
+        public void Add(
+            ResourceRef resource,
+            SubjectRef subject,
+            ResourceAclEffect effect,
+            PermissionName? permission = null,
+            TenantId? tenant = null)
+            => Rows.Add((
+                tenant ?? Tenant,
+                new ResourceAclRecord(resource, permission ?? CompleteMaintenance, subject, effect)));
+
+        public Task<IReadOnlyList<ResourceAclRecord>> GetEntriesAsync(
+            TenantId tenantId,
+            ResourceTypeRef resourceType,
+            IReadOnlyCollection<ResourceId> resourceIds,
+            PermissionName permissionName,
+            CancellationToken cancellationToken = default)
+        {
+            if (Failure is not null)
+            {
+                throw Failure;
+            }
+
+            Calls.Add((tenantId, resourceType, resourceIds, permissionName));
+            IReadOnlyList<ResourceAclRecord> entries = Rows
+                .Where(row => row.Tenant == tenantId &&
+                              row.Record.Resource.Type == resourceType &&
+                              resourceIds.Contains(row.Record.Resource.Id) &&
+                              row.Record.PermissionName == permissionName)
+                .Select(row => row.Record)
+                .ToList();
+            return Task.FromResult(entries);
         }
     }
 

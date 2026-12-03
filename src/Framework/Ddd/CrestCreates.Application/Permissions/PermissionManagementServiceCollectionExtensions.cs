@@ -11,6 +11,7 @@ public static class PermissionManagementServiceCollectionExtensions
     {
         services.TryAddScoped<IPermissionGrantAppService, PermissionGrantAppService>();
         services.TryAddScoped<IPermissionCatalogAppService, PermissionCatalogAppService>();
+        services.TryAddScoped<IResourceAclAppService, ResourceAclAppService>();
         services.TryAddEnumerable(
             ServiceDescriptor.Transient<IPermissionDefinitionProvider, PermissionManagementPermissionDefinitionProvider>());
         return services;

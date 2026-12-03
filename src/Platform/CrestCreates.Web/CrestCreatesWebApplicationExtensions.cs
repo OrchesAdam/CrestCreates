@@ -157,6 +157,7 @@ public static class CrestCreatesWebApplicationExtensions
         services.AddTenantManagementCore();
         services.AddSettingManagementEfCore();
         services.AddScoped<IPermissionGrantRepository, PermissionGrantRepository>();
+        services.AddScoped<IResourceAclRepository, ResourceAclRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddScoped<IUserRepository, UserRepository>();

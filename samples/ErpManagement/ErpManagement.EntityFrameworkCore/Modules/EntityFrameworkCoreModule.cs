@@ -75,6 +75,11 @@ public class EntityFrameworkCoreModule : ModuleBase
                 DirectoryDatabaseContext(serviceProvider),
                 serviceProvider.GetRequiredService<ICurrentTenant>(),
                 serviceProvider.GetRequiredService<DataFilterState>())));
+        services.Replace(ServiceDescriptor.Scoped<IResourceAclRepository>(serviceProvider =>
+            new ResourceAclRepository(
+                DirectoryDatabaseContext(serviceProvider),
+                serviceProvider.GetRequiredService<ICurrentTenant>(),
+                serviceProvider.GetRequiredService<DataFilterState>())));
         services.Replace(ServiceDescriptor.Scoped<IUserRepository>(serviceProvider =>
             new UserRepository(
                 DirectoryDatabaseContext(serviceProvider),

@@ -31,6 +31,9 @@ public static class AuthorizationServiceCollectionExtensions
         services.TryAddScoped<IPermissionGrantPurgeService, PermissionGrantPurgeService>();
         services.TryAddSingleton<IPermissionGrantAuditSink, NullPermissionGrantAuditSink>();
         services.TryAddSingleton<IPermissionDecisionAuditSink, NullPermissionDecisionAuditSink>();
+        services.TryAddSingleton<IResourceAclAuditSink, NullResourceAclAuditSink>();
+        services.TryAddScoped<IResourceAclStore, ResourceAclStore>();
+        services.TryAddScoped<IResourceAclManager, ResourceAclManager>();
         services.TryAddSingleton<ResourceAuthorizationRegistry>();
         services.TryAddScoped<IResourceAuthorizationService, ResourceAuthorizationService>();
 

@@ -17,7 +17,24 @@ public static class ExternalTestServices
                 $"{variable} is required: point it at a long-lived {service} test instance. " +
                 "Per-run Testcontainers startup has been removed; provision services via " +
                 "infra/docker-compose.test-services.yml (see infra/README.md).");
-        return value;
+
+        // Suites churn one pool per test schema and the Npgsql default keeps freed sessions idle
+        // for 300s; a full run accumulates past the server's max_connections and every later
+        // fixture init is rejected. Prune idle sessions quickly instead. Only keyword/value
+        // PostgreSQL strings are rewritten here: AMQP URLs and Redis endpoints share this entry
+        // point and must pass through untouched.
+        try
+        {
+            return new NpgsqlConnectionStringBuilder(value)
+            {
+                ConnectionIdleLifetime = 10,
+                ConnectionPruningInterval = 2,
+            }.ConnectionString;
+        }
+        catch (ArgumentException)
+        {
+            return value;
+        }
     }
 
     public static string RequiredContainerName(string variable, string service)

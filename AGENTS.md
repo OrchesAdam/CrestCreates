@@ -459,7 +459,7 @@ TestBase
   门禁全通过（含 §11 指定的 CapabilityEndpoint 13/13；AssetManagement 3/3 与 Procurement 9/9 本轮在
   10.0.114 补验）。诚实边界：仅 linux-x64；B5 未新增原生门禁、不扩大任何 NativeAOT 声明。
   实施细节见 spec §19。
-- vNext 权限内核 R1 资源授权契约 + 冻结注册表 + 默认评估器（本地完成、未提交，2026-12-03）：
+- vNext 权限内核 R1 资源授权契约 + 冻结注册表 + 默认评估器（已提交 `72d22769`，2026-12-03）：
   `ResourceRef`（`Domain.Shared.Permissions`）、`ResourceDataScopeMode`（`Tenant`/`Owner`/`Acl`/`Policy` 一次
   定型）、闭合决策码表（`Allowed`…`PolicyError`，数值 0–9 回归钉死）、`ResourceAuthorizationRequest`/
   `BatchRequest`/`Result`、`IResourceAuthorizationService`（单条 + 批量索引对齐）、`IResourceOwnerProvider`
@@ -475,9 +475,36 @@ TestBase
   构建 0 错误，Application **394/394**、DependencyBoundaries **317/317**、Capability **189/189**、
   DynamicApi **179/179**、SaaSHelpdesk **329/329**、IntegrationTests **101/101**（排除 HealthConnectivity）、
   Asset E2E **148+2 skip**、AssetManagement **29/29**、ErpManagement **11/11**。诚实边界：R1 未进入原生
-  执行链、不新增 NativeAOT 覆盖（AOT 兼容性仅为设计约束，未验证）；`Acl`/`Policy` 模式只有契约与固定
-  拒绝，R2（ACL 存储/管理面/`DeleteForResourceAsync`）与 R3（策略 + `PolicyError` + 原生覆盖声明）未开始；
-  业务 Handler 接入不在 R1。实施细节见 spec §20。
+  执行链、不新增 NativeAOT 覆盖（AOT 兼容性仅为设计约束，未验证）；`Acl`/`Policy` 模式在 R1 只有契约与固定
+  拒绝（ACL 已由 R2 落地，见下一条；R3 未开始）；业务 Handler 接入不在 R1。实施细节见 spec §20。
+- vNext 权限内核 R2 ACL 存储 + 管理面 + Acl 模式评估（本地完成、未提交，2026-12-03）：`ResourceAclEffect`
+  （Allow=1/Deny=2，0 未定义）、`ResourceAclRecord`（结构守卫：身份非空、效果已定义、**Deny 仅 User**）、
+  `ResourceAclEntry : Entity<Guid>` + `IResourceAclRepository`/EF 实现、`ResourceAclEntries` 表落宿主目录库
+  （`CrestCreatesDbContext` 六列唯一索引；Helpdesk/ERP 宿主 DbContext + `AddResourceAclEntries` 迁移；租户 schema
+  模型守卫禁止该表）；`ResourceAclCanonicality` 统一行可见性（全身份列规范拼写才可评估/列举/撤销，非 User Deny
+  行不可见；`DeleteForResourceAsync` 按 tenant/resource 身份列清理）。`IResourceAclManager` 为唯一写路径（绑定
+  租户=目标租户、宿主上下文拒绝、超管不例外；权限名须在冻结目录；幂等 upsert；`ResourceAclAuditEvent` 经
+  `IResourceAclAuditSink` 默认 Null）。Acl 分支评估：帧无租户 → `DeniedByAcl`；匹配 User Deny 立即拒绝、任一
+  Allow → Allowed、否则拒绝；`AuthorizeManyAsync` 按 resourceType 分组一次预取（无 N+1）；store 异常传播；
+  `Policy` 仍固定拒绝（R3）。管理 HTTP：`/api/resource-acls` 四端点（entries POST/DELETE/GET、by-resource
+  DELETE），`Context=Tenant`，读/写=`PermissionManagement.Read`/`Manage`，`ResourceAclHttpProjectionAnchor`
+  ExplicitHost 投影。证据：单元 +24（manager 13 + evaluator 11）、守卫 RES05/RES06、`DualTenantHttpAcceptanceTests`
+  **12/12**（4 条 ACL 真实 HTTP：宿主目录往返/幂等 Deny/单行+批量删除、跨租户隔离、Deny+Role 400
+  `Crest.Request.InvalidArgument`、未定义权限 400、无租户头宿主 403 `Crest.Auth.Forbidden`、无授予用户 403）。
+  R2-9 串行回归（SDK 10.0.114，`cc-s1-pg` + `cc-s1-rabbitmq`，一次一个套件）：构建 0 错误；SaaSHelpdesk
+  **333/333**、Application **418/418**（R1 394 + ACL 新增 24）、DependencyBoundaries **319/319**（R1 317 +
+  RES05/RES06）、OrmProviders **411/411**、Runtime.Persistence.PostgreSql **499/499**、Capability **189/189**、
+  DynamicApi **179/179**、IntegrationTests **101/101**（排除环境缺 Redis 的 HealthConnectivity）、Asset E2E
+  **148+2 skip**、AssetManagement **29/29**、ErpManagement **11/11**。回归修复三处宿主/测试侧缺口：池调参只
+  应用于可解析的 Npgsql 连接串（AMQP URL/Redis 端点原样透传）、`AuthorizationStartupTests` 最小宿主补
+  `Mock.Of<IResourceAclRepository>()`、Asset 宿主补 `AssetResourceAclRepository`（内存 ACL 仓储，canonical
+  可见性与 `DeleteForResourceAsync` 语义与 EF 实现一致）并注册。
+  宿主上下文澄清：seed 创建名为 "host" 的真实租户行，`X-Tenant-Id: host` 是宿主租户绑定上下文；未绑定上下文才是
+  被拒对象。诚实边界：R2 未新增原生覆盖（ACL 仅 EF/PG 宿主目录库 JIT 验证）；因 AssetHostModule 改动复跑既存
+  Asset 原生门禁（AotFixture 真实 publish/link/run）**3/3** 通过（linux-x64），不扩大任何 NativeAOT 声明；
+  判定仅按 (tenant, resource, permission, subject)，无继承/条件/动作级 Deny；R3 未开始；测试侧顺带修复长驻
+  PG 连接池容量竞态（`ExternalTestServices` 收紧 `ConnectionIdleLifetime=10`/`ConnectionPruningInterval=2`）。
+  实施细节见 spec §21。
 - ERP 示例可靠性与测试基础设施（#190，已合并：PR #190 → master `976ec0fa`，四提交 `3a893fa1`/`13397296`/
   `51e8ccf8`/`7cb4fdb2`）：ERP 出站唯一主链（业务 EF UoW 内借受管 Npgsql 事务追加 Outbox，正式
   `AddRabbitMqEventBus` 发布等 confirm，订阅提交 Inbox 后 ACK）+ 报工/结算/MES 持久幂等（操作 ID+指纹+可回放

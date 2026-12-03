@@ -187,6 +187,7 @@ internal sealed class AssetHostModule : ModuleBase
         services.AddSingleton(new AssetProductionRunEvidence(productionRelease));
         services.AddSingleton<IAssetStore>(_assetStore);
         services.AddSingleton<CrestCreates.Domain.Repositories.Permission.IPermissionGrantRepository, AssetPermissionGrantRepository>();
+        services.AddSingleton<CrestCreates.Domain.Repositories.Permission.IResourceAclRepository, AssetResourceAclRepository>();
         services.AddScoped<AssetApplicationService>();
         services.AddScoped<AssetCompatibilityProjection>();
         services.AddCrestCapabilityEndpoints();

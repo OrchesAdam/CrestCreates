@@ -37,6 +37,7 @@ namespace CrestCreates.Data.EFCore.DbContexts
 
         // DbSet properties for your entities
         public DbSet<PermissionGrant> PermissionGrants { get; set; }
+        public DbSet<ResourceAclEntry> ResourceAclEntries { get; set; }
         public DbSet<User> Users { get; set; }
         public DbSet<Role> Roles { get; set; }
         public DbSet<UserRole> UserRoles { get; set; }
@@ -73,6 +74,31 @@ namespace CrestCreates.Data.EFCore.DbContexts
                     e.ProviderKey,
                     e.Scope,
                     e.TenantId
+                }).IsUnique();
+            });
+
+            modelBuilder.Entity<ResourceAclEntry>(entity =>
+            {
+                entity.ToTable("ResourceAclEntries");
+
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Id).ValueGeneratedNever();
+                entity.Property(e => e.TenantId).IsRequired().HasMaxLength(64);
+                entity.Property(e => e.ResourceType).IsRequired().HasMaxLength(256);
+                entity.Property(e => e.ResourceId).IsRequired().HasMaxLength(256);
+                entity.Property(e => e.PermissionName).IsRequired().HasMaxLength(256);
+                entity.Property(e => e.SubjectKind).HasConversion<int>().IsRequired();
+                entity.Property(e => e.SubjectKey).IsRequired().HasMaxLength(128);
+                entity.Property(e => e.Effect).HasConversion<int>().IsRequired();
+
+                entity.HasIndex(e => new
+                {
+                    e.TenantId,
+                    e.ResourceType,
+                    e.ResourceId,
+                    e.PermissionName,
+                    e.SubjectKind,
+                    e.SubjectKey
                 }).IsUnique();
             });
 

@@ -51,6 +51,7 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
     private string _tenantConnection = null!;
     private Guid _tenantId;
     private Guid _tenantCustomerId;
+    private readonly List<string> _extraSchemas = [];
 
     public async Task InitializeAsync()
     {
@@ -94,22 +95,8 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
 
         await WaitForHostSeedAsync();
         _tenantId = Guid.NewGuid();
-        await CreateTenantSchemaAsync();
-        await RegisterTenantAsync();
-        var tenantConnectionString = _tenantConnection;
-
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var orchestrator = scope.ServiceProvider.GetRequiredService<CrestCreates.MultiTenancy.TenantInitializationOrchestrator>();
-            var result = await orchestrator.InitializeAsync(new TenantInitializationContext
-            {
-                TenantId = _tenantId,
-                TenantName = TenantName,
-                ConnectionString = tenantConnectionString,
-                CorrelationId = Guid.NewGuid().ToString(),
-            });
-            result.Success.Should().BeTrue(string.Join("; ", result.Steps.Select(step => $"{step.Name}:{step.Status}:{step.Error}")));
-        }
+        _tenantCustomerId = await ProvisionTenantAsync(
+            _tenantId, TenantName, _tenantSchema, TenantUserName, TenantPassword, createCustomer: true);
     }
 
     public async Task DisposeAsync()
@@ -122,10 +109,14 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
         await using var connection = new NpgsqlConnection(_baseConnection);
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
+        var extraDrops = string.Concat(_extraSchemas.Select(schema => $"""
+
+            DROP SCHEMA IF EXISTS "{schema}" CASCADE;
+            """));
         command.CommandText = $"""
             DROP SCHEMA IF EXISTS "{_hostSchema}" CASCADE;
             DROP SCHEMA IF EXISTS "{_tenantSchema}" CASCADE;
-            """;
+            """ + extraDrops;
         await command.ExecuteNonQueryAsync();
     }
 
@@ -460,6 +451,198 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task ResourceAcl_management_round_trip_persists_in_the_host_directory()
+    {
+        const string resourceType = "Ticket";
+        var permission = HelpdeskPermissions.Tickets.Search;
+        var resourceId = Guid.NewGuid().ToString();
+        var subjectKey = Guid.NewGuid().ToString();
+        var client = await SignInTenantAdminAsync();
+
+        var upsert = await client.PostAsync("/api/resource-acls/entries",
+            AclChangeBody(resourceType, resourceId, permission, "User", subjectKey));
+        var upsertBody = await upsert.Content.ReadAsStringAsync();
+        upsert.StatusCode.Should().Be(HttpStatusCode.OK, upsertBody);
+
+        // ACL rows are tenant truth stored in the host directory, not in the tenant business schema.
+        var rows = await ReadAclRowsAsync(_hostConnection, resourceType, resourceId);
+        rows.Should().ContainSingle();
+        rows[0].TenantId.Should().Be(_tenantId.ToString("D"));
+        rows[0].SubjectKind.Should().Be((int)PermissionGrantProviderType.User);
+        rows[0].SubjectKey.Should().Be(subjectKey);
+        rows[0].Effect.Should().Be((int)ResourceAclEffect.Allow);
+
+        var get = await client.GetAsync(
+            $"/api/resource-acls/entries?resourceType={resourceType}&resourceId={resourceId}");
+        var getBody = await get.Content.ReadAsStringAsync();
+        get.StatusCode.Should().Be(HttpStatusCode.OK, getBody);
+        var entries = JsonDocument.Parse(getBody).RootElement.GetProperty("data");
+        entries.GetArrayLength().Should().Be(1);
+        entries[0].GetProperty("resourceType").GetString().Should().Be(resourceType);
+        entries[0].GetProperty("resourceId").GetString().Should().Be(resourceId);
+        entries[0].GetProperty("permissionName").GetString().Should().Be(permission);
+        entries[0].GetProperty("subjectKind").GetString().Should().Be("User");
+        entries[0].GetProperty("subjectKey").GetString().Should().Be(subjectKey);
+        entries[0].GetProperty("effect").GetString().Should().Be("Allow");
+
+        // The same triple upserted again is an idempotent update, not a duplicate row.
+        var deny = await SendJsonAsync(client, HttpMethod.Post, "/api/resource-acls/entries",
+            AclChangeBody(resourceType, resourceId, permission, "User", subjectKey, "Deny"));
+        var denyBody = await deny.Content.ReadAsStringAsync();
+        deny.StatusCode.Should().Be(HttpStatusCode.OK, denyBody);
+        rows = await ReadAclRowsAsync(_hostConnection, resourceType, resourceId);
+        rows.Should().ContainSingle();
+        rows[0].Effect.Should().Be((int)ResourceAclEffect.Deny);
+
+        // Remove deletes the addressed row only.
+        var remove = await SendJsonAsync(client, HttpMethod.Delete, "/api/resource-acls/entries",
+            AclChangeBody(resourceType, resourceId, permission, "User", subjectKey, "Deny"));
+        var removeBody = await remove.Content.ReadAsStringAsync();
+        remove.StatusCode.Should().Be(HttpStatusCode.OK, removeBody);
+        (await ReadAclRowsAsync(_hostConnection, resourceType, resourceId)).Should().BeEmpty();
+
+        // By-resource cleanup removes every subject row of the resource in one call.
+        foreach (var (kind, key) in new[]
+                 {
+                     ("User", Guid.NewGuid().ToString()),
+                     ("Role", Guid.NewGuid().ToString()),
+                 })
+        {
+            var seeded = await client.PostAsync("/api/resource-acls/entries",
+                AclChangeBody(resourceType, resourceId, permission, kind, key));
+            seeded.StatusCode.Should().Be(HttpStatusCode.OK, await seeded.Content.ReadAsStringAsync());
+        }
+
+        var cleared = await client.DeleteAsync(
+            $"/api/resource-acls/by-resource?resourceType={resourceType}&resourceId={resourceId}");
+        var clearedBody = await cleared.Content.ReadAsStringAsync();
+        cleared.StatusCode.Should().Be(HttpStatusCode.OK, clearedBody);
+        JsonDocument.Parse(clearedBody).RootElement.GetProperty("data")
+            .GetProperty("deletedCount").GetInt32().Should().Be(2);
+        (await ReadAclRowsAsync(_hostConnection, resourceType, resourceId)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ResourceAcl_rows_are_isolated_between_tenants()
+    {
+        const string resourceType = "Ticket";
+        var permission = HelpdeskPermissions.Tickets.Search;
+        var resourceId = Guid.NewGuid().ToString();
+        var subjectB = Guid.NewGuid().ToString();
+        var clientB = await SignInTenantAdminAsync();
+        var seededB = await clientB.PostAsync("/api/resource-acls/entries",
+            AclChangeBody(resourceType, resourceId, permission, "User", subjectB));
+        seededB.StatusCode.Should().Be(HttpStatusCode.OK, await seededB.Content.ReadAsStringAsync());
+
+        var schemaC = "http_tenant_c_" + Guid.NewGuid().ToString("N")[..10];
+        _extraSchemas.Add(schemaC);
+        CreateSchema(_baseConnection, schemaC);
+        var tenantCId = Guid.NewGuid();
+        await ProvisionTenantAsync(tenantCId, "tenant-c", schemaC, "tenant-c-admin", TenantPassword, createCustomer: false);
+        var clientC = await SignInAsync("tenant-c-admin", TenantPassword, "tenant-c");
+
+        // The second tenant cannot observe the first tenant's row for the same resource.
+        var invisible = await clientC.GetAsync(
+            $"/api/resource-acls/entries?resourceType={resourceType}&resourceId={resourceId}");
+        var invisibleBody = await invisible.Content.ReadAsStringAsync();
+        invisible.StatusCode.Should().Be(HttpStatusCode.OK, invisibleBody);
+        JsonDocument.Parse(invisibleBody).RootElement.GetProperty("data").GetArrayLength().Should().Be(0);
+
+        var subjectC = Guid.NewGuid().ToString();
+        var seededC = await clientC.PostAsync("/api/resource-acls/entries",
+            AclChangeBody(resourceType, resourceId, permission, "User", subjectC));
+        seededC.StatusCode.Should().Be(HttpStatusCode.OK, await seededC.Content.ReadAsStringAsync());
+
+        var visibleB = await clientB.GetAsync(
+            $"/api/resource-acls/entries?resourceType={resourceType}&resourceId={resourceId}");
+        var visibleBBody = await visibleB.Content.ReadAsStringAsync();
+        var entriesB = JsonDocument.Parse(visibleBBody).RootElement.GetProperty("data");
+        entriesB.GetArrayLength().Should().Be(1);
+        entriesB[0].GetProperty("subjectKey").GetString().Should().Be(subjectB);
+
+        var visibleC = await clientC.GetAsync(
+            $"/api/resource-acls/entries?resourceType={resourceType}&resourceId={resourceId}");
+        var visibleCBody = await visibleC.Content.ReadAsStringAsync();
+        var entriesC = JsonDocument.Parse(visibleCBody).RootElement.GetProperty("data");
+        entriesC.GetArrayLength().Should().Be(1);
+        entriesC[0].GetProperty("subjectKey").GetString().Should().Be(subjectC);
+
+        var rows = await ReadAclRowsAsync(_hostConnection, resourceType, resourceId);
+        rows.Should().HaveCount(2);
+        rows.Select(row => row.TenantId).Should().BeEquivalentTo(
+            new[] { _tenantId.ToString("D"), tenantCId.ToString("D") });
+    }
+
+    [Fact]
+    public async Task ResourceAcl_rejects_deny_for_non_user_subjects_and_undefined_permissions()
+    {
+        const string resourceType = "Ticket";
+        var resourceId = Guid.NewGuid().ToString();
+        var client = await SignInTenantAdminAsync();
+
+        var denyRole = await client.PostAsync("/api/resource-acls/entries",
+            AclChangeBody(resourceType, resourceId, HelpdeskPermissions.Tickets.Search,
+                "Role", Guid.NewGuid().ToString(), "Deny"));
+        var denyRoleBody = await denyRole.Content.ReadAsStringAsync();
+        denyRole.StatusCode.Should().Be(HttpStatusCode.BadRequest, denyRoleBody);
+        JsonDocument.Parse(denyRoleBody).RootElement.GetProperty("code").GetString()
+            .Should().Be("Crest.Request.InvalidArgument",
+                "a Deny targeting a role subject is rejected by the typed ACL record guard");
+
+        var undefined = await client.PostAsync("/api/resource-acls/entries",
+            AclChangeBody(resourceType, resourceId, "Tickets.NotDefined",
+                "User", Guid.NewGuid().ToString()));
+        var undefinedBody = await undefined.Content.ReadAsStringAsync();
+        undefined.StatusCode.Should().Be(HttpStatusCode.BadRequest, undefinedBody);
+        JsonDocument.Parse(undefinedBody).RootElement.GetProperty("code").GetString()
+            .Should().Be("Crest.Operation.Invalid",
+                "an ACL row may only reference a permission defined in the catalog");
+
+        (await ReadAclRowsAsync(_hostConnection, resourceType, resourceId)).Should().BeEmpty(
+            "rejected writes must leave no ACL side effect");
+    }
+
+    [Fact]
+    public async Task ResourceAcl_requires_tenant_context_and_management_permission()
+    {
+        const string resourceType = "Ticket";
+        var permission = HelpdeskPermissions.Tickets.Search;
+        var resourceId = Guid.NewGuid().ToString();
+
+        // Host admins are superadmins, but ACL management is tenant truth: without a resolved
+        // tenant the capability context requirement (CAPABILITY_CONTEXT_REQUIRED) rejects the
+        // request before the handler and surfaces on the wire as AUTH_FORBIDDEN.
+        var hostClient = await SignInHostAdminAsync();
+        hostClient.DefaultRequestHeaders.Remove("X-Tenant-Id");
+        var hostUpsert = await hostClient.PostAsync("/api/resource-acls/entries",
+            AclChangeBody(resourceType, resourceId, permission, "User", Guid.NewGuid().ToString()));
+        var hostBody = await hostUpsert.Content.ReadAsStringAsync();
+        hostUpsert.StatusCode.Should().Be(HttpStatusCode.Forbidden, hostBody);
+        var hostError = JsonDocument.Parse(hostBody).RootElement;
+        hostError.GetProperty("code").GetString().Should().Be("Crest.Auth.Forbidden");
+        hostError.GetProperty("statusCode").GetInt32().Should().Be(403);
+
+        // An authenticated tenant principal without PermissionManagement grants is denied by the
+        // capability permission evaluation (a different failure kind than the context requirement).
+        var userName = await CreateTenantUserWithoutGrantsAsync();
+        var plainClient = await SignInAsync(userName, TenantPassword, TenantName);
+        var plainGet = await plainClient.GetAsync(
+            $"/api/resource-acls/entries?resourceType={resourceType}&resourceId={resourceId}");
+        var plainGetBody = await plainGet.Content.ReadAsStringAsync();
+        plainGet.StatusCode.Should().Be(HttpStatusCode.Forbidden, plainGetBody);
+        JsonDocument.Parse(plainGetBody).RootElement.GetProperty("code").GetString()
+            .Should().Be("Crest.Auth.Forbidden");
+
+        var plainUpsert = await plainClient.PostAsync("/api/resource-acls/entries",
+            AclChangeBody(resourceType, resourceId, permission, "User", Guid.NewGuid().ToString()));
+        var plainUpsertBody = await plainUpsert.Content.ReadAsStringAsync();
+        plainUpsert.StatusCode.Should().Be(HttpStatusCode.Forbidden, plainUpsertBody);
+
+        (await ReadAclRowsAsync(_hostConnection, resourceType, resourceId)).Should().BeEmpty(
+            "denied requests must leave no ACL side effect");
+    }
+
     private async Task<HttpClient> SignInTenantAdminAsync()
         => await SignInAsync(TenantUserName, TenantPassword, TenantName);
 
@@ -516,25 +699,27 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
         throw new TimeoutException("The host did not finish migrations and seed identity within 30 seconds.");
     }
 
-    private async Task CreateTenantSchemaAsync()
+    private async Task<Guid> ProvisionTenantAsync(
+        Guid tenantId, string tenantName, string schema, string userName, string password, bool createCustomer)
     {
-        await using (var tenantDb = new HelpdeskTenantDbContext(TenantOptionsFor(_tenantConnection)))
+        var tenantConnection = _baseConnection + ";Search Path=" + schema;
+        await using (var tenantDb = new HelpdeskTenantDbContext(TenantOptionsFor(tenantConnection)))
         {
             await tenantDb.Database.MigrateAsync();
         }
 
         using var scope = _factory.Services.CreateScope();
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
-        var tenantKey = _tenantId.ToString();
+        var tenantKey = tenantId.ToString();
         var role = new Role(Guid.NewGuid(), "Administrators", tenantKey)
         {
             DisplayName = "Administrators",
             IsActive = true,
             CreationTime = DateTime.UtcNow,
         };
-        var user = new User(Guid.NewGuid(), TenantUserName, TenantUserName + "@helpdesk.test", tenantKey)
+        var user = new User(Guid.NewGuid(), userName, userName + "@helpdesk.test", tenantKey)
         {
-            PasswordHash = hasher.HashPassword(TenantPassword),
+            PasswordHash = hasher.HashPassword(password),
             IsActive = true,
             CreationTime = DateTime.UtcNow,
             LastPasswordChangeTime = DateTime.UtcNow,
@@ -548,18 +733,37 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
             await directory.SaveChangesAsync();
         }
 
-        _tenantCustomerId = Guid.NewGuid();
-        await using (var tenantDb = new HelpdeskTenantDbContext(TenantOptionsFor(_tenantConnection)))
+        var customerId = Guid.Empty;
+        if (createCustomer)
         {
-            tenantDb.Customers.Add(new Customer(_tenantCustomerId, "Tenant HTTP Customer", "tenant-http@test.local", _tenantId));
+            customerId = Guid.NewGuid();
+            await using var tenantDb = new HelpdeskTenantDbContext(TenantOptionsFor(tenantConnection));
+            tenantDb.Customers.Add(new Customer(customerId, "Tenant HTTP Customer", "tenant-http@test.local", tenantId));
             await tenantDb.SaveChangesAsync();
         }
+
+        await using (var hostDb = new HelpdeskDbContext(OptionsFor(_hostConnection)))
+        {
+            hostDb.Tenants.Add(new Tenant(tenantId, tenantName)
+            {
+                DisplayName = tenantName,
+                IsActive = true,
+                LifecycleState = TenantLifecycleState.Active,
+                CreationTime = DateTime.UtcNow,
+            });
+            hostDb.TenantConnectionStrings.Add(new TenantConnectionString(
+                Guid.NewGuid(), tenantId, TenantConnectionString.DefaultName, tenantConnection));
+            await hostDb.SaveChangesAsync();
+        }
+
+        await scope.ServiceProvider.GetRequiredService<ITenantDatabaseStore>()
+            .ReserveAsync(tenantId, tenantConnection);
 
         // The tenant admin is a plain subject: business reach comes from explicit, catalog-validated
         // directory grants on the tenant's Administrators role, never from a superadmin fact.
         var grantManager = scope.ServiceProvider.GetRequiredService<IPermissionGrantManager>();
         var subject = SubjectRef.ForRole(new RoleId(role.Id));
-        var tenantId = new TenantId(tenantKey);
+        var tenantIdValue = new TenantId(tenantKey);
         var tenantAdminPermissions = HelpdeskPermissions.AdministratorPermissions
             .Concat(new[]
             {
@@ -576,27 +780,20 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
                 PermissionName = new PermissionName(permissionName),
                 Subject = subject,
                 Scope = PermissionGrantScope.Tenant,
-                TenantId = tenantId,
+                TenantId = tenantIdValue,
             });
         }
-    }
 
-    private async Task RegisterTenantAsync()
-    {
-        using var scope = _factory.Services.CreateScope();
-        var hostDb = scope.ServiceProvider.GetRequiredService<HelpdeskDbContext>();
-        hostDb.Tenants.Add(new Tenant(_tenantId, TenantName)
+        var orchestrator = scope.ServiceProvider.GetRequiredService<CrestCreates.MultiTenancy.TenantInitializationOrchestrator>();
+        var result = await orchestrator.InitializeAsync(new TenantInitializationContext
         {
-            DisplayName = TenantName,
-            IsActive = true,
-            LifecycleState = TenantLifecycleState.Active,
-            CreationTime = DateTime.UtcNow,
+            TenantId = tenantId,
+            TenantName = tenantName,
+            ConnectionString = tenantConnection,
+            CorrelationId = Guid.NewGuid().ToString(),
         });
-        hostDb.TenantConnectionStrings.Add(new TenantConnectionString(
-            Guid.NewGuid(), _tenantId, TenantConnectionString.DefaultName, _tenantConnection));
-        await hostDb.SaveChangesAsync();
-        await scope.ServiceProvider.GetRequiredService<ITenantDatabaseStore>()
-            .ReserveAsync(_tenantId, _tenantConnection);
+        result.Success.Should().BeTrue(string.Join("; ", result.Steps.Select(step => $"{step.Name}:{step.Status}:{step.Error}")));
+        return customerId;
     }
 
     private static async Task<string> ReadCustomerApiKeyAsync(string connectionString, Guid customerId)
@@ -632,6 +829,73 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
         return await reader.ReadAsync()
             ? (true, reader.GetString(0), reader.IsDBNull(1) ? string.Empty : reader.GetString(1))
             : (false, string.Empty, string.Empty);
+    }
+
+    private static StringContent AclChangeBody(
+        string resourceType,
+        string resourceId,
+        string permissionName,
+        string subjectKind,
+        string subjectKey,
+        string effect = "Allow")
+        => new(
+            JsonSerializer.Serialize(new Dictionary<string, object?>
+            {
+                ["resourceType"] = resourceType,
+                ["resourceId"] = resourceId,
+                ["permissionName"] = permissionName,
+                ["subjectKind"] = subjectKind,
+                ["subjectKey"] = subjectKey,
+                ["effect"] = effect,
+            }),
+            Encoding.UTF8,
+            "application/json");
+
+    private static Task<HttpResponseMessage> SendJsonAsync(
+        HttpClient client, HttpMethod method, string path, HttpContent content)
+        => client.SendAsync(new HttpRequestMessage(method, path) { Content = content });
+
+    private sealed record AclRow(string TenantId, int SubjectKind, string SubjectKey, int Effect);
+
+    private static async Task<List<AclRow>> ReadAclRowsAsync(
+        string connectionString, string resourceType, string resourceId)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT "TenantId", "SubjectKind", "SubjectKey", "Effect"
+            FROM "ResourceAclEntries"
+            WHERE "ResourceType" = @resourceType AND "ResourceId" = @resourceId
+            ORDER BY "SubjectKey";
+            """;
+        command.Parameters.AddWithValue("resourceType", resourceType);
+        command.Parameters.AddWithValue("resourceId", resourceId);
+        var rows = new List<AclRow>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            rows.Add(new AclRow(reader.GetString(0), reader.GetInt32(1), reader.GetString(2), reader.GetInt32(3)));
+        }
+
+        return rows;
+    }
+
+    private async Task<string> CreateTenantUserWithoutGrantsAsync()
+    {
+        var userName = "acl-plain-" + Guid.NewGuid().ToString("N")[..10];
+        using var scope = _factory.Services.CreateScope();
+        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+        await using var directory = new HelpdeskDbContext(OptionsFor(_hostConnection));
+        directory.Users.Add(new User(Guid.NewGuid(), userName, userName + "@helpdesk.test", _tenantId.ToString())
+        {
+            PasswordHash = hasher.HashPassword(TenantPassword),
+            IsActive = true,
+            CreationTime = DateTime.UtcNow,
+            LastPasswordChangeTime = DateTime.UtcNow,
+        });
+        await directory.SaveChangesAsync();
+        return userName;
     }
 
     private static void CreateSchema(string connectionString, string schema)

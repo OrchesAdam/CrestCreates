@@ -51,6 +51,7 @@ public sealed class HelpdeskDatabaseMigrationTests : IAsyncLifetime
         (await TableExistsAsync("Permissions")).Should().BeFalse("the legacy mirror table is retired");
         (await TableExistsAsync("PermissionGrants")).Should().BeTrue();
         (await ColumnNamesAsync("PermissionGrants")).Should().Contain("ExpiresAt");
+        (await TableExistsAsync("ResourceAclEntries")).Should().BeTrue();
     }
 
     [Fact]
@@ -197,7 +198,7 @@ public sealed class HelpdeskDatabaseMigrationTests : IAsyncLifetime
         {
             await db.ApplyAsync(db);
             await db.Database.MigrateAsync();
-            (await db.Database.GetAppliedMigrationsAsync()).Should().HaveCount(4);
+            (await db.Database.GetAppliedMigrationsAsync()).Should().HaveCount(5);
         }
     }
 
@@ -218,7 +219,7 @@ public sealed class HelpdeskDatabaseMigrationTests : IAsyncLifetime
 
         await using var verification = CreateContext();
         (await verification.Database.GetPendingMigrationsAsync()).Should().BeEmpty();
-        (await verification.Database.GetAppliedMigrationsAsync()).Should().HaveCount(4);
+        (await verification.Database.GetAppliedMigrationsAsync()).Should().HaveCount(5);
     }
 
     [Fact]
@@ -274,7 +275,7 @@ public sealed class HelpdeskDatabaseMigrationTests : IAsyncLifetime
 
         await using var verification = CreateContext();
         (await verification.Database.GetPendingMigrationsAsync()).Should().BeEmpty();
-        (await verification.Database.GetAppliedMigrationsAsync()).Should().HaveCount(4);
+        (await verification.Database.GetAppliedMigrationsAsync()).Should().HaveCount(5);
     }
 
     [Fact]
@@ -314,7 +315,8 @@ public sealed class HelpdeskDatabaseMigrationTests : IAsyncLifetime
             "20261127084112_InitialCreate",
             "20261127084240_AddTenantDatabaseTargetKey",
             "20261202071909_AddPermissionGrantExpiresAt",
-            "20261202081002_RemoveLegacyPermissionsTable");
+            "20261202081002_RemoveLegacyPermissionsTable",
+            "20261203041102_AddResourceAclEntries");
         var key = await verification.Tenants.IgnoreQueryFilters()
             .Select(tenant => EF.Property<string>(tenant, "DatabaseTargetKey"))
             .SingleAsync();

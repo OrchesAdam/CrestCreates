@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CrestCreates.Authorization.Abstractions;
@@ -11,17 +12,20 @@ using Microsoft.Extensions.Logging;
 namespace CrestCreates.Authorization;
 
 /// <summary>
-/// The single L2 evaluator. Reads only the execution frame for identity and the frozen
-/// <see cref="ResourceAuthorizationRegistry"/> for resource facts; it never parses claims, never
-/// reads an ACL table directly and never widens an L1 denial. Decision priority: super-admin
-/// bypass, tenant binding, action permission, then the declared data scope mode. Acl and Policy
-/// modes deny until a matching store row or registered policy exists (fail-closed).
+/// The single L2 evaluator. Reads only the execution frame for identity, the frozen
+/// <see cref="ResourceAuthorizationRegistry"/> for resource facts and the
+/// <see cref="IResourceAclStore"/> for Acl-mode rows; it never parses claims, never widens an L1
+/// denial. Decision priority: super-admin bypass, tenant binding, action permission, then the
+/// declared data scope mode. Acl mode denies without a bound tenant and without a matching allow
+/// row; a matching user deny always wins. Store failures propagate (fail-closed). The Policy mode
+/// denies until registered policies land with R3.
 /// </summary>
 public sealed class ResourceAuthorizationService : IResourceAuthorizationService
 {
     private readonly IExecutionFrameAccessor _frameAccessor;
     private readonly ResourceAuthorizationRegistry _registry;
     private readonly IServiceProvider _serviceProvider;
+    private readonly IResourceAclStore _aclStore;
     private readonly IPermissionDecisionAuditSink _decisionAuditSink;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<ResourceAuthorizationService> _logger;
@@ -30,6 +34,7 @@ public sealed class ResourceAuthorizationService : IResourceAuthorizationService
         IExecutionFrameAccessor frameAccessor,
         ResourceAuthorizationRegistry registry,
         IServiceProvider serviceProvider,
+        IResourceAclStore aclStore,
         IPermissionDecisionAuditSink decisionAuditSink,
         TimeProvider timeProvider,
         ILogger<ResourceAuthorizationService> logger)
@@ -37,6 +42,7 @@ public sealed class ResourceAuthorizationService : IResourceAuthorizationService
         _frameAccessor = frameAccessor;
         _registry = registry;
         _serviceProvider = serviceProvider;
+        _aclStore = aclStore;
         _decisionAuditSink = decisionAuditSink;
         _timeProvider = timeProvider;
         _logger = logger;
@@ -49,7 +55,8 @@ public sealed class ResourceAuthorizationService : IResourceAuthorizationService
         ArgumentNullException.ThrowIfNull(request);
 
         var result = await EvaluateAsync(
-            request.Permission, request.TenantId, request.Resource, cancellationToken).ConfigureAwait(false);
+            request.Permission, request.TenantId, request.Resource, aclPrefetch: null, cancellationToken)
+            .ConfigureAwait(false);
         await RecordSingleDecisionAsync(result, request.Permission, request.Resource).ConfigureAwait(false);
         return result;
     }
@@ -60,6 +67,7 @@ public sealed class ResourceAuthorizationService : IResourceAuthorizationService
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        var aclPrefetch = await PrefetchAclEntriesAsync(request, cancellationToken).ConfigureAwait(false);
         var results = new ResourceAuthorizationResult[request.Resources.Count];
         var anyDenied = false;
         var anyBypass = false;
@@ -67,7 +75,8 @@ public sealed class ResourceAuthorizationService : IResourceAuthorizationService
         for (var index = 0; index < results.Length; index++)
         {
             results[index] = await EvaluateAsync(
-                request.Permission, request.TenantId, request.Resources[index], cancellationToken).ConfigureAwait(false);
+                request.Permission, request.TenantId, request.Resources[index], aclPrefetch, cancellationToken)
+                .ConfigureAwait(false);
             anyDenied |= !results[index].IsAllowed;
             anyBypass |= results[index].Code == ResourceAuthorizationDecisionCode.SuperAdminBypass;
         }
@@ -88,10 +97,74 @@ public sealed class ResourceAuthorizationService : IResourceAuthorizationService
         return results;
     }
 
+    /// <summary>
+    /// One store query per resource-type group feeds the whole batch. Only resources that can
+    /// actually reach the Acl branch are prefetched; keys are full resource references (type and
+    /// id), so ids shared across types never collide. A missing key means "no rows" for that
+    /// resource, never "query again".
+    /// </summary>
+    private async Task<IReadOnlyDictionary<ResourceRef, IReadOnlyList<ResourceAclRecord>>?> PrefetchAclEntriesAsync(
+        ResourceAuthorizationBatchRequest request,
+        CancellationToken cancellationToken)
+    {
+        var frame = _frameAccessor.Frame;
+        if (frame is null || !frame.IsAuthenticated || frame.IsSuperAdmin ||
+            frame.TenantId is not { } tenantId || !frame.IsGranted(request.Permission) ||
+            request.TenantId != frame.TenantId)
+        {
+            return null;
+        }
+
+        Dictionary<ResourceTypeRef, List<ResourceId>>? groups = null;
+        foreach (var resource in request.Resources)
+        {
+            var definition = _registry.Find(resource.Type);
+            if (definition is null || definition.ScopeMode != ResourceDataScopeMode.Acl)
+            {
+                continue;
+            }
+
+            groups ??= new Dictionary<ResourceTypeRef, List<ResourceId>>();
+            if (!groups.TryGetValue(resource.Type, out var ids))
+            {
+                groups[resource.Type] = ids = new List<ResourceId>();
+            }
+
+            if (!ids.Contains(resource.Id))
+            {
+                ids.Add(resource.Id);
+            }
+        }
+
+        if (groups is null)
+        {
+            return null;
+        }
+
+        var prefetch = new Dictionary<ResourceRef, IReadOnlyList<ResourceAclRecord>>();
+        foreach (var (resourceType, resourceIds) in groups)
+        {
+            var entries = await _aclStore.GetEntriesAsync(
+                tenantId, resourceType, resourceIds, request.Permission, cancellationToken).ConfigureAwait(false);
+            foreach (var entry in entries)
+            {
+                if (!prefetch.TryGetValue(entry.Resource, out var rows))
+                {
+                    prefetch[entry.Resource] = rows = new List<ResourceAclRecord>();
+                }
+
+                ((List<ResourceAclRecord>)rows).Add(entry);
+            }
+        }
+
+        return prefetch;
+    }
+
     private async Task<ResourceAuthorizationResult> EvaluateAsync(
         PermissionName permission,
         TenantId? resourceTenantId,
         ResourceRef resource,
+        IReadOnlyDictionary<ResourceRef, IReadOnlyList<ResourceAclRecord>>? aclPrefetch,
         CancellationToken cancellationToken)
     {
         var frame = _frameAccessor.Frame;
@@ -131,10 +204,9 @@ public sealed class ResourceAuthorizationService : IResourceAuthorizationService
             ResourceDataScopeMode.Tenant => ResourceAuthorizationResult.Allowed,
             ResourceDataScopeMode.Owner => await EvaluateOwnerAsync(
                 frame, definition, resource, cancellationToken).ConfigureAwait(false),
-            // The ACL store lands with R2 and registered policies with R3: until then the modes
-            // deny by default, never allow.
-            ResourceDataScopeMode.Acl => ResourceAuthorizationResult.Deny(
-                ResourceAuthorizationDecisionCode.DeniedByAcl),
+            ResourceDataScopeMode.Acl => await EvaluateAclAsync(
+                frame, resource, permission, aclPrefetch, cancellationToken).ConfigureAwait(false),
+            // Registered policies land with R3: until then the mode denies by default, never allow.
             ResourceDataScopeMode.Policy => ResourceAuthorizationResult.Deny(
                 ResourceAuthorizationDecisionCode.DeniedByPolicy),
             _ => throw new InvalidOperationException(
@@ -161,6 +233,71 @@ public sealed class ResourceAuthorizationService : IResourceAuthorizationService
         return owner is { } ownerId && ownerId == subjectId
             ? ResourceAuthorizationResult.Allowed
             : ResourceAuthorizationResult.Deny(ResourceAuthorizationDecisionCode.DeniedOwnerMismatch);
+    }
+
+    private async Task<ResourceAuthorizationResult> EvaluateAclAsync(
+        ExecutionFrame frame,
+        ResourceRef resource,
+        PermissionName permission,
+        IReadOnlyDictionary<ResourceRef, IReadOnlyList<ResourceAclRecord>>? aclPrefetch,
+        CancellationToken cancellationToken)
+    {
+        // ACL rows are tenant truth; a host context has no rows to match and denies.
+        if (frame.TenantId is not { } tenantId)
+        {
+            return ResourceAuthorizationResult.Deny(ResourceAuthorizationDecisionCode.DeniedByAcl);
+        }
+
+        IReadOnlyList<ResourceAclRecord> entries;
+        if (aclPrefetch is null)
+        {
+            entries = await _aclStore.GetEntriesAsync(
+                tenantId, resource.Type, new[] { resource.Id }, permission, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            entries = aclPrefetch.TryGetValue(resource, out var prefetched)
+                ? prefetched
+                : Array.Empty<ResourceAclRecord>();
+        }
+
+        return EvaluateAclEntries(frame, entries);
+    }
+
+    private static ResourceAuthorizationResult EvaluateAclEntries(
+        ExecutionFrame frame,
+        IReadOnlyList<ResourceAclRecord> entries)
+    {
+        var anyAllow = false;
+        foreach (var entry in entries)
+        {
+            var matches = entry.Subject.Kind switch
+            {
+                PermissionGrantProviderType.User =>
+                    frame.SubjectId is { } subjectId && entry.Subject.UserSubject == subjectId,
+                PermissionGrantProviderType.Role => frame.RoleIds.Contains(entry.Subject.Role),
+                PermissionGrantProviderType.AuthenticationProviderRole =>
+                    frame.ProviderRoleKeys.Contains(entry.Subject.ProviderRole),
+                _ => false
+            };
+            if (!matches)
+            {
+                continue;
+            }
+
+            // Deny is user-only by construction, and a matching deny beats any allow row
+            // regardless of row enumeration order.
+            if (entry.Effect == ResourceAclEffect.Deny)
+            {
+                return ResourceAuthorizationResult.Deny(ResourceAuthorizationDecisionCode.DeniedByAcl);
+            }
+
+            anyAllow = true;
+        }
+
+        return anyAllow
+            ? ResourceAuthorizationResult.Allowed
+            : ResourceAuthorizationResult.Deny(ResourceAuthorizationDecisionCode.DeniedByAcl);
     }
 
     // Decision audit is observability: a sink failure must never flip a decision.
