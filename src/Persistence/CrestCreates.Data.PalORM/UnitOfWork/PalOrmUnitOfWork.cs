@@ -13,14 +13,15 @@ using PalORM;
 namespace CrestCreates.Data.PalORM.UnitOfWork
 {
     /// <summary>
-    /// PalORM 工作单元：事务生命周期由本单元唯一持有（受管会话由本单元创建并释放），
-    /// flush 为 no-op（PalORM 零跟踪、写入立即执行），提交后通知由内核按顺序调用。
+    /// PalORM 工作单元：事务生命周期由本单元唯一持有——连接由本单元创建并打开，
+    /// 会话是 <see cref="DataSession{TProvider}.AttachManaged"/> 的受管借入视图（P1 seam），
+    /// 无自治事务/重连/并行读/会话级 SQL 降级路径；flush 为事务内探针（PalORM 零跟踪、写入立即执行），
+    /// 提交后通知由内核按顺序调用。
     /// </summary>
     /// <remarks>
     /// 结果分类契约与 EF/FreeSql Provider 一致：提交确认即记录；提交派发失败保留句柄交由内核判
     /// Unknown；回滚已确认但释放失败按回滚事实保留（<see cref="UnitOfWorkRollbackCleanupFailureException"/>）；
-    /// 回滚无法确认时不以 RolledBack 冒充。会话级重连不被支持（PORM-I03）：连接失效后本单元只报告
-    /// 故障，不静默替换连接。
+    /// 回滚无法确认时不以 RolledBack 冒充。连接失效后本单元只报告故障，不静默替换连接（PORM-I03）。
     /// </remarks>
     public sealed class PalOrmUnitOfWork<TProvider> : UnitOfWorkWithEvents,
         IUnitOfWorkAbandonable, IUnitOfWorkCommittedNotifier, IUnitOfWorkManagedResource, IUnitOfWorkDomainEventTracker
@@ -28,9 +29,11 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
     {
         private readonly DbOptions _options;
         private readonly List<IHasDomainEvents> _trackedEntities = new();
+        private DbConnection? _connection;
         private DataSession<TProvider>? _session;
         private DbTransaction? _transaction;
-        private bool _disposed;
+        private int _disposed;
+        private int _disposeRequested;
         private bool _rollbackConfirmedCleanupPending;
         private int _operationInProgress;
 
@@ -40,56 +43,101 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
             _options = options ?? throw new ArgumentNullException(nameof(options));
         }
 
-        /// <summary>当前事务会话（事务开始成功后非 null；生命周期由本单元掌握，业务只读取用）。</summary>
+        /// <summary>当前受管会话（事务开始成功后非 null；生命周期由本单元掌握，业务只读取用）。</summary>
         public DataSession<TProvider>? Session => _session;
 
         /// <summary>
-        /// 开始事务：创建受管会话（打开连接）并开启数据库事务；显式隔离级别按调用方声明原样下发。
-        /// 创建失败不留下半开状态，不静默重连。
+        /// 开始事务：本单元创建并打开连接（不经普通会话的隐式重连路径），在其上开启数据库事务，
+        /// 再以 <see cref="DataSession{TProvider}.AttachManaged"/> 借入受管视图——借入后会话的
+        /// 重绑/自治事务/并行读/会话级 SQL 全部被 P1 守卫拒绝，断线不会换新后端自动提交。
+        /// 创建失败按 会话 → 事务 → 连接 的顺序释放，不留下半开状态。
         /// </summary>
         public override async Task BeginTransactionAsync(UnitOfWorkBeginOptions options, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(options);
 
-            if (_session is not null || _transaction is not null)
-            {
-                throw new InvalidOperationException("Transaction already in progress");
-            }
-
             EnterOperation("begin");
             try
             {
-                var session = await DataSession<TProvider>.CreateAsync(_options, cancellationToken).ConfigureAwait(false);
+                if (_connection is not null || _session is not null || _transaction is not null)
+                {
+                    throw new InvalidOperationException("Transaction already in progress");
+                }
+
+                DbConnection connection = TProvider.CreateConnection(_options.ResolveConnectionString(), _options);
+                DbTransaction? transaction = null;
+                DataSession<TProvider>? session = null;
                 try
                 {
-                    var transaction = await session.BeginTransactionAsync(options.IsolationLevel, cancellationToken)
-                        .ConfigureAwait(false);
-                    _session = session;
-                    _transaction = transaction;
-                    _rollbackConfirmedCleanupPending = false;
+                    await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+                    await TProvider.InitializeConnectionAsync(connection, cancellationToken).ConfigureAwait(false);
+                    transaction = options.IsolationLevel is { } isolationLevel
+                        ? await connection.BeginTransactionAsync(isolationLevel, cancellationToken).ConfigureAwait(false)
+                        : await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+                    // 用事务的归属连接建立借入视图（AttachManaged 校验事务归属该连接）；
+                    // 对普通 Provider 与本单元创建的连接是同一实例。
+                    DbConnection sessionConnection = transaction.Connection
+                        ?? throw new InvalidOperationException(
+                            "The freshly started transaction is not associated with the created connection.");
+                    session = DataSession<TProvider>.AttachManaged(sessionConnection, transaction, _options);
                 }
                 catch
                 {
+                    if (session is not null)
+                    {
+                        try
+                        {
+                            await session.DisposeAsync().ConfigureAwait(false);
+                        }
+                        catch
+                        {
+                            // 保留原始开始失败异常。
+                        }
+                    }
+
+                    if (transaction is not null)
+                    {
+                        try
+                        {
+                            await transaction.DisposeAsync().ConfigureAwait(false);
+                        }
+                        catch
+                        {
+                            // 保留原始开始失败异常。
+                        }
+                    }
+
                     try
                     {
-                        await session.DisposeAsync().ConfigureAwait(false);
+                        await connection.DisposeAsync().ConfigureAwait(false);
                     }
                     catch
                     {
-                        // 保留原始开始失败异常；残留会话随作用域释放。
+                        // 保留原始开始失败异常。
                     }
 
                     throw;
                 }
+
+                _connection = connection;
+                _transaction = transaction;
+                _session = session;
+                _rollbackConfirmedCleanupPending = false;
             }
             finally
             {
                 ExitOperation();
             }
+
+            // 释放请求与 begin 并发：协调回收已在 ExitOperation 完成，本调用不得再暴露半会话。
+            if (Volatile.Read(ref _disposed) != 0)
+            {
+                throw new ObjectDisposedException(nameof(PalOrmUnitOfWork<TProvider>));
+            }
         }
 
         /// <summary>
-        /// 数据库提交（不含 flush 与通知）；提交已确认后的会话释放失败作为次级诊断保留。
+        /// 数据库提交（不含 flush 与通知）；提交已确认后的资源释放失败作为次级诊断保留。
         /// 提交未确认时保留句柄，交由内核的 abandon/Dispose 终结。
         /// </summary>
         public override async Task CommitTransactionAsync(CancellationToken cancellationToken = default)
@@ -113,8 +161,9 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
                         _rollbackConfirmedCleanupPending = false;
                         try
                         {
-                            await DisposeTransactionAsync().ConfigureAwait(false);
                             await DisposeSessionAsync().ConfigureAwait(false);
+                            await DisposeTransactionAsync().ConfigureAwait(false);
+                            await DisposeConnectionAsync().ConfigureAwait(false);
                         }
                         catch (Exception cleanupException)
                         {
@@ -155,8 +204,9 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
 
                 try
                 {
-                    await DisposeTransactionAsync().ConfigureAwait(false);
                     await DisposeSessionAsync().ConfigureAwait(false);
+                    await DisposeTransactionAsync().ConfigureAwait(false);
+                    await DisposeConnectionAsync().ConfigureAwait(false);
                     _rollbackConfirmedCleanupPending = false;
                 }
                 catch (Exception cleanupException)
@@ -174,10 +224,22 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
         }
 
         /// <summary>
-        /// 保存变更（PalORM 立即执行模式：无显式 flush；返回 0 表示成功）。
+        /// 保存变更（PalORM 立即执行模式：无显式 flush）。该阶段执行事务内探针，
+        /// 作为提交前的结算自检——PostgreSQL 在任何语句错误后会把事务标记为 aborted，
+        /// 此后的 COMMIT 被服务端当作 ROLLBACK 执行且驱动不抛异常；探针失败使 flush 阶段
+        /// 捕获该状态，由内核按「已确认回滚」分类（Failed/RolledBack、零通知），
+        /// 而不是把丢弃的事务报告成已提交。返回 0 表示 flush 成功。
         /// </summary>
-        public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-            => Task.FromResult(0);
+        public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            var session = _session;
+            if (session is not null)
+            {
+                await session.ScalarAsync<int>($"SELECT 1", ct: cancellationToken).ConfigureAwait(false);
+            }
+
+            return 0;
+        }
 
         /// <summary>
         /// 提交后通知：发布已跟踪实体的域事件；失败不吞掉、不清空未成功发布的事件队列。
@@ -256,6 +318,15 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
                 {
                     try
                     {
+                        DisposeSession();
+                    }
+                    catch (Exception exception)
+                    {
+                        subsequentFailures.Add(exception);
+                    }
+
+                    try
+                    {
                         DisposeTransaction();
                         _rollbackConfirmedCleanupPending = false;
                     }
@@ -268,7 +339,7 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
                     {
                         try
                         {
-                            DisposeSession();
+                            DisposeConnection();
                         }
                         catch (Exception exception)
                         {
@@ -304,85 +375,83 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
 
         /// <summary>
         /// 释放资源（幂等；尽力终结未完成事务，不覆盖调用方已有结果）。
+        /// 释放请求与进行中的操作协调：拿不到操作所有权时保留可重试状态，由操作的退出路径
+        /// （<see cref="ExitOperation"/>）完成回收，保证连接最终被释放而不是静默遗留。
         /// </summary>
         public override void Dispose()
         {
-            if (_disposed)
+            if (Volatile.Read(ref _disposed) != 0)
             {
+                GC.SuppressFinalize(this);
                 return;
             }
 
-            _disposed = true;
+            Interlocked.Exchange(ref _disposeRequested, 1);
 
             if (!TryEnterOperation())
             {
-                GC.SuppressFinalize(this);
+                // 操作进行中：释放请求已登记，ExitOperation 在其完成时协调回收；
+                // 本对象不置 _disposed，保留可重试状态（再次 Dispose 或退出路径均可完成）。
                 return;
             }
 
             try
             {
-                if (_transaction is not null && !_rollbackConfirmedCleanupPending)
-                {
-                    try
-                    {
-                        _transaction.Rollback();
-                    }
-                    catch
-                    {
-                        // 尽力终结；结果分类不属于 Dispose 的职责。
-                    }
-
-                    _rollbackConfirmedCleanupPending = true;
-                }
-
-                try
-                {
-                    DisposeTransaction();
-                }
-                catch
-                {
-                    // 尽力释放
-                }
-
-                try
-                {
-                    DisposeSession();
-                }
-                catch
-                {
-                    // 尽力释放
-                }
-
-                _trackedEntities.Clear();
+                CleanupForDispose();
+                Interlocked.Exchange(ref _disposed, 1);
             }
             finally
             {
-                ExitOperation();
-                GC.SuppressFinalize(this);
+                Interlocked.Exchange(ref _operationInProgress, 0);
             }
+
+            GC.SuppressFinalize(this);
         }
 
-        private async Task DisposeTransactionAsync()
+        private void CleanupForDispose()
         {
-            if (_transaction is null)
+            if (_transaction is not null && !_rollbackConfirmedCleanupPending)
             {
-                return;
+                try
+                {
+                    _transaction.Rollback();
+                }
+                catch
+                {
+                    // 尽力终结；结果分类不属于 Dispose 的职责。
+                }
+
+                _rollbackConfirmedCleanupPending = true;
             }
 
-            await _transaction.DisposeAsync().ConfigureAwait(false);
-            _transaction = null;
-        }
-
-        private void DisposeTransaction()
-        {
-            if (_transaction is null)
+            try
             {
-                return;
+                DisposeSession();
+            }
+            catch
+            {
+                // 尽力释放
             }
 
-            _transaction.Dispose();
-            _transaction = null;
+            try
+            {
+                DisposeTransaction();
+            }
+            catch
+            {
+                // 尽力释放
+            }
+
+            try
+            {
+                DisposeConnection();
+            }
+            catch
+            {
+                // 尽力释放
+            }
+
+            _trackedEntities.Clear();
         }
 
         private async Task DisposeSessionAsync()
@@ -407,17 +476,98 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
             _session = null;
         }
 
+        private async Task DisposeTransactionAsync()
+        {
+            if (_transaction is null)
+            {
+                return;
+            }
+
+            await _transaction.DisposeAsync().ConfigureAwait(false);
+            _transaction = null;
+        }
+
+        private void DisposeTransaction()
+        {
+            if (_transaction is null)
+            {
+                return;
+            }
+
+            _transaction.Dispose();
+            _transaction = null;
+        }
+
+        private async Task DisposeConnectionAsync()
+        {
+            if (_connection is null)
+            {
+                return;
+            }
+
+            await _connection.DisposeAsync().ConfigureAwait(false);
+            _connection = null;
+        }
+
+        private void DisposeConnection()
+        {
+            if (_connection is null)
+            {
+                return;
+            }
+
+            _connection.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            _connection = null;
+        }
+
         private void EnterOperation(string operation)
         {
+            if (Volatile.Read(ref _disposeRequested) != 0)
+            {
+                throw new ObjectDisposedException(nameof(PalOrmUnitOfWork<TProvider>));
+            }
+
             if (Interlocked.CompareExchange(ref _operationInProgress, 1, 0) != 0)
             {
                 throw new InvalidOperationException(
                     $"A unit-of-work operation is already in progress; '{operation}' was rejected to keep " +
                     "the native transaction under a single owner.");
             }
+
+            if (Volatile.Read(ref _disposeRequested) != 0)
+            {
+                ExitOperation();
+                throw new ObjectDisposedException(nameof(PalOrmUnitOfWork<TProvider>));
+            }
         }
 
-        private void ExitOperation() => Interlocked.Exchange(ref _operationInProgress, 0);
+        private void ExitOperation()
+        {
+            Interlocked.Exchange(ref _operationInProgress, 0);
+
+            if (Volatile.Read(ref _disposeRequested) == 0 || Volatile.Read(ref _disposed) != 0)
+            {
+                return;
+            }
+
+            if (!TryEnterOperation())
+            {
+                // 另一操作已接管所有权；其退出时再次协调。
+                return;
+            }
+
+            try
+            {
+                CleanupForDispose();
+                Interlocked.Exchange(ref _disposed, 1);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _operationInProgress, 0);
+            }
+
+            GC.SuppressFinalize(this);
+        }
 
         private bool TryEnterOperation() => Interlocked.CompareExchange(ref _operationInProgress, 1, 0) == 0;
     }

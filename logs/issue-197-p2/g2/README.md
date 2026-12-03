@@ -1,8 +1,27 @@
 # Issue #197 P2 G2 证据记录：PalORM UoW Provider 契约 + 真实 PostgreSQL 故障证据
 
-日期：2026-12-03
-环境：linux-x64，SDK 11.0.100，专用容器 `cc-197-pg`（PostgreSQL 16.16 alpine，127.0.0.1:38645），
-串行执行（一次一个套件）。
+日期：2026-12-03（v2 修订，回应 PR #205 审查四项）
+环境：linux-x64，SDK 11.0.100，专用容器 `cc-197-pg`（PostgreSQL 16.16 alpine，127.0.0.1:38645，
+`POSTGRES_HOST_AUTH_METHOD=trust`，用户 `postgres`），串行执行（一次一个套件）。
+
+## v2 修订记录（审查修复，2026-12-03）
+
+审查裁定「PR #205 建议修订后再合并，G2 暂不放行」，四项修复：
+
+1. **[P1] 断线后写入脱离 UoW 自动提交** → adapter 改为消费 P1 受管会话 seam（crest.2）：
+   `BeginTransactionAsync` 自建连接 + 原生事务 + `DataSession.AttachManaged` 借入视图；
+   借入后重绑/重连/并行读被守卫拒绝。新场景：断线后再次执行确定性失败、零落库、结算 Unknown/Failed。
+2. **[P1] PG 丢弃事务时 UoW 仍报已提交并发布事件** → `SaveChangesAsync`（flush 阶段）执行事务内
+   `SELECT 1` 探针：任何语句错误后 PG 事务进入 aborted，探针以 25P02 暴露，内核按「已确认回滚」
+   分类（RolledBack/RolledBack、零通知），不再把被服务端降级为 ROLLBACK 的 COMMIT 报成已提交。
+3. **[P2] Dispose 与 BeginTransactionAsync 并发遗留连接** → `_disposeRequested` 请求登记 +
+   操作退出路径（`ExitOperation`）协调回收；拿不到操作所有权时保留可重试状态（不置 `_disposed`），
+   操作完成时完成清理；释放后操作确定性抛 `ObjectDisposedException`。
+4. **补「提交已确认、随后清理失败」执行证据** → 测试 Provider 在连接释放叶子注入
+   `IOException`，断言数据已落库、`TransactionOutcome=Committed` 保留、无第二次写入。
+
+冻结包随之更新为 **7.1.0-crest.2**（含 P1 受管会话 seam，origin commit `b711b198`），
+包身份与 SHA256 见 `third_party/palorm-feed/README.md`。
 
 ## G2 门禁定义（Issue #197 §4）
 
@@ -13,15 +32,27 @@
 | 套件 | 用例数 | 结果 | 证据 |
 | --- | --- | --- | --- |
 | `CrestCreates.OrmProviders.Tests`（`FullyQualifiedName~PalOrm`，无 DB） | 15 | 15/15 通过 | `logs/issue-197-p2/green/ormproviders-green.log` |
-| `CrestCreates.IntegrationTests.PalOrmUnitOfWorkPostgresTests`（真实 PG 16） | 13 | 13/13 通过 | `logs/issue-197-p2/green/pg-green.log` |
+| `CrestCreates.IntegrationTests`（`FullyQualifiedName~PalOrmUnitOfWork`，真实 PG 16） | 17 | 17/17 通过（13 契约 + 4 故障） | `logs/issue-197-p2/green/pg-green.log` |
 
 RED 先行证据（夹具先行阶段，实现尚为 NotImplementedException）：
 `logs/issue-197-p2/red/ormproviders-red.log`（11 failed / 3 passed）、
 `logs/issue-197-p2/red/pg-red.log`（9 failed）。
 
+v2 完整回归序列（串行，一次一个套件，SDK 11.0.100，linux-x64）：
+
+| 步骤 | 套件 | 结果 | 日志 |
+| --- | --- | --- | --- |
+| 1 | 解决方案构建 | 0 错误（26 告警均既有类别，无一来自 PalORM） | `logs/issue-197-p2/green/solution-build.log` |
+| 2 | `CrestCreates.DependencyBoundaries.Tests`（带 `CREST_RUNTIME_PG_CONNECTION` 指向 cc-s1-pg） | 323/323 | `logs/issue-197-p2/green/dependency-boundaries-green.log` |
+| 3 | `CrestCreates.OrmProviders.Tests` 全量 | 430/430 | `logs/issue-197-p2/green/ormproviders-full-green.log` |
+| 4 | `CrestCreates.IntegrationTests` 全量（完整容器 env 矩阵，含 HealthConnectivity） | 120/120（103+17） | `logs/issue-197-p2/green/integration-full-green.log` |
+| 5 | `SaaSHelpdesk.Tests` 全量（配 `CREST_HELPDESK_TEST_PG_CONNECTION`） | 334/334 | `logs/issue-197-p2/green/helpdesk-full-green.log` |
+
 ## 真实 PostgreSQL 故障/边界场景矩阵（G2 核心）
 
-`PalOrmUnitOfWorkPostgresTests` 使用真实 Npgsql 连接（`Pooling=false`，`Application Name=crest-palorm-uow-probe`），
+### `PalOrmUnitOfWorkPostgresTests`（契约矩阵，schema `paluow_{Guid}`）
+
+使用真实 Npgsql 连接（`Pooling=false`，`Application Name=crest-palorm-uow-probe`），
 每测试独立 schema `paluow_{Guid}`，表 `palorm_uow_probe`。
 
 | 场景 | 测试 | 断言要点 | Invariant |
@@ -38,27 +69,47 @@ RED 先行证据（夹具先行阶段，实现尚为 NotImplementedException）�
 | 后端终止 + Commit | `Commit_after_backend_termination_reports_unknown_instead_of_committed_or_rolled_back` | `pg_terminate_backend` 杀会话后 Complete 抛，Unknown+Failed | PORM-I04（Unknown ≠ 成功/已知回滚） |
 | 未完成 Dispose | `Uncompleted_dispose_terminates_the_transaction_and_reports_rolled_back` | 自动终止事务，RolledBack | 释放即终结 |
 
+### `PalOrmUnitOfWorkFaultTests`（v2 新增故障矩阵，schema `palormf_{Guid}`）
+
+| 场景 | 测试 | 断言要点 | 审查项 |
+| --- | --- | --- | --- |
+| 断线后写入不逃逸 | `Writes_after_backend_termination_fail_inside_the_managed_session_and_land_nothing` | 正常事务内插入 armed 行 → `pg_terminate_backend` → 第一条命令抛驱动异常；第二条命令被 PalORM 借入事务存活守卫（ITM-640/767）拒绝，消息含 "outside the intended transaction"（绝不静默重连自动提交）；CompleteAsync 抛，TransactionOutcome=**Unknown**、State=Failed、RollbackTerminationFailure is `UnitOfWorkAbandonFailureException`；armed 行与逃逸行均 **0 行** | P1-1 / PORM-I03 / PORM-I04 |
+| aborted 事务完成路径 | `Complete_after_a_caught_statement_error_reports_rollback_and_publishes_nothing` | 事务内插入后制造 23505 捕获 → 跟踪带域事件实体 → CompleteAsync 的 flush 探针抛 `PostgresException` SqlState=**25P02** → State=**RolledBack**、TransactionOutcome=**RolledBack**、NotificationOutcome=**None**、publisher **零发布**、实体事件队列保留 1 条、DB **0 行** | P1-2 / 结算与数据库一致且零通知 |
+| Dispose 与 begin 并发 | `Dispose_during_begin_reclaims_the_connection_after_the_in_flight_operation_finishes` | `GatedOpenProvider` 在 OpenAsync 阻塞制造确定性并发窗口：begin 进行中 Dispose 返回（Session 仍 null）；放行后 begin 抛 `ObjectDisposedException`、Session null；pg_stat_activity 连接 **1→0**；二次 Dispose 幂等 | P2-3 / 最终回收 + 可重试状态 |
+| 提交已确认 + 清理失败 | `Commit_confirmed_cleanup_failure_preserves_committed_fact_without_a_second_write` | `CleanupFaultingProvider` 在连接释放叶子注入 `IOException`：CompleteAsync 抛 `UnitOfWorkCommitCleanupFailureException`；State=Failed、TransactionOutcome=**Committed**、NotificationOutcome=**None**；行存在 **1 行** 且按 note 计数 **1 行**（无第二次写入） | 第 4 项 / 提交事实保留 |
+
 故障注入方式：
 
 - 连接级：`pg_terminate_backend(pid)` 终止受管会话后端（真实网络级故障）。
 - 连接建立失败：行为套件用 `127.0.0.1:1` 拒绝连接（无 DB 用例）。
-- SQL 级：主键唯一冲突（23505）。
-- 取消：已取消的 CancellationToken。
+- SQL 级：主键唯一冲突（23505）→ 后续 25P02（aborted 事务）。
+- 并发窗口：测试 Provider 包装连接的 OpenAsync 闸门（`TaskCompletionSource`）。
+- 清理失败：测试 Provider 包装连接的 `Dispose`/`DisposeAsync` 在真实释放后注入 `IOException`。
 
-## 重要契约事实（PalORM 冻结包 7.1.0-crest.1 实测）
+## 重要契约事实（PalORM 冻结包 7.1.0-crest.2 实测）
 
 1. 原生 SQL 命令失败**透传驱动异常**（如 `Npgsql.PostgresException`），不翻译为
    `PalORM.UniqueConstraintViolationException`；adapter 不做异常翻译。
 2. PalORM 连接池默认回池；连接计数度量必须 `Pooling=false`（连接串经 PalORM rewrite 保留该开关）。
-3. 会话级重连不支持（LIFE-002），故障后连接不再可用——与 PORM-I03「不静默重连」一致。
+3. 受管借入视图（P1 seam）下会话**无重连/自治事务/并行读/会话级 SQL 降级路径**；
+   借入事务随连接断裂被驱动释放后，后续命令被借入事务存活守卫响亮拒绝——与 PORM-I03 一致。
+4. PostgreSQL 在任何语句错误后把事务标记为 aborted，其后的 COMMIT 被服务端当作 ROLLBACK
+   且驱动不抛异常；结算必须以事务内探针（flush 阶段 `SELECT 1`）暴露该状态。
+5. `AttachManaged` 拒绝 `ReadConnectionString`/`SessionSetupSql` 等会话级 SQL 路径；
+   UoW 自建连接并执行 `TProvider.InitializeConnectionAsync`，命令事务绑定经
+   `transaction.Connection`（Npgsql 驱动要求事务对象归属其连接）。
 
 ## 诚实边界
 
-- **提交确认后清理失败**路径（`UnitOfWorkCommitCleanupFailureException`）无法用真实 PG 制造
-  （无注入点），仅经代码审查与 EF 蓝本逐行对齐，未执行证据。
+- **提交确认后清理失败**的执行证据来自**测试侧包装 Provider** 的连接释放叶子注入
+  （`CleanupFaultingProvider`，委托真实 `PostgreSqlProvider`），不等价于生产 Npgsql 的真实释放故障；
+  真实生产叶子故障未制造。
 - **lease provider/borrower 未实现**：P2 内无验收夹具消费者（CAP 组合属单独探测），
   `IUnitOfWorkManagedResource` 四属性已实现并被测试覆盖，lease 签发/借用核对留 P3/P5。
 - `RequiresNew` 不支持（`supportsRequiresNew: false`，FreeSql/SqlSugar 先例），
   注册套件断言在 BeginScope 期确定性拒绝。
 - 仅 PostgreSQL 16 / linux-x64 / JIT 宿主；不推导其他 Provider、RID 或 NativeAOT 状态。
 - 未探测 CAP/runtime transaction composition（Issue 要求单独探测后再声明）。
+- 断线场景的第二条命令由 PalORM 借入事务存活守卫（ITM-640/767）拒绝；受管会话自身的
+  重连拒绝守卫（`EnsureNotManaged`）为其下游纵深，本场景未单独触发。
+
