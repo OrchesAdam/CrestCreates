@@ -1,7 +1,7 @@
 # Issue #197 — PalORM NativeAOT 业务持久化路线设计
 
 日期：2026-12-03
-状态：路线设计草案，待维护者评审。P0 方向裁定与证据见 [P0 ADR](../review/2026-12-03-issue-197-p0-adr.md) 与 [P0 证据归档](../review/2026-12-03-issue-197-p0-evidence/README.md)。
+状态：路线设计草案，待维护者评审。P0 方向裁定与证据见 [P0 ADR](../../review/2026-12-03-issue-197-p0-adr.md) 与 [P0 证据归档](../../review/2026-12-03-issue-197-p0-evidence/README.md)。
 范围：CrestCreates（本仓库）+ `OrchesAdam/PalORM` fork（跨仓库）。PORM-I01…I10 不变量直接引用 Issue #197 §3，本文件只定义落点与验收方式，不重述条文。
 
 ---
@@ -39,7 +39,9 @@ tests/Persistence/CrestCreates.Data.PalORM.AotFixture.Tests/  原生门禁（模
 tests/Persistence/CrestCreates.Data.PalORM.AotHost/           Runtime.Persistence.PostgreSql.AotFixture）
 ```
 
-- `OrmProvider` 封闭枚举（`src/Persistence/CrestCreates.Data.Abstractions/OrmProvider.cs`）新增 `PalOrm` 成员；生成器分派与支持矩阵同批更新（新成员出现即有行为断言，无静默 fallback）。
+- 两处 **Provider 身份面**必须同批且分别定义，不能互相替代：
+  - UoW 绑定枚举 `CrestCreates.Data.Abstractions.OrmProvider`（封闭三成员，`Persistence/CrestCreates.Data.Abstractions/OrmProvider.cs`）新增 `PalOrm`；`AddUnitOfWorkProvider`/绑定/租约/`UnitOfWorkScopeProvider` 均消费该枚举。
+  - 生成器声明面是**字符串**：`EntityAttribute.OrmProvider`（`Framework/Ddd/CrestCreates.Domain.Shared/Attributes/EntityAttribute.cs:10`，默认 `"EfCore"`；注释列 EfCore/SqlSugar/FreeSql）。正式生成入口是 `EntitySourceGenerator`（`EntityGenerator/EntitySourceGenerator.cs:94-97` 调用、`:309` `GenerateRepositoryImplementation`），非 EF provider 由 `RepositoryGeneratorDiagnostics`（`RepositoryGeneratorDiagnostics.cs`）拒绝：FreeSql/SqlSugar → `CCCREPO001`，未知值 → `CCCREPO002`，均 error、无 EF fallback。P4 在该入口新增 `"PalOrm"` 显式分支并调整诊断策略；`RepositorySourceGenerator.GenerateRepositoryImplementation`（`:509`）是死代码（调用点 `:230` 已注释），**不是改动目标**；`Domain.Shared.Enums.OrmProvider` 无消费者，不在范围。
 - 三 Provider 并存触发 `OrmProviderSupportMatrix` §5 的共享内核重评估条件：本设计显式裁定 **PalORM 仓储独立实现**（与 FreeSql/SqlSugar 同策略），理由：PalORM 是编译期生成 + 参数化链式构建模型，没有表达式翻译、没有 fake `IQueryable`，与两 SDK 的共同点不足以支撑稳定的共享抽象；若 P3 出现第二处同构缺陷，再按矩阵退出条件重开。
 
 ### 3.2 P1：fork 受管会话契约（Crest 契约先行）
@@ -64,7 +66,11 @@ tests/Persistence/CrestCreates.Data.PalORM.AotHost/           Runtime.Persistenc
 - 事务租约：`PalOrmTransactionLeaseProvider`（lease 语义与 EF 同口径：租约 = 当前绑定事务身份，只读），borrower 适配 P1 的借入会话；受管资源身份暴露给 `UnitOfWorkExecutionTokenAccessor` 组合。
 - 能力声明（`UnitOfWorkProviderCapabilities`）：`SupportsTransactions=true`；`SupportedIsolationLevels` 按 P2 实测登记（PG ReadCommitted/RepeatableRead/Serializable 逐项证据，未验证即不声明）；abandon 语义（PromptTermination/DiscardUncommitted）按实测二选一，不满足即不声明并由 preflight 拒绝。
 - `RequiresNew`：仅当 fork 能提供独立会话/连接隔离并通过套件才声明 `supportsRequiresNew + ambientContextFactory`；否则沿用 FreeSql/SqlSugar 先例，执行前确定性拒绝。
-- 结算：复用内核四维结果（参与状态/事务结果/通知结果/释放）；PalORM commit 异常 → Kernel `Unknown` 语义保持；提交确认后才置 Committed 并发通知；回滚/abandon 不得部分提交（PORM-I02/I04）。
+- 结算：复用内核四维结果（参与状态/事务结果/通知结果/释放），提交结果映射必须三分，不得一律记 `Unknown`：
+  - **提交派发失败/响应丢失** → `Unknown`（内核既有：回滚尝试不改写 Unknown）；
+  - **提交已确认、事务句柄清理（Dispose）失败** → provider 必须抛 `UnitOfWorkCommitCleanupFailureException`（`Data.Abstractions/UnitOfWorkExceptions.cs:36`）；内核固定 `Committed` + `Failed`（`UnitOfWorkScopeSettlement.cs:88-94`），不得改写为 Unknown、不得触发重放。P2 以真实 PG 验证「提交已落库、清理失败入诊断、无第二次写入」；
+  - **提交前 flush/rollback-only/终结失败** → 既有 `KnownRollback`/`Unknown` 阶梯不变（含 abandon 清理失败对称语义）；
+  - 提交确认后才发通知（`IUnitOfWorkCommittedNotifier`）；回滚/abandon 不得部分提交（PORM-I02/I04）。
 - 注册：`AddPalOrmWithUow()`（模块 + binding + 能力），`AddCrestPalOrmRepositories()` 泛型仓储注册（`ICrestRepositoryBase<,>`/`IRepository<,>`）。与 EF 同宿主并存策略在 P2 定案：同一 UoW 只能一个 provider 绑定（内核既有 fail-fast），跨 provider 组合明确拒绝。
 
 验收：复用既有 UoW provider 契约套件形状（EF 对照），新增 `PalOrmProviderUoWContractTests`、`PalOrmCommitOutcomeAndResourceOwnershipTests`；真实 PG 上 Required/RequiresNew/rollback-only/abandon/取消/未知提交矩阵。
@@ -74,13 +80,15 @@ tests/Persistence/CrestCreates.Data.PalORM.AotHost/           Runtime.Persistenc
 - `PalOrmRepository<TEntity,TKey>` / `PalOrmRepository<TEntity>` 实现 `IRepository` + `ICrestRepositoryBase`（生成 CRUD 实际依赖后者，`src/Framework/Ddd/CrestCreates.Domain/Repositories/ICrestRepositoryBase.cs`）。参照 FreeSql/SqlSugar 独立实现先例，但执行面用 PalORM 编译期生成命令 + 参数化链式查询。
 - `GetQueryable()`：**确定性 `NotSupportedException`**（沿用矩阵「伪 IQueryable unsupported」条款）；`IQueryableBuilder` 由 `PalOrmQueryableBuilder` 实现，映射到 PalORM 链式构建器（参数化条件、稳定排序、`ToPagedResultAsync`、投影、count）。
 - 租户/软删/审计/并发在仓储内强制执行：租户列谓词（读/写归属）、`[SoftDelete]` live-row、`[ConcurrencyCheck]` 版本化写入、审计 stamp；普通受管入口不暴露 `Raw`/`IgnoreFilters`/hard-delete。
-- 数据权限：`IDataPermissionFilter`（`Domain.Shared/DataFilter`）当前以 `IQueryable` 为形状、由生成 CRUD 服务与 `CrestAppServiceBase` 调用，不在仓储内部。P3 提供 builder 形状的过滤应用（`PalOrmQueryableBuilder` 上等价 Self/Org/租户谓词），并证明与 EF 差分等价；若 RED 证明需要独立强制谓词 seam（混合 OR/JOIN/count/分页/投影/批量无法用现有 builder 表达），才向 fork 提 `MandatoryPredicateContractTests` 对应能力。
+- 数据权限（读路径）：`IDataPermissionFilter`（`Domain.Shared/DataFilter`）当前以 `IQueryable` 为形状、由生成 CRUD 服务与 `CrestAppServiceBase` 调用，不在仓储内部。P3 提供 builder 形状的过滤应用（`PalOrmQueryableBuilder` 上等价 Self/Org/租户谓词），并证明与 EF 差分等价；若 RED 证明需要独立强制谓词 seam（混合 OR/JOIN/count/分页/投影/批量无法用现有 builder 表达），才向 fork 提 `MandatoryPredicateContractTests` 对应能力。
+- **写入路径强制点（评审 P1，必须随 P3/P4 交付）**：生成 CRUD 的 Update/Delete 是 `Repository.GetAsync(id)` → `ValidateDataOwnershipAsync`（默认仅租户匹配，`CrudServiceImplementationEmitter.cs:309-324`）→ `Repository.UpdateAsync/DeleteAsync`（同文件 `:157-216`），**不经过查询 builder 的数据权限过滤**；只给查询侧加 Self/Org 谓词不会约束按键写入。P3/P4 必须把数据权限约束下沉到最终写命令：按键读改写走「带数据权限谓词的读」或条件写入/删除（谓词包含租户 + Self/Org + 软删 + 并发标记），或在该形状无法安全表达时执行前 fail-closed 拒绝，禁止依赖查询侧过滤。验收：同租户内超出 Self/Org 范围的按键 Update/Delete 负控，断言业务入口/仓储写入调用计数为 0 且真实 DB 零写入。
 - 差分与负控：`PalOrmRepositoryContractTests`（对照 EF 的 observable semantics，而非语法）、`PalOrmTenantDataPermissionContractTests`（跨租户/JOIN/count/page/aggregate/update/delete/upsert 负控矩阵，fail-closed）。
 
 ### 3.5 P4：映射、SourceGen 与 Generated CRUD 接入
 
 - 映射：`[Entity]` 生成链现有产物是 EF 专属 `{Entity}Mapping : IEntityTypeConfiguration<T>`（`EntitySourceGenerator`）。新增 PalORM 分支：生成 `[Table]/[Key]/[Column]`（含 `[TenantAware]`/`[SoftDelete]`/`[ConcurrencyCheck]`/`[OwnedJson]` 对位）声明或等价的编译期映射描述，由 `PalORM.SourceGen` 消费；不改变 EF 路径产物。`[GenerateObjectMapping]`（DTO↔实体内存映射）与持久化映射边界不变。
-- `[GenerateRepository]`：`CCCREPO001` 当前对 FreeSql/SqlSugar 拒绝；新增 PalORM 分支（生成 `PalOrmRepository` 派生或独立 base），分派点 `RepositorySourceGenerator.cs:509-531`。
+- **编译顺序（评审 P2，G4 验收条件）**：PalORM SourceGen 经 `ForAttributeWithMetadataName("PalORM.TableAttribute")` 发现实体，**看不到同一编译轮内其他生成器的输出**。因此 PalORM 映射必须来自源码声明，或来自 `CoreCompile` 之前的普通 `Compile` 输入（沿用 #128 的 BuildTasks 前置物化模式：Crest 预编译步骤把映射文件物化为普通 Compile 项）。禁止「Crest SG 同轮生成 `[Table]` 再指望 PalORM SG 发现」方案。G4 以真实 MSBuild 消费者断言发现顺序与 `CoreCompile` 输入清单；负控：映射缺失时确定性失败，无静默空映射。
+- 仓储生成（评审 P2 修正）：正式入口是 `[Entity(GenerateRepository=true)]` → `EntitySourceGenerator.GenerateRepositoryImplementation`（`EntityGenerator/EntitySourceGenerator.cs:94-97` 调用、`:309` 实现），诊断在 `RepositoryGeneratorDiagnostics`（非 EF → `CCCREPO001`、未知值 → `CCCREPO002`，error、无 fallback）。P4 新增 `"PalOrm"` 分支（生成 `PalOrmRepository` 派生或独立 base）并调整 `CCCREPO001` 对 PalOrm 的适用性；`RepositorySourceGenerator.GenerateRepositoryImplementation`（`:509`，switch 在 `:516-530`）是死代码（调用点 `:230` 注释），不修改。验收以真实 MSBuild 消费者验证声明→诊断→生成全链（含 netstandard2.0 生成器在消费者工程中的行为）。
 - Generated CRUD 查询适配：typed adapter 当前静态生成 `IQueryable<T>` 形状（`CrudTypedQueryAdapterEmitter`：过滤器 switch → `Where` 表达式组合、`Count/Skip/Take/ToList`）。P4 将 emitter 参数化为**按 Provider 输出**：EF 保持现状；PalORM 变体输出 `PalOrmQueryableBuilder` 调用（静态、编译期生成、无表达式翻译、无伪 IQueryable）。生成服务实现（`CrudServiceImplementationEmitter`）的 `GetQueryable()` 读路径同批参数化；`[UnitOfWorkMo]` 与 `IDataPermissionFilter` 绑定维持内核路径。
 - 注册与 JSON：复用现有每程序集激活（`AddGeneratedCrud` 贡献 + handler module + per-Host JSON configurator）与 JsonContracts 预编译 root 闭合；PalORM 变体不得引入运行时反射或宽泛 preservation root。多程序集模型、继承/值转换/nullable、真实表 drift（`ValidateSchemaAsync` 夹具）纳入验收。
 - 部署：生产 schema 版本化沿用既有显式部署迁移路径（PORM-I08），不引入第二迁移框架；`MigrateAsync` 仅限测试夹具/专用容器。
@@ -105,7 +113,7 @@ tests/Persistence/CrestCreates.Data.PalORM.AotHost/           Runtime.Persistenc
 | P1 | fork 受管会话契约（borrowed connection/transaction、租约、禁降级、结算三分类） | G1：真实 PG 故障契约套件 + owned 回归 + 原生 publish/link/run |
 | P2 | `CrestCreates.Data.PalORM` adapter：UoW provider + 能力 + lease/borrower + 注册；CapabilityMap 登记；`OrmProvider.PalOrm` | G2：既有 UoW provider 套件形状 + 真实 PG 故障证据；RequiresNew/isolation 逐项实测或拒绝 |
 | P3 | 有界仓储/查询面 + 租户/软删/审计/并发/数据权限强制 + EF 差分矩阵 | G3：差分契约套件 + 负隔离矩阵（fail-closed），真实 PG |
-| P4 | PalORM 映射生成 + `[GenerateRepository]` 分支 + Generated CRUD emitter 参数化 + JSON/注册闭合 | G4：独立 NuGet 消费者 + Trim/Native publish-link-run + 映射负控 |
+| P4 | PalORM 映射生成 + `[GenerateRepository]` 分支 + Generated CRUD emitter 参数化 + JSON/注册闭合 | G4：独立 NuGet/MSBuild 消费者（真实声明→诊断→生成链 + 编译顺序断言）+ Trim/Native publish-link-run + 映射负控 |
 | P5 | AssetManagement 金链闭环 | G5：业务主链证据 + 独立审查 |
 | P6 | 生产资格：soak/并发/性能预算、安全/依赖/许可审计、升级/回滚指南、支持矩阵与包来源/CI | G6：APPROVED / APPROVED_WITH_NON_BLOCKING_GAPS / NOT_READY |
 
@@ -133,7 +141,8 @@ CrestCreates（新增，P2–P5 逐步激活）：
   PalOrmProviderUoWContractTests            P2  （复用既有 Provider/UoW 契约形状）
   PalOrmCommitOutcomeAndResourceOwnershipTests P2
   PalOrmRepositoryContractTests             P3  （对照 EF observable semantics）
-  PalOrmTenantDataPermissionContractTests   P3  （负隔离矩阵）
+  PalOrmTenantDataPermissionContractTests   P3  （负隔离矩阵 + 同租户越权按键写负控：零写入口调用/零 DB 写入）
+  PalOrmWritePathScopeTests                 P3/P4（Update/Delete 最终命令的租户+Self/Org+软删+并发约束）
   PalOrmDependencyBoundaryTests             P2  （或并入 DependencyBoundaries 守卫）
   PalOrmGeneratedCrudNativePipelineTests    P4  （独立包 + 原生 publish/link/run）
   PalOrmBusinessOutboxCompositionTests      P5
@@ -149,7 +158,7 @@ fork（跨仓库）：
 ## 7. 风险与诚实边界
 
 - **PalORM 链式查询运行期构建 SQL**（参数化、零反射）与 EF 的语义等价只能按差分矩阵逐项声明；JOIN/聚合/投影外的复杂形状默认拒绝，不做客户端过滤。若 P3 差分暴露 builder 表达力缺口，才评估向 fork 提强制谓词/查询 seam，且须以 RED 证据为前提。
-- **Generated CRUD emitter 参数化**是框架级生成器改动：EF 输出必须零 diff（既有 28/28 原生门禁 + JSON 快照/typing 套件回归）；PalORM 变体只生成有界查询面，不生成通用 LINQ。
+- **Generated CRUD emitter 参数化**是框架级生成器改动：EF 输出必须零 diff（既有 GeneratedCrud 夹具 28/28 = 25 非原生 + 3 NativeAOT 门禁，见支持矩阵 §2.1——不把 28 当作独立原生计数；外加 JSON 快照/typing 套件回归）；PalORM 变体只生成有界查询面，不生成通用 LINQ。
 - **结算语义**：Unknown/回填/崩溃恢复在 P1/P2 逐项验证；不为 PalORM 放宽内核已收口的四维结果。
 - **证据身份**：P0 日志为 net10 契约基线历史证据；net11 重基线完成前不构成 net11 结论。NativeAOT 声明只覆盖实际执行的 fixture 场景（linux-x64），不推导其他 RID/方言/Provider 组合。
 - **fork 上游健康**：Nightly（CI Health Check）与 Performance Gate（Restore）失败根因未核实；不以其 CI 结果作 fork 验收，也不静默禁用失败门禁。

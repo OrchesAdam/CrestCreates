@@ -6,7 +6,7 @@
 > 属临时目录；重建入口为其中的 `env.sh` / `qualify.sh` / `qualify-candidate.sh` / `qualify-composition.sh`。
 > PR #201 完成 net11 升级后，P0 组合证据需按 ADR §8 在 net11 线重跑；此前不得引用为 net11 结论。
 
-执行日期为 2026-12-01。本目录为**归档副本**：保留全部日志（`logs/`，71 文件）、三个候选包（`candidate-feed/`，`CrestCreates.PalORM.*` 7.1.0-p0.6360a997）、独立消费者锁文件与还原图（`candidate-consumer/`）以及复跑脚本（`verify-evidence.py`、`env.sh`、`qualify*.sh`）。原始工作区的其余内容（钉版 SDK、1.7G 包缓存、生成源码、诊断、原生 ELF 二进制，约 4.8G）不随仓库提交，保留在 `/tmp/crest-197-p0.cYM6Dr` 临时目录；原生二进制的 SHA256 记录在 [native-sha256.txt](logs/native-sha256.txt)。数据库来自专用 loopback 容器，PG 16.16 与 MySQL 8.4.13。继承集成测试同时使用两种数据库，独立消费和跨框架组合仅使用 PostgreSQL。
+执行日期为 2026-12-01。本目录为**归档副本**：保留全部日志（`logs/`，71 文件）、三个候选包（`candidate-feed/`，`CrestCreates.PalORM.*` 7.1.0-p0.6360a997）、消费者与夹具源码（`consumer/`、`candidate-consumer/`、`composition/`，含锁文件与还原图）、包内容检查脚本（`check-packages.py`）以及复跑脚本（`verify-evidence.py`、`env.sh`、`qualify*.sh`）。原始工作区的其余内容（钉版 SDK、1.7G 包缓存、生成源码、诊断、原生 ELF 二进制，约 4.8G）不随仓库提交，保留在 `/tmp/crest-197-p0.cYM6Dr` 临时目录；原生二进制的 SHA256 记录在 [native-sha256.txt](logs/native-sha256.txt)。数据库来自专用 loopback 容器，PG 16.16 与 MySQL 8.4.13。继承集成测试同时使用两种数据库，独立消费和跨框架组合仅使用 PostgreSQL。
 
 | 验收点 | 结果 | 证据 |
 | --- | --- | --- |
@@ -28,7 +28,19 @@
 python verify-evidence.py
 ```
 
-复跑执行夹具时，将 [env.sh](env.sh) 中的 PostgreSQL 连接换成新的专用测试数据库，并导出 `PALORM_MYSQL_CONNECTION` 后执行以下命令。组合脚本使用同一专用 PostgreSQL 实例下名为 `palorm_composition` 的独立数据库。测试会创建、修改和清理表，应使用空的临时数据库。全量复跑用新包缓存和本地 feed，以免复用旧的同版本包；脚本中的绝对路径指向原始 `/tmp/crest-197-p0.cYM6Dr` 工作区，在别处复跑需按相同布局调整。
+复跑执行夹具时，将 [env.sh](env.sh) 中的 `P0_DIR` 和 PostgreSQL 连接换成新的专用实例，并导出 `PALORM_MYSQL_CONNECTION` 后执行以下命令。组合脚本使用同一专用 PostgreSQL 实例下名为 `palorm_composition` 的独立数据库。测试会创建、修改和清理表，应使用空的临时数据库。全量复跑用新包缓存和本地 feed，以免复用旧的同版本包。
+
+### 从干净检出重建工作区
+
+脚本按 `env.sh` 的 `P0_DIR` 布局读取工作区（`fork/`、`inherited/`、`candidate/`、`consumer/`、`candidate-consumer/`、`composition/`、`crest-contracts/`、`feed/`、`logs/`、`sdk/`）。归档提供复跑脚本与消费者/夹具源码；其余按固定输入重建：
+
+1. 钉版 SDK 11.0.100：安装包哈希见 [sdk-checksum.log](logs/sdk-checksum.log)，解压到 `$P0_DIR/sdk` 并创建 `.ready`。
+2. PalORM 源：克隆 `OrchesAdam/PalORM` 并检出 `6360a997`。`fork/` 为原树（产出 `PalORM.*` 原包 ID 包）；`candidate/` 叠加 [包身份差异](logs/package-identity.diff)（包 ID/RepositoryUrl/LICENSE/targets 改名，产出 `CrestCreates.PalORM.*`）；`inherited/` 为跑继承套件的树。
+3. Crest 契约：检出 `d0505d77` 到 `crest-contracts/`；组合脚本另需 `~/.dotnet` SDK 10.0.114（历史证据身份的一部分）。
+4. 数据库：专用 loopback PostgreSQL 16.16（`palorm` 与 `palorm_composition` 两库）与 MySQL 8.4.13。
+5. 包缓存：新建 `nuget/`、`nuget-http/`、`feed/`，不复用同版本旧包。
+
+`qualify.sh` 显式聚合必需步骤：除既知 RED（`consumer-net10-runtime-red`=1、`probe-external-connection`=10、`consumer-native-external-red`=10）外均期望 0；任一偏差或必需步骤被跳过时打印 `QUALIFY_FAILED` 命名清单并以非零退出（沙箱注入分包 19 / 继承构建 17 均已验证会被捕获）。`qualify-candidate.sh` 与 `qualify-composition.sh` 以 `set -euo pipefail` + sentinel grep 收口。
 
 ```bash
 bash qualify.sh
