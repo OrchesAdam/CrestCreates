@@ -1,0 +1,3 @@
+CrestCreates.PalORM.Core 7.1.0-p0.6360a997 {} OK
+CrestCreates.PalORM.PostgreSql 7.1.0-p0.6360a997 {'CrestCreates.PalORM.Core': '7.1.0-p0.6360a997', 'Npgsql': '11.0.0'} OK
+CrestCreates.PalORM.SourceGen 7.1.0-p0.6360a997 {} OK

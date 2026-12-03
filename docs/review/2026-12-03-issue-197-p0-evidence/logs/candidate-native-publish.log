@@ -1,0 +1,5 @@
+  Determining projects to restore...
+  Restored /tmp/crest-197-p0.cYM6Dr/candidate-consumer/Consumer.csproj (in 7 ms).
+  Consumer -> /tmp/crest-197-p0.cYM6Dr/candidate-consumer/bin/Release/net11.0/linux-x64/Consumer.dll
+  Generating native code
+  Consumer -> /tmp/crest-197-p0.cYM6Dr/candidate-native/

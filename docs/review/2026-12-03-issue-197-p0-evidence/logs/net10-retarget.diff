@@ -1,0 +1,13 @@
+diff --git a/Directory.Build.props b/Directory.Build.props
+index ce4b97a1..0a4d9236 100644
+--- a/Directory.Build.props
++++ b/Directory.Build.props
+@@ -1,7 +1,7 @@
+ <Project>
+   <PropertyGroup>
+     <!-- 公共版本 -->
+-    <TargetFramework>net11.0</TargetFramework>
++    <TargetFramework>net10.0</TargetFramework>
+     <LangVersion>latest</LangVersion>
+     <Nullable>enable</Nullable>
+     <ImplicitUsings>enable</ImplicitUsings>

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net11.0": {
+      "PalORM.Core": {
+        "type": "Direct",
+        "requested": "[7.1.0-p0.6360a997, 7.1.0-p0.6360a997]",
+        "resolved": "7.1.0-p0.6360a997",
+        "contentHash": "jUfa4oGfkNKbPfHlkvHE7I0p9BCni0ZOndZnKW0Sd6pRuoYsnNap6S9sGei9Zc+/K4wS7iK6RJamD8rUdhVy7A=="
+      },
+      "PalORM.PostgreSql": {
+        "type": "Direct",
+        "requested": "[7.1.0-p0.6360a997, 7.1.0-p0.6360a997]",
+        "resolved": "7.1.0-p0.6360a997",
+        "contentHash": "kBMrB7cS6XjgkDEHRsclrIN5vV4/rFXR9smPABZ1HPExkOxgNh5KRtXDgL0sZM5nPrbc99zyCE6tYOqrgclnPw==",
+        "dependencies": {
+          "Npgsql": "11.0.0",
+          "PalORM.Core": "7.1.0-p0.6360a997"
+        }
+      },
+      "PalORM.SourceGen": {
+        "type": "Direct",
+        "requested": "[7.1.0-p0.6360a997, 7.1.0-p0.6360a997]",
+        "resolved": "7.1.0-p0.6360a997",
+        "contentHash": "UdsWS4bgBkF3RNYa9f7fiYaTBed/mKZfxeUJ09RaxcTmb/tDmOdQg7BpWXgRth6e7Fw6AapLop7I8YIU2i3y9w=="
+      },
+      "Npgsql": {
+        "type": "Transitive",
+        "resolved": "11.0.0",
+        "contentHash": "ozQ8GJcEAiW6XSKz2RUpdJDvM4l380BdHx/MRB7QJHL2cTH/0js7f/cisCaYMrZvVUj4/HIW80UjXxI+ikQQzQ=="
+      }
+    }
+  }
+}

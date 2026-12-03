@@ -1,0 +1,4 @@
+  Determining projects to restore...
+/tmp/crest-197-p0.cYM6Dr/consumer/Consumer.csproj : error NU1202: Package PalORM.Core 7.1.0-p0.6360a997 is not compatible with net10.0 (.NETCoreApp,Version=v10.0). Package PalORM.Core 7.1.0-p0.6360a997 supports: net11.0 (.NETCoreApp,Version=v11.0)
+/tmp/crest-197-p0.cYM6Dr/consumer/Consumer.csproj : error NU1202: Package PalORM.PostgreSql 7.1.0-p0.6360a997 is not compatible with net10.0 (.NETCoreApp,Version=v10.0). Package PalORM.PostgreSql 7.1.0-p0.6360a997 supports: net11.0 (.NETCoreApp,Version=v11.0)
+  Failed to restore /tmp/crest-197-p0.cYM6Dr/consumer/Consumer.csproj (in 2.18 sec).

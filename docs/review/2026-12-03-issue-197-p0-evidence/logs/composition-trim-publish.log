@@ -1,0 +1,5 @@
+  Determining projects to restore...
+  Restored /tmp/crest-197-p0.cYM6Dr/composition/Consumer.csproj (in 15 ms).
+  Consumer -> /tmp/crest-197-p0.cYM6Dr/composition/bin/Release/net11.0/linux-x64/Consumer.dll
+  Optimizing assemblies for size. This process might take a while.
+  Consumer -> /tmp/crest-197-p0.cYM6Dr/composition-trim/

@@ -1,0 +1,6 @@
+  Determining projects to restore...
+  Restored /tmp/crest-197-p0.cYM6Dr/fork/src/PalORM.PostgreSql/PalORM.PostgreSql.csproj (in 274 ms).
+  1 of 2 projects are up-to-date for restore.
+  PalORM.Core -> /tmp/crest-197-p0.cYM6Dr/fork/src/PalORM.Core/bin/Release/net11.0/PalORM.Core.dll
+  PalORM.PostgreSql -> /tmp/crest-197-p0.cYM6Dr/fork/src/PalORM.PostgreSql/bin/Release/net11.0/PalORM.PostgreSql.dll
+  Successfully created package '/tmp/crest-197-p0.cYM6Dr/feed/PalORM.PostgreSql.7.1.0-p0.6360a997.nupkg'.

@@ -1,0 +1,22 @@
+diff --git a/Directory.Build.targets b/Directory.Build.targets
+index 052ca182..87c34739 100644
+--- a/Directory.Build.targets
++++ b/Directory.Build.targets
+@@ -17,4 +17,13 @@
+       <FileWrites Include="$(_PalORMVersionFile)" />
+     </ItemGroup>
+   </Target>
++
++  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'PalORM.Core' Or '$(MSBuildProjectName)' == 'PalORM.PostgreSql' Or '$(MSBuildProjectName)' == 'PalORM.SourceGen'">
++    <PackageId>CrestCreates.$(MSBuildProjectName)</PackageId>
++    <PackageValidationBaselineName>$(MSBuildProjectName)</PackageValidationBaselineName>
++    <RepositoryUrl>https://github.com/OrchesAdam/PalORM.git</RepositoryUrl>
++  </PropertyGroup>
++  <ItemGroup Condition="'$(MSBuildProjectName)' == 'PalORM.Core' Or '$(MSBuildProjectName)' == 'PalORM.PostgreSql' Or '$(MSBuildProjectName)' == 'PalORM.SourceGen'">
++    <None Include="$(MSBuildThisFileDirectory)LICENSE" Pack="true" PackagePath="LICENSE" />
++  </ItemGroup>
+ </Project>
+diff --git a/src/PalORM.SourceGen/buildTransitive/PalORM.SourceGen.targets b/src/PalORM.SourceGen/buildTransitive/CrestCreates.PalORM.SourceGen.targets
+similarity index 100%
+rename from src/PalORM.SourceGen/buildTransitive/PalORM.SourceGen.targets
+rename to src/PalORM.SourceGen/buildTransitive/CrestCreates.PalORM.SourceGen.targets
