@@ -250,6 +250,8 @@
     <Project Path="tests/Framework/Ddd/CrestCreates.Application.Tests/CrestCreates.Application.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Framework/Infrastructure/">
+    <Project Path="tests/Framework/Infrastructure/CrestCreates.Authorization.AotFixture.Tests/CrestCreates.Authorization.AotFixture.Tests.csproj" />
+    <Project Path="tests/Framework/Infrastructure/CrestCreates.Authorization.AotHost/CrestCreates.Authorization.AotHost.csproj" />
     <Project Path="tests/Framework/Infrastructure/CrestCreates.Infrastructure.Tests/CrestCreates.Infrastructure.Tests.csproj" />
     <Project Path="tests/Framework/Infrastructure/CrestCreates.Localization.Tests/CrestCreates.Localization.Tests.csproj" />
     <Project Path="tests/Framework/Infrastructure/CrestCreates.Logging.Tests/CrestCreates.Logging.Tests.csproj" />

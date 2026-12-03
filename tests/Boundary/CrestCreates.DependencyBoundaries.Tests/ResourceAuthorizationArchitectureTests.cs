@@ -111,7 +111,9 @@ public class ResourceAuthorizationArchitectureTests
             "src/Framework/Infrastructure/CrestCreates.Authorization.Abstractions/IResourceAclStore.cs",
             "src/Framework/Infrastructure/CrestCreates.Authorization/ResourceAclStore.cs",
             "src/Framework/Infrastructure/CrestCreates.Authorization/AuthorizationServiceCollectionExtensions.cs",
-            "src/Framework/Infrastructure/CrestCreates.Authorization/ResourceAuthorizationService.cs"
+            "src/Framework/Infrastructure/CrestCreates.Authorization/ResourceAuthorizationService.cs",
+            // Documents the evaluation chain (store -> repository) in the sample ACL adapter.
+            "samples/AssetManagement/src/CrestCreates.Sample.AssetManagement.Host/AssetResourceAclRepository.cs"
         };
 
         var actual = s_sources.Value
@@ -135,7 +137,9 @@ public class ResourceAuthorizationArchitectureTests
             "src/Persistence/CrestCreates.Data.EFCore/Modules/EfCoreOrmModule.cs",
             "src/Platform/CrestCreates.Web/CrestCreatesWebApplicationExtensions.cs",
             "samples/ErpManagement/ErpManagement.EntityFrameworkCore/Modules/EntityFrameworkCoreModule.cs",
-            "samples/SaaSHelpdesk/SaaSHelpdesk.EntityFrameworkCore/Modules/EntityFrameworkCoreModule.cs"
+            "samples/SaaSHelpdesk/SaaSHelpdesk.EntityFrameworkCore/Modules/EntityFrameworkCoreModule.cs",
+            "samples/AssetManagement/src/CrestCreates.Sample.AssetManagement.Host/AssetResourceAclRepository.cs",
+            "samples/AssetManagement/src/CrestCreates.Sample.AssetManagement.Host/AssetHostModule.cs"
         };
 
         var actual = s_sources.Value
@@ -145,6 +149,59 @@ public class ResourceAuthorizationArchitectureTests
             .ToArray();
 
         Assert.Equal(allowed.OrderBy(relative => relative, StringComparer.Ordinal), actual);
+    }
+
+    [Fact]
+    public void RES07_PolicyRegistration_IsFrozenAndCompileTimeClosed()
+    {
+        var contractFile = "src/Framework/Infrastructure/CrestCreates.Authorization.Abstractions/IResourceAuthorizationPolicy.cs";
+        var definitionFile = "src/Framework/Infrastructure/CrestCreates.Authorization.Abstractions/ResourceAuthorizationDefinition.cs";
+        var serviceFile = "src/Framework/Infrastructure/CrestCreates.Authorization/ResourceAuthorizationService.cs";
+        var diFile = "src/Framework/Infrastructure/CrestCreates.Authorization/AuthorizationServiceCollectionExtensions.cs";
+
+        var policyConsumers = s_sources.Value
+            .Where(source => source.Text.Contains("IResourceAuthorizationPolicy", StringComparison.Ordinal))
+            .Select(source => source.Relative)
+            .OrderBy(relative => relative, StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(
+            new[] { contractFile, definitionFile, serviceFile, diFile }.OrderBy(relative => relative, StringComparer.Ordinal),
+            policyConsumers);
+
+        var attributeProviderConsumers = s_sources.Value
+            .Where(source => source.Text.Contains("IResourceAttributeProvider", StringComparison.Ordinal))
+            .Select(source => source.Relative)
+            .OrderBy(relative => relative, StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(
+            new[] { contractFile, definitionFile, serviceFile, diFile }.OrderBy(relative => relative, StringComparer.Ordinal),
+            attributeProviderConsumers);
+
+        var registrationBuilders = s_sources.Value
+            .Where(source => source.Text.Contains("new ResourcePolicyRegistration(", StringComparison.Ordinal))
+            .Select(source => source.Relative)
+            .ToArray();
+        Assert.Equal(new[] { definitionFile }, registrationBuilders);
+
+        // Policy registration is compile-time contribution: the authorization kernel must not scan
+        // assemblies or activate types from strings at runtime.
+        foreach (var source in s_sources.Value.Where(source =>
+                     source.Relative.StartsWith(
+                         "src/Framework/Infrastructure/CrestCreates.Authorization", StringComparison.Ordinal)))
+        {
+            foreach (var token in new[]
+                     {
+                         "Activator.CreateInstance",
+                         "Assembly.GetTypes",
+                         "Assembly.Load",
+                         "Type.GetType("
+                     })
+            {
+                Assert.False(
+                    source.Text.Contains(token, StringComparison.Ordinal),
+                    $"{source.Relative} must stay compile-time closed; found '{token}'.");
+            }
+        }
     }
 
     private static IReadOnlyList<(string Relative, string Text)> LoadActiveProductionSources()

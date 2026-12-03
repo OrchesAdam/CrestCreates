@@ -117,6 +117,14 @@ CrestCreates Core:
         AssetManagement/Procurement 仍按升级前工具链列账、未在 10.0.114 复验；默认 /usr/bin/dotnet 仍为 10.0.113 并命中
         error NU1903（GHSA-p3jp-9v83-76w9，修复版 10.0.14），复用该门禁的任务/CI 必须显式选 10.0.114
 
+第一方授权内核（Framework/Infrastructure，逐项声明）:
+    资源授权内核 (ResourceAuthorizationService + 冻结注册表 + Tenant/Owner/Acl/Policy 四模式评估):
+        独立 AotHost fixture 原生 publish/link/run（linux-x64）：11 场景 + 总 sentinel
+        （四模式允许/拒绝、Policy 无注册与 PolicyError、Deny 优先、批量、超管旁路、基线
+        fail-closed 阶梯），三条组合冻结负控非零且无成功 sentinel，未知控制名退出 2；
+        仅替换帧访问器/审计 sink/服务提供者/ACL store/owner/属性端口/策略叶子；不推导
+        EF/PG ACL 存储、管理 HTTP、真实认证/租户链或其他 RID
+
 EF Core 和部分 Integrations:
     AOT capability separately declared
 
@@ -505,6 +513,29 @@ TestBase
   判定仅按 (tenant, resource, permission, subject)，无继承/条件/动作级 Deny；R3 未开始；测试侧顺带修复长驻
   PG 连接池容量竞态（`ExternalTestServices` 收紧 `ConnectionIdleLifetime=10`/`ConnectionPruningInterval=2`）。
   实施细节见 spec §21。
+- vNext 权限内核 R3 ABAC 策略贡献 + 资源属性端口 + Policy 模式 + 原生门禁（本地完成、未提交，2026-12-03）：
+  `IResourceAuthorizationPolicy`（`EvaluateAsync(ResourcePolicyContext)`）+ 闭合判决表 `ResourcePolicyVerdict`
+  （Deny=0/Allow=1）+ `ResourcePolicyContext`（帧 SubjectId/TenantId/权限/ResourceRef/帧角色事实/`object?`
+  资源快照）+ `IResourceAttributeProvider`（`FindSnapshotAsync`，DI 解析，null 交策略裁量）落
+  `Authorization.Abstractions`；策略是代码——无 DSL/外部 PDP/运行时注册。定义构建：`ResourceAuthorizationDefinition`
+  增 `AttributeProviderType`/`Policies`，`WithPolicy<TPolicy>(permission)`/`WithAttributeProvider<TProvider>()`
+  仅 Policy 模式合法（非 Policy 携带即 Build 失败），同 `(权限, 策略类型)` 重复即 Build 失败、同权限多策略按声明
+  序评估；DI `AddResourceAuthorizationPolicy<T>()`/`AddResourceAttributeProvider<T>()`（scoped，
+  `PublicConstructors` 注解）。评估（前置阶梯不变）：该 (资源类型, 权限) 无注册策略 → `DeniedByPolicy`（无放行
+  路径）；属性端口/策略异常、未定义判决、非调用方取消 → `PolicyError`（调用方取消传播）；任一策略 Deny 立即拒绝
+  （Deny 优先于任意 Allow），任一 Allow 且无 Deny → `Allowed`，全 Deny → `DeniedByPolicy`。证据：单元
+  `ResourcePolicyEvaluationTests` + registry 扩充（Application **443/443**，R2 418 + 25）；守卫 **RES07**
+  （策略/属性端口消费点白名单四文件、`new ResourcePolicyRegistration(` 仅定义文件、Authorization 源码禁运行时
+  扫描/反射激活）——§11 守卫⑦（资源类型/策略注册冻结且编译期闭合）自此闭环；RES05/RES06 白名单补 Asset 内存
+  ACL 仓储两文件。**原生门禁**：新增 `CrestCreates.Authorization.AotHost` + `.AotFixture.Tests`（linux-x64
+  skip 守卫），真实 publish/link/run **11 场景 12 sentinel** + 三条组合冻结负控（重复策略/非 Policy 携带策略/
+  非 Policy 携带属性端口）exit 1 无成功 sentinel + 未知控制 exit 2；门禁 **1/1（35s）**。R3-5 串行回归
+  （SDK 10.0.114，linux-x64，一次一个套件）：根解决方案（含新登记项目）构建 0 错误；Application **443/443**、
+  DependencyBoundaries **320/320**（注 `CREST_RUNTIME_PG_CONNECTION` 指向 `cc-s1-pg` 5497）、Authorization
+  原生门禁 **1/1**。诚实边界：NativeAOT 声明只覆盖该 fixture 实际执行的 11 场景/12 sentinel 与其自身源码无 IL
+  警告（闭包内 `CrestCreates.Caching/RedisCrestCache` 的既有 IL2026/IL3050 属既有债务、fixture 不触达 Redis），
+  不推导 EF/PG ACL 存储、管理 HTTP、真实认证/租户链、其他 RID；Policy 无批量属性预取；业务 Handler 接入不在
+  R 轨道；R 轨道 R1–R3 至此全部落地。实施细节见 spec §22。
 - ERP 示例可靠性与测试基础设施（#190，已合并：PR #190 → master `976ec0fa`，四提交 `3a893fa1`/`13397296`/
   `51e8ccf8`/`7cb4fdb2`）：ERP 出站唯一主链（业务 EF UoW 内借受管 Npgsql 事务追加 Outbox，正式
   `AddRabbitMqEventBus` 发布等 confirm，订阅提交 Inbox 后 ACK）+ 报工/结算/MES 持久幂等（操作 ID+指纹+可回放

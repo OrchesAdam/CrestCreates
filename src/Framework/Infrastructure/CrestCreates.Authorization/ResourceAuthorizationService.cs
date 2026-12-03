@@ -13,12 +13,14 @@ namespace CrestCreates.Authorization;
 
 /// <summary>
 /// The single L2 evaluator. Reads only the execution frame for identity, the frozen
-/// <see cref="ResourceAuthorizationRegistry"/> for resource facts and the
-/// <see cref="IResourceAclStore"/> for Acl-mode rows; it never parses claims, never widens an L1
-/// denial. Decision priority: super-admin bypass, tenant binding, action permission, then the
-/// declared data scope mode. Acl mode denies without a bound tenant and without a matching allow
-/// row; a matching user deny always wins. Store failures propagate (fail-closed). The Policy mode
-/// denies until registered policies land with R3.
+/// <see cref="ResourceAuthorizationRegistry"/> for resource facts, the
+/// <see cref="IResourceAclStore"/> for Acl-mode rows and the DI-resolved policies plus attribute
+/// provider for Policy mode; it never parses claims, never widens an L1 denial. Decision priority:
+/// super-admin bypass, tenant binding, action permission, then the declared data scope mode. Acl
+/// mode denies without a bound tenant and without a matching allow row; a matching user deny
+/// always wins. Store failures propagate (fail-closed). Policy mode denies when no policy is
+/// registered for the permission, denies on any policy denial and turns policy/attribute-provider
+/// exceptions — and cancellations that are not the caller's — into <c>PolicyError</c> denials.
 /// </summary>
 public sealed class ResourceAuthorizationService : IResourceAuthorizationService
 {
@@ -206,9 +208,8 @@ public sealed class ResourceAuthorizationService : IResourceAuthorizationService
                 frame, definition, resource, cancellationToken).ConfigureAwait(false),
             ResourceDataScopeMode.Acl => await EvaluateAclAsync(
                 frame, resource, permission, aclPrefetch, cancellationToken).ConfigureAwait(false),
-            // Registered policies land with R3: until then the mode denies by default, never allow.
-            ResourceDataScopeMode.Policy => ResourceAuthorizationResult.Deny(
-                ResourceAuthorizationDecisionCode.DeniedByPolicy),
+            ResourceDataScopeMode.Policy => await EvaluatePolicyAsync(
+                frame, definition, resource, permission, cancellationToken).ConfigureAwait(false),
             _ => throw new InvalidOperationException(
                 $"Unsupported resource data scope mode '{definition.ScopeMode}'.")
         };
@@ -298,6 +299,109 @@ public sealed class ResourceAuthorizationService : IResourceAuthorizationService
         return anyAllow
             ? ResourceAuthorizationResult.Allowed
             : ResourceAuthorizationResult.Deny(ResourceAuthorizationDecisionCode.DeniedByAcl);
+    }
+
+    /// <summary>
+    /// Policy mode: registered policies for exactly this (resource type, permission) pair decide;
+    /// no registration means no allow path. The declared attribute provider supplies the typed
+    /// snapshot once per evaluation. Policy denial wins over allows, and evaluation failures —
+    /// policy or attribute-provider exceptions and cancellations the caller did not request —
+    /// become fail-closed <c>PolicyError</c> denials. Caller cancellation always propagates.
+    /// </summary>
+    private async Task<ResourceAuthorizationResult> EvaluatePolicyAsync(
+        ExecutionFrame frame,
+        ResourceAuthorizationDefinition definition,
+        ResourceRef resource,
+        PermissionName permission,
+        CancellationToken cancellationToken)
+    {
+        var canonicalPermission = permission.RequireValue();
+        List<ResourcePolicyRegistration>? registrations = null;
+        foreach (var registration in definition.Policies)
+        {
+            if (string.Equals(registration.Permission.RequireValue(), canonicalPermission, StringComparison.Ordinal))
+            {
+                (registrations ??= new List<ResourcePolicyRegistration>()).Add(registration);
+            }
+        }
+
+        if (registrations is null)
+        {
+            return ResourceAuthorizationResult.Deny(ResourceAuthorizationDecisionCode.DeniedByPolicy);
+        }
+
+        object? snapshot;
+        try
+        {
+            snapshot = definition.AttributeProviderType is { } attributeProviderType
+                ? await ((IResourceAttributeProvider)_serviceProvider.GetRequiredService(attributeProviderType))
+                    .FindSnapshotAsync(resource, cancellationToken).ConfigureAwait(false)
+                : null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "Resource attribute provider for type '{ResourceType}' failed; denying with PolicyError",
+                resource.Type.Value);
+            return ResourceAuthorizationResult.Deny(ResourceAuthorizationDecisionCode.PolicyError);
+        }
+
+        var policyContext = new ResourcePolicyContext(
+            frame.SubjectId,
+            frame.TenantId,
+            permission,
+            resource,
+            frame.RoleIds,
+            frame.ProviderRoleKeys,
+            snapshot);
+
+        var anyAllow = false;
+        foreach (var registration in registrations)
+        {
+            ResourcePolicyVerdict verdict;
+            try
+            {
+                var policy = (IResourceAuthorizationPolicy)_serviceProvider.GetRequiredService(registration.PolicyType);
+                verdict = await policy.EvaluateAsync(policyContext, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(
+                    exception,
+                    "Resource policy '{PolicyType}' failed; denying with PolicyError",
+                    registration.PolicyType.FullName);
+                return ResourceAuthorizationResult.Deny(ResourceAuthorizationDecisionCode.PolicyError);
+            }
+
+            switch (verdict)
+            {
+                case ResourcePolicyVerdict.Deny:
+                    // Deny priority: one policy denial beats any number of allows.
+                    return ResourceAuthorizationResult.Deny(ResourceAuthorizationDecisionCode.DeniedByPolicy);
+                case ResourcePolicyVerdict.Allow:
+                    anyAllow = true;
+                    break;
+                default:
+                    _logger.LogError(
+                        "Resource policy '{PolicyType}' returned an undefined verdict '{Verdict}'; denying with PolicyError",
+                        registration.PolicyType.FullName,
+                        verdict);
+                    return ResourceAuthorizationResult.Deny(ResourceAuthorizationDecisionCode.PolicyError);
+            }
+        }
+
+        return anyAllow
+            ? ResourceAuthorizationResult.Allowed
+            : ResourceAuthorizationResult.Deny(ResourceAuthorizationDecisionCode.DeniedByPolicy);
     }
 
     // Decision audit is observability: a sink failure must never flip a decision.

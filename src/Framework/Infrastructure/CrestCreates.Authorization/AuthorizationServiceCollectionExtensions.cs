@@ -55,4 +55,27 @@ public static class AuthorizationServiceCollectionExtensions
         services.AddTransient<IResourceAuthorizationDefinitionProvider, TProvider>();
         return services;
     }
+
+    /// <summary>
+    /// Registers one policy type that a composition-time definition declares through
+    /// <c>WithPolicy</c>. Registration is code, not configuration: the frozen definition decides
+    /// which (resource type, permission) pairs consult the policy.
+    /// </summary>
+    public static IServiceCollection AddResourceAuthorizationPolicy<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TPolicy>(this IServiceCollection services)
+        where TPolicy : class, IResourceAuthorizationPolicy
+    {
+        services.AddScoped<TPolicy>();
+        return services;
+    }
+
+    /// <summary>
+    /// Registers one resource attribute snapshot provider that a <c>Policy</c>-mode definition
+    /// declares through <c>WithAttributeProvider</c>.
+    /// </summary>
+    public static IServiceCollection AddResourceAttributeProvider<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TProvider>(this IServiceCollection services)
+        where TProvider : class, IResourceAttributeProvider
+    {
+        services.AddScoped<TProvider>();
+        return services;
+    }
 }
