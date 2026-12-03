@@ -23,6 +23,7 @@ using SaaSHelpdesk.Domain.Entities;
 using SaaSHelpdesk.Domain.Shared.Enums;
 using SaaSHelpdesk.Domain.Shared.Permissions;
 using SaaSHelpdesk.EntityFrameworkCore;
+using SaaSHelpdesk.EntityFrameworkCore.TenantSchema;
 using SaaSHelpdesk.Web;
 
 namespace SaaSHelpdesk.Tests;
@@ -96,10 +97,6 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
         await CreateTenantSchemaAsync();
         await RegisterTenantAsync();
         var tenantConnectionString = _tenantConnection;
-        await using (var tenantDatabase = new HelpdeskDbContext(OptionsFor(tenantConnectionString)))
-        {
-            await tenantDatabase.PermissionGrants.ExecuteDeleteAsync();
-        }
 
         using (var scope = _factory.Services.CreateScope())
         {
@@ -207,10 +204,11 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
         var body = await response.Content.ReadAsStringAsync();
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, body);
-        await using var tenantDatabase = new HelpdeskDbContext(OptionsFor(_tenantConnection));
-        (await tenantDatabase.Users.AsNoTracking().AnyAsync(user => user.UserName == userName)).Should().BeTrue();
         await using var hostDatabase = new HelpdeskDbContext(OptionsFor(_hostConnection));
-        (await hostDatabase.Users.AsNoTracking().AnyAsync(user => user.UserName == userName)).Should().BeFalse();
+        (await hostDatabase.Users.AsNoTracking().AnyAsync(user => user.UserName == userName)).Should().BeTrue(
+            "tenant user creation writes to the host identity directory");
+        (await TenantSchemaTableExistsAsync("Users")).Should().BeFalse(
+            "the tenant schema must not carry identity tables");
     }
 
     [Fact]
@@ -264,9 +262,8 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
             });
         }
 
-        await using var tenantDb = new HelpdeskDbContext(OptionsFor(_tenantConnection));
-        (await tenantDb.PermissionGrants.CountAsync()).Should().Be(0,
-            "tenant databases hold no authorization facts");
+        (await TenantSchemaTableExistsAsync("PermissionGrants")).Should().BeFalse(
+            "tenant databases hold no authorization schema");
     }
 
     [Fact]
@@ -339,11 +336,8 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
             });
         }
 
-        await using (var tenantDb = new HelpdeskDbContext(OptionsFor(_tenantConnection)))
-        {
-            (await tenantDb.PermissionGrants.CountAsync()).Should().Be(0,
-                "tenant databases hold no authorization facts");
-        }
+        (await TenantSchemaTableExistsAsync("PermissionGrants")).Should().BeFalse(
+            "tenant databases hold no authorization schema");
 
         var apiKey = await ReadCustomerApiKeyAsync(_tenantConnection, _tenantCustomerId);
         var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
@@ -524,8 +518,10 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
 
     private async Task CreateTenantSchemaAsync()
     {
-        await using var tenantDb = new HelpdeskDbContext(OptionsFor(_tenantConnection));
-        await tenantDb.Database.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        await using (var tenantDb = new HelpdeskTenantDbContext(TenantOptionsFor(_tenantConnection)))
+        {
+            await tenantDb.Database.MigrateAsync();
+        }
 
         using var scope = _factory.Services.CreateScope();
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
@@ -543,12 +539,21 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
             CreationTime = DateTime.UtcNow,
             LastPasswordChangeTime = DateTime.UtcNow,
         };
-        tenantDb.Roles.Add(role);
-        tenantDb.Users.Add(user);
-        tenantDb.UserRoles.Add(new UserRole(Guid.NewGuid(), user.Id, role.Id, tenantKey));
+        // Identity lives in the host directory; the tenant schema carries business tables only.
+        await using (var directory = new HelpdeskDbContext(OptionsFor(_hostConnection)))
+        {
+            directory.Roles.Add(role);
+            directory.Users.Add(user);
+            directory.UserRoles.Add(new UserRole(Guid.NewGuid(), user.Id, role.Id, tenantKey));
+            await directory.SaveChangesAsync();
+        }
+
         _tenantCustomerId = Guid.NewGuid();
-        tenantDb.Customers.Add(new Customer(_tenantCustomerId, "Tenant HTTP Customer", "tenant-http@test.local", _tenantId));
-        await tenantDb.SaveChangesAsync();
+        await using (var tenantDb = new HelpdeskTenantDbContext(TenantOptionsFor(_tenantConnection)))
+        {
+            tenantDb.Customers.Add(new Customer(_tenantCustomerId, "Tenant HTTP Customer", "tenant-http@test.local", _tenantId));
+            await tenantDb.SaveChangesAsync();
+        }
 
         // The tenant admin is a plain subject: business reach comes from explicit, catalog-validated
         // directory grants on the tenant's Administrators role, never from a superadmin fact.
@@ -641,11 +646,11 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
     private async Task<Guid> CreateTenantCustomerAsync(string name)
     {
         var customerId = Guid.NewGuid();
-        await using var tenantDb = new HelpdeskDbContext(OptionsFor(_tenantConnection));
         using (var scope = _factory.Services.CreateScope())
         {
             var tenant = await scope.ServiceProvider.GetRequiredService<HelpdeskDbContext>()
                 .Tenants.IgnoreQueryFilters().SingleAsync(item => item.Id == _tenantId);
+            await using var tenantDb = new HelpdeskTenantDbContext(TenantOptionsFor(_tenantConnection));
             tenantDb.Customers.Add(new Customer(customerId, name, $"sla-setting_{Guid.NewGuid():N}@test.local", tenant.Id));
             await tenantDb.SaveChangesAsync();
         }
@@ -656,32 +661,47 @@ public sealed class DualTenantHttpAcceptanceTests : IAsyncLifetime
     private async Task<Guid> CreateTenantUserAsync(string prefix)
     {
         var userId = Guid.NewGuid();
-        await using var tenantDb = new HelpdeskDbContext(OptionsFor(_tenantConnection));
         using var scope = _factory.Services.CreateScope();
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
-        tenantDb.Users.Add(new User(userId, prefix + "_" + Guid.NewGuid().ToString("N")[..8],
+        await using var directory = new HelpdeskDbContext(OptionsFor(_hostConnection));
+        directory.Users.Add(new User(userId, prefix + "_" + Guid.NewGuid().ToString("N")[..8],
             prefix + "_" + Guid.NewGuid().ToString("N") + "@helpdesk.test", _tenantId.ToString())
         {
             PasswordHash = hasher.HashPassword(TenantPassword),
             IsActive = true,
             CreationTime = DateTime.UtcNow,
         });
-        await tenantDb.SaveChangesAsync();
+        await directory.SaveChangesAsync();
         return userId;
     }
 
     private async Task<Guid> CreateTenantTicketAsync(Guid customerId, string title)
     {
         var ticketId = Guid.NewGuid();
-        await using var tenantDb = new HelpdeskDbContext(OptionsFor(_tenantConnection));
+        await using var tenantDb = new HelpdeskTenantDbContext(TenantOptionsFor(_tenantConnection));
         tenantDb.Tickets.Add(new Ticket(ticketId, title, "SLA setting ticket body",
             TicketPriority.Medium, TicketType.Incident, customerId));
         await tenantDb.SaveChangesAsync();
         return ticketId;
     }
 
+    private async Task<bool> TenantSchemaTableExistsAsync(string table)
+    {
+        await using var connection = new NpgsqlConnection(_tenantConnection);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT to_regclass(@name) IS NOT NULL;";
+        command.Parameters.AddWithValue("name", $"\"{table}\"");
+        return (bool)(await command.ExecuteScalarAsync())!;
+    }
+
     private static DbContextOptions<HelpdeskDbContext> OptionsFor(string connectionString)
         => new DbContextOptionsBuilder<HelpdeskDbContext>()
+            .UseNpgsql(connectionString)
+            .Options;
+
+    private static DbContextOptions<HelpdeskTenantDbContext> TenantOptionsFor(string connectionString)
+        => new DbContextOptionsBuilder<HelpdeskTenantDbContext>()
             .UseNpgsql(connectionString)
             .Options;
 }

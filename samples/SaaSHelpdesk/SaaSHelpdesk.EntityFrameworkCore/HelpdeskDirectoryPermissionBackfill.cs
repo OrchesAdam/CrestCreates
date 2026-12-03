@@ -18,12 +18,12 @@ namespace SaaSHelpdesk.EntityFrameworkCore;
 /// </summary>
 public sealed class HelpdeskDirectoryPermissionBackfill
 {
-    private readonly HelpdeskPermissionDirectory _directory;
+    private readonly HelpdeskHostDirectory _directory;
     private readonly IPermissionGrantRepository _grantRepository;
     private readonly ILogger<HelpdeskDirectoryPermissionBackfill> _logger;
 
     public HelpdeskDirectoryPermissionBackfill(
-        HelpdeskPermissionDirectory directory,
+        HelpdeskHostDirectory directory,
         IPermissionGrantRepository grantRepository,
         ILogger<HelpdeskDirectoryPermissionBackfill> logger)
     {

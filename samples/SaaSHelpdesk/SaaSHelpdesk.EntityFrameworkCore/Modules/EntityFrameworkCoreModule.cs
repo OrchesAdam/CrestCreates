@@ -29,6 +29,7 @@ using Npgsql;
 using SaaSHelpdesk.Application.Modules;
 using SaaSHelpdesk.Domain.Repositories;
 using SaaSHelpdesk.EntityFrameworkCore.Repositories;
+using SaaSHelpdesk.EntityFrameworkCore.TenantSchema;
 
 namespace SaaSHelpdesk.EntityFrameworkCore.Modules;
 
@@ -89,47 +90,76 @@ public class EntityFrameworkCoreModule : ModuleBase
         services.AddScoped(typeof(ICrestRepositoryBase<,>), typeof(EfCoreRepository<,>));
         services.AddScoped<ICrestRepositoryBase<SaaSHelpdesk.Domain.Entities.Category, Guid>, HelpdeskCategoryRepository>();
 
-        // Authorization truth lives in the host permission directory; grant reads and writes must
-        // never route through the request tenant's database context.
-        services.AddScoped<HelpdeskPermissionDirectory>(serviceProvider =>
+        // Authorization and identity truth live in the host directory; grant, tenant and identity
+        // reads and writes must never route through the request tenant's database context.
+        services.AddScoped<HelpdeskHostDirectory>(serviceProvider =>
         {
             var configuration = serviceProvider.GetRequiredService<IConfiguration>();
             var connectionString = configuration.GetConnectionString("Default")
                 ?? throw new InvalidOperationException(
-                    "ConnectionStrings:Default is required for the Helpdesk permission directory.");
-            return new HelpdeskPermissionDirectory(new HelpdeskDbContext(
+                    "ConnectionStrings:Default is required for the Helpdesk host directory.");
+            return new HelpdeskHostDirectory(new HelpdeskDbContext(
                 new DbContextOptionsBuilder<HelpdeskDbContext>().UseNpgsql(connectionString).Options));
         });
         services.Replace(ServiceDescriptor.Scoped<IPermissionGrantRepository>(serviceProvider =>
             new PermissionGrantRepository(
-                new EfCoreDbContextAdapter(
-                    serviceProvider.GetRequiredService<HelpdeskPermissionDirectory>().Context),
+                DirectoryDatabaseContext(serviceProvider),
                 serviceProvider.GetRequiredService<CrestCreates.MultiTenancy.Abstract.ICurrentTenant>(),
                 serviceProvider.GetRequiredService<CrestCreates.Domain.DataFilter.DataFilterState>())));
+        services.Replace(ServiceDescriptor.Scoped<IUserRepository>(serviceProvider =>
+            new UserRepository(
+                DirectoryDatabaseContext(serviceProvider),
+                serviceProvider.GetRequiredService<CrestCreates.MultiTenancy.Abstract.ICurrentTenant>(),
+                serviceProvider.GetRequiredService<CrestCreates.Domain.DataFilter.DataFilterState>())));
+        services.Replace(ServiceDescriptor.Scoped<IRoleRepository>(serviceProvider =>
+            new RoleRepository(
+                DirectoryDatabaseContext(serviceProvider),
+                serviceProvider.GetRequiredService<CrestCreates.MultiTenancy.Abstract.ICurrentTenant>(),
+                serviceProvider.GetRequiredService<CrestCreates.Domain.DataFilter.DataFilterState>())));
+        services.Replace(ServiceDescriptor.Scoped<IUserRoleRepository>(serviceProvider =>
+            new UserRoleRepository(
+                DirectoryDatabaseContext(serviceProvider),
+                serviceProvider.GetRequiredService<CrestCreates.MultiTenancy.Abstract.ICurrentTenant>(),
+                serviceProvider.GetRequiredService<CrestCreates.Domain.DataFilter.DataFilterState>())));
+        services.Replace(ServiceDescriptor.Scoped<IRefreshTokenRepository>(serviceProvider =>
+            new RefreshTokenRepository(
+                DirectoryDatabaseContext(serviceProvider),
+                serviceProvider.GetRequiredService<CrestCreates.MultiTenancy.Abstract.ICurrentTenant>(),
+                serviceProvider.GetRequiredService<CrestCreates.Domain.DataFilter.DataFilterState>())));
+        services.Replace(ServiceDescriptor.Scoped<IIdentitySecurityLogRepository>(serviceProvider =>
+            new IdentitySecurityLogRepository(
+                DirectoryDatabaseContext(serviceProvider),
+                serviceProvider.GetRequiredService<CrestCreates.MultiTenancy.Abstract.ICurrentTenant>(),
+                serviceProvider.GetRequiredService<CrestCreates.Domain.DataFilter.DataFilterState>())));
+        services.Replace(ServiceDescriptor.Scoped<ITenantRepository>(serviceProvider =>
+            new HelpdeskTenantRepository(
+                DirectoryDatabaseContext(serviceProvider),
+                serviceProvider.GetRequiredService<CrestCreates.MultiTenancy.Abstract.ICurrentTenant>(),
+                serviceProvider.GetRequiredService<CrestCreates.Domain.DataFilter.DataFilterState>(),
+                serviceProvider.GetRequiredService<IConfiguration>())));
 
-        // Framework repositories
-        services.AddScoped<IRoleRepository, RoleRepository>();
-        services.AddScoped<ITenantRepository, HelpdeskTenantRepository>();
         services.AddScoped<TenantManager>();
         services.AddScoped<ITenantManager>(serviceProvider => new HelpdeskTenantManager(
             serviceProvider.GetRequiredService<TenantManager>(),
             serviceProvider.GetRequiredService<ITenantRepository>(),
             serviceProvider.GetRequiredService<ITenantDatabaseStore>(),
             serviceProvider.GetRequiredService<IConfiguration>()));
-        services.AddScoped<IUserRepository, UserRepository>();
-        services.AddScoped<IUserRoleRepository, UserRoleRepository>();
-        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
-        services.AddScoped<IIdentitySecurityLogRepository, IdentitySecurityLogRepository>();
-        services.AddScoped<IAuditLogRepository, AuditLogRepository>();
+        // Audit logs stay with the tenant's business database; they are not authorization truth.
+        services.Replace(ServiceDescriptor.Scoped<IAuditLogRepository>(serviceProvider =>
+            new AuditLogRepository(
+                serviceProvider.GetRequiredService<IDataBaseContext>(),
+                serviceProvider.GetRequiredService<CrestCreates.MultiTenancy.Abstract.ICurrentTenant>())));
 
-        // Tenant infrastructure — override framework defaults for Npgsql (PostgreSQL)
+        // Tenant infrastructure — override framework defaults for Npgsql (PostgreSQL).
+        // Isolated tenant databases get the business-only tenant schema; identity and
+        // authorization tables exist only in the host directory.
         services.RemoveAll<Func<string, DbContext>>();
         services.AddSingleton<Func<string, DbContext>>(connectionString =>
         {
-            var options = new DbContextOptionsBuilder<HelpdeskDbContext>()
+            var options = new DbContextOptionsBuilder<HelpdeskTenantDbContext>()
                 .UseNpgsql(connectionString)
                 .Options;
-            return new HelpdeskDbContext(options);
+            return new HelpdeskTenantDbContext(options);
         });
         services.TryAddScoped<ITenantSchemaMigrator, EfCoreTenantSchemaMigrator>();
         services.AddScoped<ITenantInitializationStore, EfCoreTenantInitializationStore>();
@@ -158,6 +188,9 @@ public class EntityFrameworkCoreModule : ModuleBase
         services.AddScoped<HelpdeskDirectoryPermissionBackfill>();
         services.AddScoped<ITenantDataSeedContributor, HelpdeskTenantPortalGrantContributor>();
     }
+
+    private static IDataBaseContext DirectoryDatabaseContext(IServiceProvider serviceProvider) =>
+        serviceProvider.GetRequiredService<HelpdeskHostDirectory>().DatabaseContext;
 
     private static bool IsSharedDatabaseTarget(string tenantConnectionString, string? hostConnectionString)
     {

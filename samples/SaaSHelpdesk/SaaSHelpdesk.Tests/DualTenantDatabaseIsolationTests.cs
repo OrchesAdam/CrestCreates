@@ -21,6 +21,7 @@ using SaaSHelpdesk.Domain.Entities;
 using SaaSHelpdesk.Domain.Shared.Enums;
 using SaaSHelpdesk.EntityFrameworkCore;
 using SaaSHelpdesk.EntityFrameworkCore.Modules;
+using SaaSHelpdesk.EntityFrameworkCore.TenantSchema;
 
 namespace SaaSHelpdesk.Tests;
 
@@ -105,8 +106,8 @@ public class DualTenantDatabaseIsolationTests : IAsyncLifetime
         }
 
         _tenantCustomerId = Guid.NewGuid();
-        await using var tenantDb = new HelpdeskDbContext(OptionsFor(_tenantConnection));
-        await tenantDb.Database.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        await using var tenantDb = new HelpdeskTenantDbContext(TenantOptionsFor(_tenantConnection));
+        await tenantDb.Database.MigrateAsync();
         tenantDb.Customers.Add(
             new Customer(_tenantCustomerId, "Tenant Customer", "tenant@example.com", _tenantId));
         await tenantDb.SaveChangesAsync();
@@ -390,9 +391,9 @@ public class DualTenantDatabaseIsolationTests : IAsyncLifetime
         CreateSchema(_baseConnection, candidateSchema);
         try
         {
-            await using (var migrationDb = new HelpdeskDbContext(OptionsFor(connection)))
+            await using (var migrationDb = new HelpdeskTenantDbContext(TenantOptionsFor(connection)))
             {
-                await migrationDb.Database.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+                await migrationDb.Database.MigrateAsync();
             }
 
             await using (var scope = _provider.CreateAsyncScope())
@@ -456,9 +457,9 @@ public class DualTenantDatabaseIsolationTests : IAsyncLifetime
         CreateSchema(_baseConnection, changedSchema);
         try
         {
-            await using (var migrationDb = new HelpdeskDbContext(OptionsFor(changedConnection)))
+            await using (var migrationDb = new HelpdeskTenantDbContext(TenantOptionsFor(changedConnection)))
             {
-                await migrationDb.Database.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+                await migrationDb.Database.MigrateAsync();
             }
 
             await using (var scope = _provider.CreateAsyncScope())
@@ -671,6 +672,11 @@ public class DualTenantDatabaseIsolationTests : IAsyncLifetime
 
     private static DbContextOptions<HelpdeskDbContext> OptionsFor(string connectionString)
         => new DbContextOptionsBuilder<HelpdeskDbContext>()
+            .UseNpgsql(connectionString)
+            .Options;
+
+    private static DbContextOptions<HelpdeskTenantDbContext> TenantOptionsFor(string connectionString)
+        => new DbContextOptionsBuilder<HelpdeskTenantDbContext>()
             .UseNpgsql(connectionString)
             .Options;
 

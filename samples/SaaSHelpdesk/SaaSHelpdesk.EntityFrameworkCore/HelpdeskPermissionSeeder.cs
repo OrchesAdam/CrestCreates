@@ -17,12 +17,12 @@ namespace SaaSHelpdesk.EntityFrameworkCore;
 
 public sealed class HelpdeskPermissionSeeder : IDataSeeder
 {
-    private readonly HelpdeskPermissionDirectory _directory;
+    private readonly HelpdeskHostDirectory _directory;
     private readonly IPermissionGrantRepository _grantRepository;
     private readonly IConfiguration _configuration;
 
     public HelpdeskPermissionSeeder(
-        HelpdeskPermissionDirectory directory,
+        HelpdeskHostDirectory directory,
         IPermissionGrantRepository grantRepository,
         IConfiguration configuration)
     {

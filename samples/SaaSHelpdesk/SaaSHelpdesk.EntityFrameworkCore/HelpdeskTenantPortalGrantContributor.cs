@@ -24,7 +24,7 @@ public sealed class HelpdeskTenantPortalGrantContributor : ITenantDataSeedContri
         CancellationToken cancellationToken = default)
     {
         using var scope = _serviceProvider.CreateScope();
-        var directory = scope.ServiceProvider.GetRequiredService<HelpdeskPermissionDirectory>();
+        var directory = scope.ServiceProvider.GetRequiredService<HelpdeskHostDirectory>();
         await HelpdeskPermissionDefaults.EnsurePortalGrantsAsync(
             directory.Context,
             scope.ServiceProvider.GetRequiredService<IPermissionGrantRepository>(),

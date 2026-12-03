@@ -1,6 +1,7 @@
 using CrestCreates.MultiTenancy.Abstract;
 using CrestCreates.MultiTenancy;
 using CrestCreates.DbContextProvider.Abstract;
+using CrestCreates.Domain.DataFilter;
 using CrestCreates.Domain.Repositories;
 using CrestCreates.Domain.Repositories.Permission;
 using CrestCreates.Domain.Shared.Attributes;
@@ -21,10 +22,12 @@ using CrestCreates.Data.EFCore.ValueConverters;
 using ErpManagement.Application.Modules;
 using ErpManagement.Domain.Repositories;
 using ErpManagement.EntityFrameworkCore.Repositories;
+using ErpManagement.EntityFrameworkCore.TenantSchema;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
 
 namespace ErpManagement.EntityFrameworkCore.Modules;
 
@@ -56,22 +59,84 @@ public class EntityFrameworkCoreModule : ModuleBase
         services.AddScoped(typeof(CrestCreates.Domain.Repositories.IRepository<,>), typeof(DomainRepositoryAdapter<,>));
         services.AddScoped(typeof(ICrestRepositoryBase<,>), typeof(EfCoreRepository<,>));
 
-        services.AddScoped<IPermissionGrantRepository, PermissionGrantRepository>();
-        services.AddScoped<IRoleRepository, RoleRepository>();
-        services.AddScoped<ITenantRepository, TenantRepository>();
-        services.AddScoped<IUserRepository, UserRepository>();
-        services.AddScoped<IUserRoleRepository, UserRoleRepository>();
-        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
-        services.AddScoped<IIdentitySecurityLogRepository, IdentitySecurityLogRepository>();
-        services.AddScoped<IAuditLogRepository, AuditLogRepository>();
-
-        services.RemoveAll<Func<string, DbContext>>();
-        services.AddSingleton<Func<string, DbContext>>(connectionString =>
+        // Authorization and identity truth live in the host directory; grant, tenant and identity
+        // reads and writes must never route through the request tenant's business database.
+        services.AddScoped<ErpHostDirectory>(serviceProvider =>
         {
-            var options = new DbContextOptionsBuilder<ErpManagementDbContext>()
-                .UseNpgsql(connectionString)
-                .Options;
-            return new ErpManagementDbContext(options);
+            var configuration = serviceProvider.GetRequiredService<IConfiguration>();
+            var connectionString = configuration.GetConnectionString("Default")
+                ?? throw new InvalidOperationException(
+                    "ConnectionStrings:Default is required for the ERP host directory.");
+            return new ErpHostDirectory(new ErpManagementDbContext(
+                new DbContextOptionsBuilder<ErpManagementDbContext>().UseNpgsql(connectionString).Options));
+        });
+        services.Replace(ServiceDescriptor.Scoped<IPermissionGrantRepository>(serviceProvider =>
+            new PermissionGrantRepository(
+                DirectoryDatabaseContext(serviceProvider),
+                serviceProvider.GetRequiredService<ICurrentTenant>(),
+                serviceProvider.GetRequiredService<DataFilterState>())));
+        services.Replace(ServiceDescriptor.Scoped<IUserRepository>(serviceProvider =>
+            new UserRepository(
+                DirectoryDatabaseContext(serviceProvider),
+                serviceProvider.GetRequiredService<ICurrentTenant>(),
+                serviceProvider.GetRequiredService<DataFilterState>())));
+        services.Replace(ServiceDescriptor.Scoped<IRoleRepository>(serviceProvider =>
+            new RoleRepository(
+                DirectoryDatabaseContext(serviceProvider),
+                serviceProvider.GetRequiredService<ICurrentTenant>(),
+                serviceProvider.GetRequiredService<DataFilterState>())));
+        services.Replace(ServiceDescriptor.Scoped<IUserRoleRepository>(serviceProvider =>
+            new UserRoleRepository(
+                DirectoryDatabaseContext(serviceProvider),
+                serviceProvider.GetRequiredService<ICurrentTenant>(),
+                serviceProvider.GetRequiredService<DataFilterState>())));
+        services.Replace(ServiceDescriptor.Scoped<IRefreshTokenRepository>(serviceProvider =>
+            new RefreshTokenRepository(
+                DirectoryDatabaseContext(serviceProvider),
+                serviceProvider.GetRequiredService<ICurrentTenant>(),
+                serviceProvider.GetRequiredService<DataFilterState>())));
+        services.Replace(ServiceDescriptor.Scoped<IIdentitySecurityLogRepository>(serviceProvider =>
+            new IdentitySecurityLogRepository(
+                DirectoryDatabaseContext(serviceProvider),
+                serviceProvider.GetRequiredService<ICurrentTenant>(),
+                serviceProvider.GetRequiredService<DataFilterState>())));
+        services.Replace(ServiceDescriptor.Scoped<ITenantRepository>(serviceProvider =>
+            new TenantRepository(
+                DirectoryDatabaseContext(serviceProvider),
+                serviceProvider.GetRequiredService<ICurrentTenant>(),
+                serviceProvider.GetRequiredService<DataFilterState>())));
+
+        // Audit logs stay with the tenant's business database; they are not authorization truth.
+        services.Replace(ServiceDescriptor.Scoped<IAuditLogRepository>(serviceProvider =>
+            new AuditLogRepository(
+                serviceProvider.GetRequiredService<IDataBaseContext>(),
+                serviceProvider.GetRequiredService<ICurrentTenant>())));
+
+        // Tenant-provisioning migration context: tenants that target the host database itself
+        // (shared target) use the host schema as-is; isolated targets get the business-only schema.
+        services.RemoveAll<Func<string, DbContext>>();
+        services.AddSingleton<Func<string, DbContext>>(serviceProvider =>
+        {
+            var configuration = serviceProvider.GetRequiredService<IConfiguration>();
+            var hostConnectionString = configuration.GetConnectionString("Default")
+                ?? throw new InvalidOperationException(
+                    "ConnectionStrings:Default is required to resolve the ERP host database target.");
+            var hostTarget = ResolveDatabaseTarget(hostConnectionString);
+            return connectionString =>
+            {
+                if (string.Equals(ResolveDatabaseTarget(connectionString), hostTarget, StringComparison.Ordinal))
+                {
+                    var hostOptions = new DbContextOptionsBuilder<ErpManagementDbContext>()
+                        .UseNpgsql(connectionString)
+                        .Options;
+                    return new ErpManagementDbContext(hostOptions);
+                }
+
+                var tenantOptions = new DbContextOptionsBuilder<ErpTenantDbContext>()
+                    .UseNpgsql(connectionString)
+                    .Options;
+                return new ErpTenantDbContext(tenantOptions);
+            };
         });
         services.TryAddScoped<ITenantSchemaMigrator, EfCoreTenantSchemaMigrator>();
         services.AddScoped<ITenantInitializationStore, EfCoreTenantInitializationStore>();
@@ -115,5 +180,20 @@ public class EntityFrameworkCoreModule : ModuleBase
         // HostIdentityDataSeeder is registered by AddCrestWeb and runs first;
         // the ERP demo seeder depends on the host tenant it creates.
         services.AddScoped<IDataSeeder, ErpDataSeeder>();
+    }
+
+    private static IDataBaseContext DirectoryDatabaseContext(IServiceProvider serviceProvider) =>
+        serviceProvider.GetRequiredService<ErpHostDirectory>().DatabaseContext;
+
+    private static string ResolveDatabaseTarget(string connectionString)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+        if (string.IsNullOrWhiteSpace(builder.Host) || string.IsNullOrWhiteSpace(builder.Database))
+        {
+            throw new InvalidOperationException(
+                "ERP tenant database connections must specify a PostgreSQL host and database.");
+        }
+
+        return $"{builder.Host.Trim().ToLowerInvariant()}|{builder.Port}|{builder.Database.Trim()}";
     }
 }

@@ -220,7 +220,7 @@ public sealed class SeedingProvenanceAcceptanceTests
                 existingInstallation ? HelpdeskPermissionDefaults.ExistingInstallationState : "Fresh", false));
             await db.SaveChangesAsync();
             var seeder = new HelpdeskPermissionSeeder(
-                new HelpdeskPermissionDirectory(db), CreateRepository(db), new ConfigurationBuilder().Build());
+                new HelpdeskHostDirectory(db), CreateRepository(db), new ConfigurationBuilder().Build());
 
             await seeder.SeedAsync();
             await seeder.SeedAsync();
