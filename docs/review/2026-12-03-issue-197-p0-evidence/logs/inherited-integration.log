@@ -1,0 +1,11 @@
+running... 605 completed, 0 failed | active: MySql_GetByKeyMany_MultiBatch_CrossesParameterLimit
+
+  In process file artifacts produced:
+    - /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.Integration.Tests/bin/Release/net11.0/TestResults/PalORM.Integration.Tests-linux-net11.0-report.html
+
+Test run summary: Passed! - /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.Integration.Tests/bin/Release/net11.0/PalORM.Integration.Tests.dll (net11.0|x64)
+  total: 727
+  failed: 0
+  succeeded: 727
+  skipped: 0
+  duration: 2m 30s 156ms

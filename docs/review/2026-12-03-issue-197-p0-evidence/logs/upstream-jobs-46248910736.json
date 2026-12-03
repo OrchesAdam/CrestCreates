@@ -1,0 +1,161 @@
+{
+  "total_count": 1,
+  "jobs": [
+    {
+      "id": 141302364876,
+      "run_id": 46248910736,
+      "workflow_name": "Performance Gate",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuebo119/PalORM/actions/runs/46248910736",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOTjrMvs8AAAAg5kb6zA",
+      "head_sha": "6360a997b1a8e760eb1684453b8e686c40138697",
+      "url": "https://api.github.com/repos/yuebo119/PalORM/actions/jobs/141302364876",
+      "html_url": "https://github.com/yuebo119/PalORM/actions/runs/46248910736/job/141302364876",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-11-29T09:44:53Z",
+      "started_at": "2026-11-29T09:44:56Z",
+      "completed_at": "2026-11-29T09:45:19Z",
+      "name": "SQLite Benchmark Gate",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-11-29T09:44:56Z",
+          "completed_at": "2026-11-29T09:44:57Z"
+        },
+        {
+          "name": "Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-11-29T09:44:57Z",
+          "completed_at": "2026-11-29T09:44:59Z"
+        },
+        {
+          "name": "Clone BenchmarkDotNet fork",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-11-29T09:44:59Z",
+          "completed_at": "2026-11-29T09:45:00Z"
+        },
+        {
+          "name": "Apply vendored overlay (CPM isolation + local Weaver feed)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-11-29T09:45:00Z",
+          "completed_at": "2026-11-29T09:45:00Z"
+        },
+        {
+          "name": "Setup .NET",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-11-29T09:45:00Z",
+          "completed_at": "2026-11-29T09:45:01Z"
+        },
+        {
+          "name": "Restore",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 6,
+          "started_at": "2026-11-29T09:45:01Z",
+          "completed_at": "2026-11-29T09:45:16Z"
+        },
+        {
+          "name": "Build Benchmarks (Release)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 7,
+          "started_at": "2026-11-29T09:45:16Z",
+          "completed_at": "2026-11-29T09:45:16Z"
+        },
+        {
+          "name": "Run SQLite Benchmarks",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 8,
+          "started_at": "2026-11-29T09:45:16Z",
+          "completed_at": "2026-11-29T09:45:16Z"
+        },
+        {
+          "name": "Extract Results",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-11-29T09:45:16Z",
+          "completed_at": "2026-11-29T09:45:16Z"
+        },
+        {
+          "name": "Check Regression (vs baseline)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 10,
+          "started_at": "2026-11-29T09:45:16Z",
+          "completed_at": "2026-11-29T09:45:16Z"
+        },
+        {
+          "name": "Connection/pool churn probe (SQLite, observation)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 11,
+          "started_at": "2026-11-29T09:45:16Z",
+          "completed_at": "2026-11-29T09:45:16Z"
+        },
+        {
+          "name": "Long-stability probe (180s, initial screening)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 12,
+          "started_at": "2026-11-29T09:45:16Z",
+          "completed_at": "2026-11-29T09:45:16Z"
+        },
+        {
+          "name": "Upload Benchmark Artifacts",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-11-29T09:45:16Z",
+          "completed_at": "2026-11-29T09:45:17Z"
+        },
+        {
+          "name": "Post Setup .NET",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 25,
+          "started_at": "2026-11-29T09:45:17Z",
+          "completed_at": "2026-11-29T09:45:17Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 26,
+          "started_at": "2026-11-29T09:45:17Z",
+          "completed_at": "2026-11-29T09:45:17Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 27,
+          "started_at": "2026-11-29T09:45:17Z",
+          "completed_at": "2026-11-29T09:45:18Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuebo119/PalORM/check-runs/141302364876",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "runner_id": 1000006499,
+      "runner_name": "GitHub Actions 1000006499",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    }
+  ]
+}

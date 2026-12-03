@@ -6,7 +6,7 @@
 > 属临时目录；重建入口为其中的 `env.sh` / `qualify.sh` / `qualify-candidate.sh` / `qualify-composition.sh`。
 > PR #201 完成 net11 升级后，P0 组合证据需按 ADR §8 在 net11 线重跑；此前不得引用为 net11 结论。
 
-执行日期为 2026-12-01。诊断、临时源码、SDK、仓库副本、锁文件和包均位于本目录。数据库来自专用 loopback 容器，PG 16.16 与 MySQL 8.4.13。继承集成测试同时使用两种数据库，独立消费和跨框架组合仅使用 PostgreSQL。
+执行日期为 2026-12-01。本目录为**归档副本**：保留全部日志（`logs/`，71 文件）、三个候选包（`candidate-feed/`，`CrestCreates.PalORM.*` 7.1.0-p0.6360a997）、独立消费者锁文件与还原图（`candidate-consumer/`）以及复跑脚本（`verify-evidence.py`、`env.sh`、`qualify*.sh`）。原始工作区的其余内容（钉版 SDK、1.7G 包缓存、生成源码、诊断、原生 ELF 二进制，约 4.8G）不随仓库提交，保留在 `/tmp/crest-197-p0.cYM6Dr` 临时目录；原生二进制的 SHA256 记录在 [native-sha256.txt](logs/native-sha256.txt)。数据库来自专用 loopback 容器，PG 16.16 与 MySQL 8.4.13。继承集成测试同时使用两种数据库，独立消费和跨框架组合仅使用 PostgreSQL。
 
 | 验收点 | 结果 | 证据 |
 | --- | --- | --- |
@@ -22,13 +22,13 @@
 
 ## 复跑
 
-在本目录执行以下命令可复核留存日志、案例状态、包图、包哈希和 ELF 文件。无需数据库。
+在本目录执行以下命令可复核归档内容：留存日志、案例退出码、sentinel、继承套件计数、候选包 SHA256/SHA512 contentHash（对照锁文件）以及原生二进制的 SHA256 记录。无需数据库，也不需要完整工作区；若把原始工作区中的原生二进制放回对应相对路径（`native/Consumer` 等），脚本会额外校验 ELF 与哈希。
 
 ```bash
 python verify-evidence.py
 ```
 
-复跑执行夹具时，将 [env.sh](env.sh) 中的 PostgreSQL 连接换成新的专用测试数据库，并导出 `PALORM_MYSQL_CONNECTION` 后执行以下命令。组合脚本使用同一专用 PostgreSQL 实例下名为 `palorm_composition` 的独立数据库。测试会创建、修改和清理表，应使用空的临时数据库。全量复跑用新包缓存和本地 feed，以免复用旧的同版本包。
+复跑执行夹具时，将 [env.sh](env.sh) 中的 PostgreSQL 连接换成新的专用测试数据库，并导出 `PALORM_MYSQL_CONNECTION` 后执行以下命令。组合脚本使用同一专用 PostgreSQL 实例下名为 `palorm_composition` 的独立数据库。测试会创建、修改和清理表，应使用空的临时数据库。全量复跑用新包缓存和本地 feed，以免复用旧的同版本包；脚本中的绝对路径指向原始 `/tmp/crest-197-p0.cYM6Dr` 工作区，在别处复跑需按相同布局调整。
 
 ```bash
 bash qualify.sh
@@ -36,4 +36,4 @@ bash qualify-candidate.sh
 bash qualify-composition.sh
 ```
 
-候选包从当前快照重建时，使用 [打包差异](logs/package-identity.diff) 和 `bash qualify-candidate.sh`。其包元数据写入基线 SHA，实际本地制品还包含该打包差异。正式发行需使用包含变更的提交 SHA。临时原始打包和改名试验的失败记录保留在 [状态账本](logs/status.tsv)。[ADR](ADR-issue-197-P0.md) 记载支持边界及 G0 评审条件。
+候选包从当前快照重建时，使用 [打包差异](logs/package-identity.diff) 和 `bash qualify-candidate.sh`。其包元数据写入基线 SHA，实际本地制品还包含该打包差异。正式发行需使用包含变更的提交 SHA。临时原始打包和改名试验的失败记录保留在 [状态账本](logs/status.tsv)。[ADR](../2026-12-03-issue-197-p0-adr.md) 记载支持边界及 G0 评审条件。

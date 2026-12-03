@@ -1,0 +1,16 @@
+  Determining projects to restore...
+  Skipping project "/tmp/crest-197-p0.cYM6Dr/crest-contracts/src/Framework/Modules/CrestCreates.ModuleDiagnostics/CrestCreates.ModuleDiagnostics.csproj" because it was not found.
+  Skipping project "/tmp/crest-197-p0.cYM6Dr/crest-contracts/src/Framework/Modules/CrestCreates.ModuleDiagnostics/CrestCreates.ModuleDiagnostics.csproj" because it was not found.
+  Restored /tmp/crest-197-p0.cYM6Dr/crest-contracts/src/Tooling/CrestCreates.CodeGenerator/CrestCreates.CodeGenerator.csproj (in 5.52 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/crest-contracts/src/Core/CrestCreates.Core.Abstractions/CrestCreates.Core.Abstractions.csproj (in 6 sec).
+  CrestCreates.CodeGenerator -> /tmp/crest-197-p0.cYM6Dr/crest-contracts/src/Tooling/CrestCreates.CodeGenerator/bin/Release/netstandard2.0/CrestCreates.CodeGenerator.dll
+/home/orches/.dotnet/sdk/10.0.114/Microsoft.Common.CurrentVersion.targets(2189,5): warning MSB9008: The referenced project /tmp/crest-197-p0.cYM6Dr/crest-contracts/src/Framework/Modules/CrestCreates.ModuleDiagnostics/CrestCreates.ModuleDiagnostics.csproj does not exist. [/tmp/crest-197-p0.cYM6Dr/crest-contracts/src/Core/CrestCreates.Core.Abstractions/CrestCreates.Core.Abstractions.csproj]
+  CrestCreates.Core.Abstractions -> /tmp/crest-197-p0.cYM6Dr/crest-contracts/src/Core/CrestCreates.Core.Abstractions/bin/Release/net10.0/CrestCreates.Core.Abstractions.dll
+
+Build succeeded.
+
+/home/orches/.dotnet/sdk/10.0.114/Microsoft.Common.CurrentVersion.targets(2189,5): warning MSB9008: The referenced project /tmp/crest-197-p0.cYM6Dr/crest-contracts/src/Framework/Modules/CrestCreates.ModuleDiagnostics/CrestCreates.ModuleDiagnostics.csproj does not exist. [/tmp/crest-197-p0.cYM6Dr/crest-contracts/src/Core/CrestCreates.Core.Abstractions/CrestCreates.Core.Abstractions.csproj]
+    1 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:08.03

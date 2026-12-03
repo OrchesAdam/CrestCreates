@@ -1,0 +1,45 @@
+  Determining projects to restore...
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/tools/PalORM.PerfCli/PalORM.PerfCli.csproj (in 3.48 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/tools/AotProbe/PalORM.AotProbe.csproj (in 3.48 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/src/PalORM.MySql/PalORM.MySql.csproj (in 3.48 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/tools/PalORM.PerfGate/PalORM.PerfGate.csproj (in 3.48 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/src/PalORM.Core/PalORM.Core.csproj (in 3.48 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.AotModels.First/PalORM.AotModels.First.csproj (in 3.48 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.AotModels.Second/PalORM.AotModels.Second.csproj (in 3.48 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/src/PalORM.PostgreSql/PalORM.PostgreSql.csproj (in 3.48 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/src/PalORM.SourceGen/PalORM.SourceGen.csproj (in 5.1 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/tools/PalORM.Scaffold/PalORM.Scaffold.csproj (in 5.63 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/src/PalORM.Sqlite/PalORM.Sqlite.csproj (in 5.63 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/src/PalORM.Testing/PalORM.Testing.csproj (in 5.63 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/bench/PalORM.PerfHub/PalORM.PerfHub.csproj (in 5.63 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.AotTest.MySql/PalORM.AotTest.MySql.csproj (in 6.7 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.AotTest.Pg/PalORM.AotTest.Pg.csproj (in 6.7 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.AotTest/PalORM.AotTest.csproj (in 6.71 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.SourceGen.Tests/PalORM.SourceGen.Tests.csproj (in 9.76 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.Core.Tests/PalORM.Core.Tests.csproj (in 9.77 sec).
+  Restored /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.Integration.Tests/PalORM.Integration.Tests.csproj (in 9.76 sec).
+  PalORM.SourceGen -> /tmp/crest-197-p0.cYM6Dr/inherited/src/PalORM.SourceGen/bin/Release/netstandard2.0/PalORM.SourceGen.dll
+  PalORM.Core -> /tmp/crest-197-p0.cYM6Dr/inherited/src/PalORM.Core/bin/Release/net11.0/PalORM.Core.dll
+  PalORM.PerfCli -> /tmp/crest-197-p0.cYM6Dr/inherited/tools/PalORM.PerfCli/bin/Release/net11.0/PalORM.PerfCli.dll
+  PalORM.Sqlite -> /tmp/crest-197-p0.cYM6Dr/inherited/src/PalORM.Sqlite/bin/Release/net11.0/PalORM.Sqlite.dll
+  PalORM.PerfGate -> /tmp/crest-197-p0.cYM6Dr/inherited/tools/PalORM.PerfGate/bin/Release/net11.0/PalORM.PerfGate.dll
+  PalORM.Scaffold -> /tmp/crest-197-p0.cYM6Dr/inherited/tools/PalORM.Scaffold/bin/Release/net11.0/PalORM.Scaffold.dll
+  PalORM.MySql -> /tmp/crest-197-p0.cYM6Dr/inherited/src/PalORM.MySql/bin/Release/net11.0/PalORM.MySql.dll
+  PalORM.AotProbe -> /tmp/crest-197-p0.cYM6Dr/inherited/tools/AotProbe/bin/Release/net11.0/PalORM.AotProbe.dll
+  PalORM.AotModels.Second -> /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.AotModels.Second/bin/Release/net11.0/PalORM.AotModels.Second.dll
+  PalORM.AotModels.First -> /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.AotModels.First/bin/Release/net11.0/PalORM.AotModels.First.dll
+  PalORM.AotTest.MySql -> /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.AotTest.MySql/bin/Release/net11.0/PalORM.AotTest.MySql.dll
+  PalORM.PostgreSql -> /tmp/crest-197-p0.cYM6Dr/inherited/src/PalORM.PostgreSql/bin/Release/net11.0/PalORM.PostgreSql.dll
+  PalORM.AotTest.Pg -> /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.AotTest.Pg/bin/Release/net11.0/PalORM.AotTest.Pg.dll
+  PalORM.SourceGen.Tests -> /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.SourceGen.Tests/bin/Release/net11.0/PalORM.SourceGen.Tests.dll
+  PalORM.Core.Tests -> /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.Core.Tests/bin/Release/net11.0/PalORM.Core.Tests.dll
+  PalORM.Testing -> /tmp/crest-197-p0.cYM6Dr/inherited/src/PalORM.Testing/bin/Release/net11.0/PalORM.Testing.dll
+  PalORM.AotTest -> /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.AotTest/bin/Release/net11.0/PalORM.AotTest.dll
+  PalORM.PerfHub -> /tmp/crest-197-p0.cYM6Dr/inherited/bench/PalORM.PerfHub/bin/Release/net11.0/PalORM.PerfHub.dll
+  PalORM.Integration.Tests -> /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.Integration.Tests/bin/Release/net11.0/PalORM.Integration.Tests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:01:16.54

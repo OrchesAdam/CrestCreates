@@ -1,0 +1,12 @@
+running... 761 completed, 0 failed | active: BulkUpdate_ArrayForm_MultiBatchWithShortLastBatch_UpdatesEveryRow
+running... 766 completed, 0 failed | active: BulkMerge_ArrayForm_MultiBatchWithShortLastBatch
+
+  In process file artifacts produced:
+    - /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.Core.Tests/bin/Release/net11.0/TestResults/PalORM.Core.Tests-linux-net11.0-report.html
+
+Test run summary: Passed! - /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.Core.Tests/bin/Release/net11.0/PalORM.Core.Tests.dll (net11.0|x64)
+  total: 824
+  failed: 0
+  succeeded: 824
+  skipped: 0
+  duration: 1m 29s 166ms

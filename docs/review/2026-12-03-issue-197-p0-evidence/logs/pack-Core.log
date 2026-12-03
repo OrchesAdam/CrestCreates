@@ -1,0 +1,5 @@
+MSBuild server unavailable: could not connect to the server within the timeout window; the server may have failed to start. Falling back to an in-process build.
+  Determining projects to restore...
+  Restored /tmp/crest-197-p0.cYM6Dr/fork/src/PalORM.Core/PalORM.Core.csproj (in 194 ms).
+  PalORM.Core -> /tmp/crest-197-p0.cYM6Dr/fork/src/PalORM.Core/bin/Release/net11.0/PalORM.Core.dll
+  Successfully created package '/tmp/crest-197-p0.cYM6Dr/feed/PalORM.Core.7.1.0-p0.6360a997.nupkg'.

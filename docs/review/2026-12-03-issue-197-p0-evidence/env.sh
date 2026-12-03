@@ -1,0 +1,10 @@
+export P0_DIR=/tmp/crest-197-p0.cYM6Dr
+export DOTNET_CLI_HOME="$P0_DIR/cli"
+export NUGET_PACKAGES="$P0_DIR/nuget"
+export NUGET_HTTP_CACHE_PATH="$P0_DIR/nuget-http"
+export DOTNET_CLI_TELEMETRY_OPTOUT=1
+export DOTNET_NOLOGO=1
+export NO_PROXY='*'
+export no_proxy='*'
+export PATH="$P0_DIR/sdk:$PATH"
+export PALORM_PG_CONNECTION='Host=127.0.0.1;Port=38645;Username=postgres;Database=palorm;Pooling=false'
