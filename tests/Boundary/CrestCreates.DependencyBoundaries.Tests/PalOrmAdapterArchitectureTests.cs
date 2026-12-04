@@ -17,10 +17,14 @@ public class PalOrmAdapterArchitectureTests
     [
         "src/Persistence/CrestCreates.Data.Abstractions/CrestCreates.Data.Abstractions.csproj",
         "src/Framework/Ddd/CrestCreates.Domain/CrestCreates.Domain.csproj",
+        // P3 起仓储读写路径需要只读上下文抽象（ICurrentTenant / ICurrentUser / DataScope），
+        // 与 EF Data.EFCore 同口径；二者均为纯契约层，不是 ORM 兄弟或上层宿主。
+        "src/Framework/Infrastructure/CrestCreates.Authorization.Abstractions/CrestCreates.Authorization.Abstractions.csproj",
+        "src/Framework/Infrastructure/CrestCreates.MultiTenancy.Abstract/CrestCreates.MultiTenancy.Abstract.csproj",
     ];
 
     [Fact]
-    public void PORM_I01_Adapter_References_Only_DataAbstractions_And_Domain()
+    public void PORM_I01_Adapter_References_Only_DataAbstractions_Domain_And_Context_Abstractions()
     {
         var repoRoot = FindRepoRoot();
         var adapterPath = Path.Combine(repoRoot.FullName, AdapterProjectRelativePath);
@@ -40,7 +44,8 @@ public class PalOrmAdapterArchitectureTests
 
         Assert.True(
             unexpected.Length == 0,
-            "PalORM adapter must reference only Data.Abstractions and Domain; ORM siblings and upper layers are forbidden:"
+            "PalORM adapter must reference only Data.Abstractions, Domain and the context abstraction projects;"
+            + " ORM siblings and upper layers are forbidden:"
             + Environment.NewLine + string.Join(Environment.NewLine, unexpected));
 
         foreach (var include in ReadProjectReferences(adapterPath))

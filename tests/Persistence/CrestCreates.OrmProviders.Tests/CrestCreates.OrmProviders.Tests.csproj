@@ -36,6 +36,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <PackageReference Include="FreeSql.Provider.Sqlite" />
     <PackageReference Include="CrestCreates.PalORM.PostgreSql" />
+    <PackageReference Include="CrestCreates.PalORM.SourceGen" PrivateAssets="all" />
     <PackageReference Include="Rougamo.Fody" />
     <PackageReference Include="coverlet.collector">
       <PrivateAssets>all</PrivateAssets>

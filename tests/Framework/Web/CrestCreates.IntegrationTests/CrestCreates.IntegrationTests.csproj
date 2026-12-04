@@ -26,6 +26,7 @@
   <ItemGroup>
     <PackageReference Include="Npgsql" />
     <PackageReference Include="CrestCreates.PalORM.PostgreSql" />
+    <PackageReference Include="CrestCreates.PalORM.SourceGen" PrivateAssets="all" />
     <PackageReference Include="StackExchange.Redis" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="OpenIddict.EntityFrameworkCore" />

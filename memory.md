@@ -1,4 +1,14 @@
-# CrestCreates platform status — 2026-12-03
+# CrestCreates platform status — 2026-12-04
+
+## 2026-12-04 — #197 P3：PalORM 有界仓储与查询面 + G3 fail-closed 证据（本地完成，未提交）
+
+- **范围**：Issue #197 §4 P3（adapter 查询/写路径）。`CrestCreates.Data.PalORM` 新增：`Query/PalOrmExpressionTranslator.cs`（有界子集翻译：比较/`&&`/`||`/`!`/null 检查/`list.Contains`/`string.Equals`/实例 `Equals`；不支持形态稳定消息 `NotSupportedException`）、`PalOrmQueryableBuilder`（只读查询：租户 gate + live + scope 强制谓词、分页/Count/Any 同谓词）、`PalOrmProjectionQueryableBuilder`（内存投影，JIT-only 声明）、`PalOrmSqlFragment`；`Repositories/PalOrmRepository.cs`：`PalOrmRepository<TEntity,TKey,TProvider>`（public）+ Guid 快捷 `PalOrmRepository<TEntity,TProvider>`。读路径（GetAsync/GetList/GetPaged/GetCount/Any：租户/软删/Self/Org/OrgAndSub scope）+ 写路径（Insert/Update/Delete/UpdateRange/DeleteRange：单实体写经 crest.3 write-guard seam 编译为条件 UPDATE/DELETE——WHERE 主键+租户+scope+软删+戳，0 行 → `CrestConcurrencyException` fail-closed；范围写对 tenant/stamp 实体拒绝 = EF D7 parity；不提供 upsert）。
+- **冻结包消费**：升 `7.1.0-crest.3`（fork `OrchesAdam/PalORM` 提交 `c72491ea`，`crest/p3-write-guard`；Core/PostgreSql/SourceGen 三包 nupkg 入库 + SHA256 表 + 中央版本锁定 + lock 文件；SourceGen 自 P3 起消费——编译期实体注册 `ModuleInitializer` 片段，analyzer 形态）。
+- **S9 回归发现并修复的差分**：fork `UpdateAsync` 写全部非主键列（含 `CreationTime`/`CreatorId`），EF `PreserveCreationAudit` 保证创建列不被 Update 覆盖——adapter 新增 `PreservePersistedCreationAuditAsync`（按主键跨过滤预读还原，同 EF `EnsurePersistedTenantOwnershipAsync` 预读口径；预读不构成授权），接入单实体 Update 与软删；范围写无需还原（`IAuditedEntity : IHasConcurrencyStamp` ⇒ D7 范围写必拒）。
+- **边界守卫**：PORM-I01 白名单演进——adapter 新增引用 `CrestCreates.Authorization.Abstractions`（`ICurrentUser`/`DataScope`）与 `CrestCreates.MultiTenancy.Abstract`（`ICurrentTenant`），二者为纯契约层、与 `Data.EFCore` 同口径；守卫更名 `PORM_I01_Adapter_References_Only_DataAbstractions_Domain_And_Context_Abstractions`，继续禁 ORM 兄弟/上层宿主。
+- **测试与 G3 证据**：OrmProviders 新增 24（翻译器 19 + fragment 5）；IntegrationTests 新增 37（Suite A `PalOrmRepositoryContractTests` 19、Suite B `PalOrmTenantDataPermissionContractTests` 12、Suite C `PalOrmWritePathScopeTests` 3、seam 探针 3）。G3 终跑（真实 PG 16.16，`cc-197-pg` 38645，serial）：**19/19 + 12/12 + 3/3**；写路径负控：同租户越权按键写 0 行 + DB 零写入、预读后归属并发变更 → 条件写 0 行、重复软删 0 行；两条创建审计篡改负控。证据：`logs/issue-197-p3/g3/README.md`（含 S2 RED 缺口探针）、`logs/issue-197-p3/s9/README.md`。
+- **S9 串行回归**（SDK 11.0.100，linux-x64，长驻 `cc-s1-pg`/`cc-s1-rabbitmq` + 专属 `cc-197-pg`，一次一个套件）：构建 0 错误；IntegrationTests 全量 **164/164**（166 装配 − 2 HealthConnectivity 环境排除）、OrmProviders **509/509**（485 + 24）、DependencyBoundaries **323/323**（首跑唯一失败为旧版守卫白名单，按 EF 同口径修订后全绿）。
+- **诚实边界**：JIT-only，P3 不新增原生门禁（原生执行属 P5/G5）；投影查询内存实现、翻译器闭包求值 JIT-only；翻译器为有界子集（`Distinct`/任意方法调用确定性 NotSupported）；保留差分：缺失行异常类型（EF `InvalidOperationException` vs PalORM `CrestConcurrencyException`，均拒绝）、D6 有意严于 EF（宿主按键写仅共享行/单实体软删轮换戳/范围软删不轮换）；仅 PostgreSQL 16 / linux-x64 已执行，不推导其他 Provider/RID；adapter 尚无 src 宿主接线（P5 前不得接线）。
 
 ## 2026-12-03 — #197 P2：PalORM UoW Provider adapter + G2 真实 PG 故障证据（本地完成，未提交）
 
