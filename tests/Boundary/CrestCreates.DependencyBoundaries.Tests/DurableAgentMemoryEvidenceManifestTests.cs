@@ -1,40 +1,29 @@
-using System.Text.RegularExpressions;
 using CrestCreates.Agent.Memory.Persistence.Testing.Manifest;
 using Xunit;
 
 namespace CrestCreates.DependencyBoundaries.Tests;
 
-/// <summary>
-/// Proves the frozen evidence ledger exactly matches the approved Design's
-/// §17 acceptance tables: 59 Case IDs (H01-H09, B01-B18, F01-F16, C01-C16),
-/// 98 RequiredEvidence tuples, and the frozen per-kind counts. The parser
-/// stops at §18 so later numbers cannot satisfy the ledger accidentally.
-/// </summary>
 public class DurableAgentMemoryEvidenceManifestTests
 {
-    private static readonly string SpecPath = Path.Combine(
-        DependencyBoundaryTestsHelpers.FindRepoRoot().FullName,
-        "docs/superpowers/specs/2026-08-13-phase-9bplus-durable-agent-memory-store-provider-design.md");
-
     [Fact]
-    public void ManifestCaseIds_Should_ExactlyMatchSpec17Tables()
+    public void ManifestCaseIds_Should_MatchApprovedAcceptanceCases()
     {
-        var specIds = ParseCaseIdsFromSpec();
+        var expectedIds = AcceptanceContracts.Required.DurableMemoryCases;
         var manifestIds = DurableAgentMemoryCaseManifest.Cases
             .Select(caseItem => caseItem.CaseId)
             .ToArray();
 
         Assert.True(
-            specIds.Length == DurableAgentMemoryCaseManifest.CaseCount,
-            $"Spec §17 must define exactly {DurableAgentMemoryCaseManifest.CaseCount} cases, got {specIds.Length}.");
+            expectedIds.Length == DurableAgentMemoryCaseManifest.CaseCount,
+            $"The acceptance contract must define exactly {DurableAgentMemoryCaseManifest.CaseCount} cases, got {expectedIds.Length}.");
         Assert.True(
-            specIds.SequenceEqual(manifestIds, StringComparer.Ordinal),
-            $"Spec §17 Case IDs and the manifest must be identical.{Environment.NewLine}"
-            + $"Spec: {string.Join(", ", specIds)}{Environment.NewLine}"
+            expectedIds.SequenceEqual(manifestIds, StringComparer.Ordinal),
+            $"Approved Case IDs and the manifest must be identical.{Environment.NewLine}"
+            + $"Approved: {string.Join(", ", expectedIds)}{Environment.NewLine}"
             + $"Manifest: {string.Join(", ", manifestIds)}");
         Assert.True(
-            specIds.Distinct(StringComparer.Ordinal).Count() == specIds.Length,
-            "Spec §17 Case IDs must not contain duplicates.");
+            expectedIds.Distinct(StringComparer.Ordinal).Count() == expectedIds.Length,
+            "Approved Case IDs must not contain duplicates.");
     }
 
     [Fact]
@@ -108,25 +97,5 @@ public class DurableAgentMemoryEvidenceManifestTests
             .Select(tuple => $"{tuple.CaseId}/{tuple.Kind}")
             .ToArray();
         Assert.True(malformed.Length == 0, $"Evidence tuples must carry a namespace-qualified FQN: {string.Join(", ", malformed)}");
-    }
-
-    private static string[] ParseCaseIdsFromSpec()
-    {
-        Assert.True(File.Exists(SpecPath), $"Spec not found: {SpecPath}");
-        var lines = File.ReadAllLines(SpecPath);
-        var start = Array.FindIndex(lines, line => line.StartsWith("### 17.1", StringComparison.Ordinal));
-        Assert.True(start >= 0, "Spec §17.1 heading not found.");
-        var end = Array.FindIndex(lines, start + 1, line => line.StartsWith("## 18.", StringComparison.Ordinal));
-        if (end < 0) end = lines.Length;
-
-        var row = new Regex(@"^\|\s*(H\d\d|B\d\d|F\d\d|C\d\d)\s*\|");
-        return lines
-            .Skip(start)
-            .Take(end - start)
-            .Select(line => row.Match(line))
-            .Where(match => match.Success)
-            .Select(match => match.Groups[1].Value)
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
     }
 }

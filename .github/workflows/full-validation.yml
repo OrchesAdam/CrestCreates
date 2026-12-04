@@ -38,7 +38,7 @@ jobs:
         env:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
         with:
-          dotnet-version: '11.0.100'
+          global-json-file: global.json
 
       - name: Start external test services
         run: >-
@@ -221,7 +221,7 @@ jobs:
         env:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
         with:
-          dotnet-version: '11.0.100'
+          global-json-file: global.json
 
       - name: Start external RabbitMQ test service
         run: >-

@@ -4,7 +4,7 @@
 需求：[Issue #131](https://github.com/OrchesAdam/CrestCreates/issues/131)，总控 #121，依赖 #122。
 设计：[功能设计](../superpowers/specs/2026-10-23-issue-131-capability-map-tenant-id-guard-design.md)、[实施计划](../superpowers/plans/2026-10-23-issue-131-capability-map-tenant-id-guard-implementation.md)。
 实施基线：master `348c4d3c35b8682e6b47b6c2dd6058b046c1113a`（PR #154 合并，含 #128/#129/#130）。
-平台执行状态以 [memory.md](../../memory.md) 与 [#123 原生执行门禁证据矩阵](../review/2026-10-10-issue-123-native-execution-gates-evidence-matrix.md) 为准；本地图不复制 ORM 支持表，不重复背书。
+原生执行范围见 [#123 门禁证据矩阵](../review/2026-10-10-issue-123-native-execution-gates-evidence-matrix.md) 和 [CI 验证入口](../../.github/workflows/ci.yml)。
 
 ## 1. 记录维度
 
@@ -103,7 +103,7 @@
 | 功能状态 | 归档（S3 已执行）；归档前状态为未交付 |
 | 执行证据 | 归档实现无运行测试入口。`EventRetryService.cs` 用 `Guid.NewGuid()` 新建再删除记录，不表达真实重试结算；序列化器为反射 JSON；重试存储为内存 |
 | 处理结论 | 归档实现，并把无消费者的 `IEventStore.cs` 契约文件一并归档（保留 EventBus.Abstract 内其余在用契约，不按目录整包搬走）。事件投递与重放继续走正式 LocalEvent / RabbitMQ / Outbox 主链；它们不是 event sourcing 迁移目标，不宣称具备该能力。技术责任 Eventing |
-| 退出守卫（R3-17） | [ArchivedProjectRegressionArchitectureTests](../../tests/Boundary/CrestCreates.DependencyBoundaries.Tests/ArchivedProjectRegressionArchitectureTests.cs) 与 #132 共用每项目一次 Debug MSBuild 求值及语法遍历：精确禁止七个旧类型、旧命名空间、项目/包身份、原 active 路径与实际归档路径重新进入 Compile/资源/有效 NuGet 源码分发输入。变异涵盖真实归档接口改名、非 `.cs` Compile、alias、typed 模块注册、导入与属性展开引用、有效 Pack/BuildAction/PackagePath。注释、历史字符串、移除输入、Pack=false 和相似在用接口为阴性对照。现有 generated module manifests 另行盘点无旧模块/契约名，不将已生成产物存在性作为干净检出的测试前提。仅仓库有限模式退出守卫，不代表全配置/全 TFM、任意 target 生成输入或 EventStore 功能执行证据；执行结果见 `memory.md` R3-17。 |
+| 退出守卫（R3-17） | [ArchivedProjectRegressionArchitectureTests](../../tests/Boundary/CrestCreates.DependencyBoundaries.Tests/ArchivedProjectRegressionArchitectureTests.cs) 与 #132 共用每项目一次 Debug MSBuild 求值及语法遍历：精确禁止七个旧类型、旧命名空间、项目/包身份、原 active 路径与实际归档路径重新进入 Compile/资源/有效 NuGet 源码分发输入。变异涵盖真实归档接口改名、非 `.cs` Compile、alias、typed 模块注册、导入与属性展开引用、有效 Pack/BuildAction/PackagePath。注释、历史字符串、移除输入、Pack=false 和相似在用接口为阴性对照。现有 generated module manifests 另行盘点无旧模块/契约名，不将已生成产物存在性作为干净检出的测试前提。仅仓库有限模式退出守卫，不代表全配置/全 TFM、任意 target 生成输入或 EventStore 功能执行证据。 |
 
 ### D-07 治理草稿主链：DescriptorDraft + Abstractions（保留）
 
@@ -217,143 +217,8 @@ S3 之后，新增生产 csproj 必须同时在下面的项目索引中登记并
 
 ## 4. 项目索引（active `src/**/*.csproj` 全量）
 
-固定索引区，由 `CapabilityMapCoverageArchitectureTests` 读取校验：集合与 `src/**/*.csproj` 一致、路径真实、无重复、无漏项。D-xx 行是本轮逐项裁定；「导航」行只建立路径与既有文档链接，**未在本轮重评**，其支持声明不由本地图背书。`tests/**`、`samples/**` 与 fixture/tool 项目按其作用在 §5 单列，不要求具备业务消费者。
+[项目索引](CapabilityProjectIndex.json)记录每个生产项目的归属、准入记录与导航。D-xx 行对应本图逐项裁定。「导航」表示沿用既有文档，支持级别以对应执行证据为准。样例与测试入口见 §5。
 
-<!-- capability-map:project-index:start -->
-| Project path | Layer | Record | Existing navigation |
-| --- | --- | --- | --- |
-| src/Core/CrestCreates.Core.Abstractions/CrestCreates.Core.Abstractions.csproj | Core | 导航（本轮未重评，不背书） | — |
-| src/Core/CrestCreates.Core/CrestCreates.Core.csproj | Core | 导航（本轮未重评，不背书） | — |
-| src/Framework/Api/CrestCreates.DynamicApi.Abstractions/CrestCreates.DynamicApi.Abstractions.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Api/CrestCreates.DynamicApi/CrestCreates.DynamicApi.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Api/CrestCreates.OpenApi/CrestCreates.OpenApi.csproj | Framework | D-09 保留 | — |
-| src/Framework/Ddd/CrestCreates.Application.Contracts/CrestCreates.Application.Contracts.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Ddd/CrestCreates.Application/CrestCreates.Application.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Ddd/CrestCreates.Domain.Shared/CrestCreates.Domain.Shared.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Ddd/CrestCreates.Domain/CrestCreates.Domain.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Infrastructure/CrestCreates.Aop.Abstractions/CrestCreates.Aop.Abstractions.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Infrastructure/CrestCreates.Aop/CrestCreates.Aop.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Infrastructure/CrestCreates.Authorization.Abstractions/CrestCreates.Authorization.Abstractions.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Infrastructure/CrestCreates.Authorization/CrestCreates.Authorization.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Infrastructure/CrestCreates.Caching.Abstractions/CrestCreates.Caching.Abstractions.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Infrastructure/CrestCreates.Caching/CrestCreates.Caching.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Infrastructure/CrestCreates.DataFilter/CrestCreates.DataFilter.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Infrastructure/CrestCreates.Infrastructure/CrestCreates.Infrastructure.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Infrastructure/CrestCreates.Localization/CrestCreates.Localization.csproj | Framework | D-08 保留 | — |
-| src/Framework/Infrastructure/CrestCreates.Logging/CrestCreates.Logging.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Infrastructure/CrestCreates.MultiTenancy.Abstract/CrestCreates.MultiTenancy.Abstract.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Infrastructure/CrestCreates.MultiTenancy/CrestCreates.MultiTenancy.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Infrastructure/CrestCreates.Security.Abstractions/CrestCreates.Security.Abstractions.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Infrastructure/CrestCreates.Security/CrestCreates.Security.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Infrastructure/CrestCreates.Validation/CrestCreates.Validation.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Infrastructure/CrestCreates.VirtualFileSystem/CrestCreates.VirtualFileSystem.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Modularity/CrestCreates.Modularity/CrestCreates.Modularity.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Modules/CrestCreates.FileManagement/CrestCreates.FileManagement.csproj | Framework | D-10 限界保留 | — |
-| src/Framework/Modules/CrestCreates.Form.Abstractions/CrestCreates.Form.Abstractions.csproj | Framework | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/Form/arch-design.md) |
-| src/Framework/Modules/CrestCreates.Form/CrestCreates.Form.csproj | Framework | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/Form/arch-design.md) |
-| src/Framework/Modules/CrestCreates.ModuleDiagnostics/CrestCreates.ModuleDiagnostics.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Modules/CrestCreates.Organization.Abstractions/CrestCreates.Organization.Abstractions.csproj | Framework | D-11 保留 | [arch-design.md](../../docs/Feature/Organization/arch-design.md) |
-| src/Framework/Modules/CrestCreates.Organization/CrestCreates.Organization.csproj | Framework | D-11 保留 | [arch-design.md](../../docs/Feature/Organization/arch-design.md) |
-| src/Framework/Modules/CrestCreates.Scheduling.Abstractions/CrestCreates.Scheduling.Abstractions.csproj | Framework | typed 调度契约；R3-19 指定边界见 §10 | R3-19 |
-| src/Framework/Modules/CrestCreates.Scheduling.Quartz/CrestCreates.Scheduling.Quartz.csproj | Framework | Quartz RAM 执行实现，JIT-only；见 §10 | R3-19 |
-| src/Framework/Testing/CrestCreates.Testing/CrestCreates.Testing.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Web/CrestCreates.AspNetCore.Authentication.OpenIddict/CrestCreates.AspNetCore.Authentication.OpenIddict.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Web/CrestCreates.AspNetCore/CrestCreates.AspNetCore.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Web/CrestCreates.HealthCheck.AspNetCore/CrestCreates.HealthCheck.AspNetCore.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Web/CrestCreates.HealthCheck.Mvc/CrestCreates.HealthCheck.Mvc.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Framework/Web/CrestCreates.HealthCheck/CrestCreates.HealthCheck.csproj | Framework | 导航（本轮未重评，不背书） | — |
-| src/Integrations/CrestCreates.Integration.Abstractions/CrestCreates.Integration.Abstractions.csproj | Integrations | 导航（本轮未重评，不背书） | — |
-| src/Integrations/CrestCreates.Integration.Cap.EfCore/CrestCreates.Integration.Cap.EfCore.csproj | Integrations | 导航（本轮未重评，不背书） | — |
-| src/Integrations/CrestCreates.Mcp.Abstractions/CrestCreates.Mcp.Abstractions.csproj | Integrations | 导航（本轮未重评，不背书） | [arc-design.md](../../docs/Feature/MCP/arc-design.md) |
-| src/Integrations/CrestCreates.Mcp.Memory/CrestCreates.Mcp.Memory.csproj | Integrations | 导航（本轮未重评，不背书） | [arc-design.md](../../docs/Feature/MCP/arc-design.md) |
-| src/Integrations/CrestCreates.Mcp/CrestCreates.Mcp.csproj | Integrations | 导航（本轮未重评，不背书） | [arc-design.md](../../docs/Feature/MCP/arc-design.md) |
-| src/Integrations/CrestCreates.PluginSystem/CrestCreates.PluginSystem.csproj | Integrations | D-12 限界保留 | — |
-| src/Metadata/CrestCreates.Metadata.Abstractions/CrestCreates.Metadata.Abstractions.csproj | Metadata | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/UnifiedMetadataModel/arch-design.md) |
-| src/Metadata/CrestCreates.Metadata.AgentTool.Abstractions/CrestCreates.Metadata.AgentTool.Abstractions.csproj | Metadata | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/UnifiedMetadataModel/arch-design.md) |
-| src/Metadata/CrestCreates.Metadata.ContextPack.Abstractions/CrestCreates.Metadata.ContextPack.Abstractions.csproj | Metadata | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/UnifiedMetadataModel/arch-design.md) |
-| src/Metadata/CrestCreates.Metadata.ContextPack/CrestCreates.Metadata.ContextPack.csproj | Metadata | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/UnifiedMetadataModel/arch-design.md) |
-| src/Metadata/CrestCreates.Metadata.Mcp.Abstractions/CrestCreates.Metadata.Mcp.Abstractions.csproj | Metadata | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/UnifiedMetadataModel/arch-design.md) |
-| src/Metadata/CrestCreates.Metadata/CrestCreates.Metadata.csproj | Metadata | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/UnifiedMetadataModel/arch-design.md) |
-| src/Metadata/CrestCreates.Schema.Abstractions/CrestCreates.Schema.Abstractions.csproj | Metadata | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/UnifiedMetadataModel/arch-design.md) |
-| src/Metadata/CrestCreates.Schema/CrestCreates.Schema.csproj | Metadata | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/UnifiedMetadataModel/arch-design.md) |
-| src/Metadata/CrestCreates.Snapshot.Abstractions/CrestCreates.Snapshot.Abstractions.csproj | Metadata | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/UnifiedMetadataModel/arch-design.md) |
-| src/Metadata/CrestCreates.Snapshot/CrestCreates.Snapshot.csproj | Metadata | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/UnifiedMetadataModel/arch-design.md) |
-| src/Metadata/Draft/CrestCreates.DescriptorDraft.Abstractions/CrestCreates.DescriptorDraft.Abstractions.csproj | Metadata | D-07 保留 | [arch-design.md](../../docs/Feature/Descriptor/arch-design.md) |
-| src/Metadata/Draft/CrestCreates.DescriptorDraft/CrestCreates.DescriptorDraft.csproj | Metadata | D-07 保留 | [arch-design.md](../../docs/Feature/Descriptor/arch-design.md) |
-| src/Persistence/CrestCreates.Data.Abstractions/CrestCreates.Data.Abstractions.csproj | Persistence | 导航（本轮未重评，不背书） | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
-| src/Persistence/CrestCreates.Data.Core/CrestCreates.Data.Core.csproj | Persistence | 导航（本轮未重评，不背书） | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
-| src/Persistence/CrestCreates.Data.EFCore.MySql/CrestCreates.Data.EFCore.MySql.csproj | Persistence | 导航（本轮未重评，不背书） | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
-| src/Persistence/CrestCreates.Data.EFCore.PostgreSql/CrestCreates.Data.EFCore.PostgreSql.csproj | Persistence | 导航（本轮未重评，不背书） | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
-| src/Persistence/CrestCreates.Data.EFCore.SqlServer/CrestCreates.Data.EFCore.SqlServer.csproj | Persistence | 导航（本轮未重评，不背书） | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
-| src/Persistence/CrestCreates.Data.EFCore/CrestCreates.Data.EFCore.csproj | Persistence | 导航（本轮未重评，不背书） | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
-| src/Persistence/CrestCreates.Data.FreeSql/CrestCreates.Data.FreeSql.csproj | Persistence | 导航（本轮未重评，不背书） | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
-| src/Persistence/CrestCreates.Data.SqlSugar/CrestCreates.Data.SqlSugar.csproj | Persistence | 导航（本轮未重评，不背书） | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
-| src/Persistence/CrestCreates.Data.TenantTarget/CrestCreates.Data.TenantTarget.csproj | Persistence | S1 租户目标平台协议核心，见项目准入 | [2026-12-01-S1 附录](../../docs/superpowers/specs/2026-12-01-s1-tenant-target-directory-protocol-addendum.md) |
-| src/Persistence/CrestCreates.DbContextProvider.Abstract/CrestCreates.DbContextProvider.Abstract.csproj | Persistence | 导航（本轮未重评，不背书） | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
-| src/Persistence/CrestCreates.OrmProviders.MongoDB/CrestCreates.OrmProviders.MongoDB.csproj | Persistence | 限界保留；R3-08 仓储语义与执行边界见支持矩阵 §1.0.1 | [OrmProviderSupportMatrix.md](../../docs/Feature/OrmProviderSupportMatrix.md) |
-| src/Persistence/CrestCreates.Runtime.Persistence.PostgreSql/CrestCreates.Runtime.Persistence.PostgreSql.csproj | Persistence | 导航；#132 retention provider + V016/V017 已交付（见 §7） | [arch-design.md](../../docs/Feature/RuntimePersistence/arch-design.md) |
-| src/Platform/CrestCreates.Platform.Agent/CrestCreates.Platform.Agent.csproj | Platform | 导航（本轮未重评，不背书） | — |
-| src/Platform/CrestCreates.Platform.All/CrestCreates.Platform.All.csproj | Platform | 导航（本轮未重评，不背书） | — |
-| src/Platform/CrestCreates.Platform.AspNetCore/CrestCreates.Platform.AspNetCore.csproj | Platform | 导航（本轮未重评，不背书） | — |
-| src/Platform/CrestCreates.Platform.Runtime/CrestCreates.Platform.Runtime.csproj | Platform | 导航（本轮未重评，不背书） | — |
-| src/Platform/CrestCreates.Platform/CrestCreates.Platform.csproj | Platform | 导航（本轮未重评，不背书） | — |
-| src/Platform/CrestCreates.Web/CrestCreates.Web.csproj | Platform | 导航（本轮未重评，不背书） | — |
-| src/Runtime/Agent/CrestCreates.Agent.Abstractions/CrestCreates.Agent.Abstractions.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Runtime/Agent/CrestCreates.Agent.Authoring.Abstractions/CrestCreates.Agent.Authoring.Abstractions.csproj | Runtime | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/AgentControlPlane/arch-design.md) |
-| src/Runtime/Agent/CrestCreates.Agent.Authoring.Http/CrestCreates.Agent.Authoring.Http.csproj | Runtime | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/AgentControlPlane/arch-design.md) |
-| src/Runtime/Agent/CrestCreates.Agent.Orchestration/CrestCreates.Agent.Orchestration.csproj | Runtime | 新增执行实现，见项目准入 | [AgentRunCoordinator](../../src/Runtime/Agent/CrestCreates.Agent.Orchestration/AgentRunCoordinator.cs) |
-| src/Runtime/Agent/CrestCreates.Agent.Authoring/CrestCreates.Agent.Authoring.csproj | Runtime | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/AgentControlPlane/arch-design.md) |
-| src/Runtime/Agent/CrestCreates.Agent.ControlPlane.Abstractions/CrestCreates.Agent.ControlPlane.Abstractions.csproj | Runtime | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/AgentControlPlane/arch-design.md) |
-| src/Runtime/Agent/CrestCreates.Agent.ControlPlane.Activation.Abstractions/CrestCreates.Agent.ControlPlane.Activation.Abstractions.csproj | Runtime | #57 激活契约拆分，见项目准入 | [arch-design.md](../../docs/Feature/AgentControlPlane/arch-design.md) |
-| src/Runtime/Agent/CrestCreates.Agent.ControlPlane/CrestCreates.Agent.ControlPlane.csproj | Runtime | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/AgentControlPlane/arch-design.md) |
-| src/Runtime/Agent/CrestCreates.Agent.DraftContracts/CrestCreates.Agent.DraftContracts.csproj | Runtime | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/Descriptor/arch-design.md) |
-| src/Runtime/Agent/CrestCreates.Agent.Memory.Abstractions/CrestCreates.Agent.Memory.Abstractions.csproj | Runtime | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/AgentMemory/arch-design.md) |
-| src/Runtime/Agent/CrestCreates.Agent.Memory.Accountability/CrestCreates.Agent.Memory.Accountability.csproj | Runtime | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/AgentMemory/arch-design.md) |
-| src/Runtime/Agent/CrestCreates.Agent.Memory.Llm/CrestCreates.Agent.Memory.Llm.csproj | Runtime | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/AgentMemory/arch-design.md) |
-| src/Runtime/Agent/CrestCreates.Agent.Memory.Projection.Abstractions/CrestCreates.Agent.Memory.Projection.Abstractions.csproj | Runtime | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/AgentMemory/arch-design.md) |
-| src/Runtime/Agent/CrestCreates.Agent.Memory.Projection/CrestCreates.Agent.Memory.Projection.csproj | Runtime | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/AgentMemory/arch-design.md) |
-| src/Runtime/Agent/CrestCreates.Agent.Memory.ReadCore/CrestCreates.Agent.Memory.ReadCore.csproj | Runtime | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/AgentMemory/arch-design.md) |
-| src/Runtime/Agent/CrestCreates.Agent.Memory.Tools.Abstractions/CrestCreates.Agent.Memory.Tools.Abstractions.csproj | Runtime | 导航（本轮未重评，不背书） | [AgentMemoryTools.md](../../docs/Feature/AgentMemoryTools.md) |
-| src/Runtime/Agent/CrestCreates.Agent.Memory.Tools/CrestCreates.Agent.Memory.Tools.csproj | Runtime | 导航（本轮未重评，不背书） | [AgentMemoryTools.md](../../docs/Feature/AgentMemoryTools.md) |
-| src/Runtime/Agent/CrestCreates.Agent.Memory/CrestCreates.Agent.Memory.csproj | Runtime | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/AgentMemory/arch-design.md) |
-| src/Runtime/Agent/CrestCreates.Agent.Prompting.Abstractions/CrestCreates.Agent.Prompting.Abstractions.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Runtime/Agent/CrestCreates.Agent.Prompting/CrestCreates.Agent.Prompting.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Runtime/Agent/CrestCreates.Agent.Tools.Abstractions/CrestCreates.Agent.Tools.Abstractions.csproj | Runtime | 导航（本轮未重评，不背书） | [usage-guide.md](../../docs/Feature/AgentTools/usage-guide.md) |
-| src/Runtime/Agent/CrestCreates.Agent.Tools/CrestCreates.Agent.Tools.csproj | Runtime | 导航（本轮未重评，不背书） | [usage-guide.md](../../docs/Feature/AgentTools/usage-guide.md) |
-| src/Runtime/Audit/CrestCreates.Accountability.Abstractions/CrestCreates.Accountability.Abstractions.csproj | Runtime | 导航；#132 retention 契约已交付（见 §7） | [arch-design.md](../../docs/Feature/Accountability/arch-design.md) |
-| src/Runtime/Audit/CrestCreates.Accountability/CrestCreates.Accountability.csproj | Runtime | 导航；#132 retention executor 已交付（见 §7） | [arch-design.md](../../docs/Feature/Accountability/arch-design.md) |
-| src/Runtime/Audit/CrestCreates.AuditLogging.Abstractions/CrestCreates.AuditLogging.Abstractions.csproj | Runtime | 导航；#132 未改动此项目 | — |
-| src/Runtime/Audit/CrestCreates.AuditLogging/CrestCreates.AuditLogging.csproj | Runtime | 导航；#132 旧 cleanup 退出、admission 归入 Application（见 §7） | — |
-| src/Runtime/Capability/CrestCreates.Capability.Abstractions/CrestCreates.Capability.Abstractions.csproj | Runtime | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/CapabilityExposure/arch-design.md) |
-| src/Runtime/Capability/CrestCreates.Capability/CrestCreates.Capability.csproj | Runtime | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/CapabilityExposure/arch-design.md) |
-| src/Runtime/DistributedTransaction/CrestCreates.DistributedTransaction.CAP/CrestCreates.DistributedTransaction.CAP.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Runtime/DistributedTransaction/CrestCreates.DistributedTransaction/CrestCreates.DistributedTransaction.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Runtime/Eventing/CrestCreates.Event.Abstractions/CrestCreates.Event.Abstractions.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Runtime/Eventing/CrestCreates.Event/CrestCreates.Event.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Runtime/Eventing/CrestCreates.EventBus.Abstract/CrestCreates.EventBus.Abstract.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Runtime/Eventing/CrestCreates.EventBus.Abstractions/CrestCreates.EventBus.Abstractions.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Runtime/Eventing/CrestCreates.EventBus.DeadLetter.EFCore/CrestCreates.EventBus.DeadLetter.EFCore.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Runtime/Eventing/CrestCreates.EventBus.Kafka/CrestCreates.EventBus.Kafka.csproj | Runtime | 指定结算边界，JIT-only；见 §9 | R3-18 |
-| src/Runtime/Eventing/CrestCreates.EventBus.Local.Channel/CrestCreates.EventBus.Local.Channel.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Runtime/Eventing/CrestCreates.EventBus.Local/CrestCreates.EventBus.Local.csproj | Runtime | 导航（重放并发/取消有限裁定见 [#146 §8.1](../superpowers/specs/2026-10-14-issue-146-local-event-framework-hardening-design.md#81-r3-16-有限裁定并发所有权与取消后的副作用2026-11-12)，不整体背书） | — |
-| src/Runtime/Eventing/CrestCreates.EventBus.MediatorAdapter/CrestCreates.EventBus.MediatorAdapter.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Runtime/Eventing/CrestCreates.EventBus.RabbitMQ/CrestCreates.EventBus.RabbitMQ.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Runtime/Eventing/CrestCreates.Runtime.Delivery.Abstractions/CrestCreates.Runtime.Delivery.Abstractions.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Runtime/Eventing/CrestCreates.Runtime.Delivery/CrestCreates.Runtime.Delivery.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Runtime/HumanTask/CrestCreates.HumanTask.Abstractions/CrestCreates.HumanTask.Abstractions.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Runtime/HumanTask/CrestCreates.HumanTask/CrestCreates.HumanTask.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Runtime/Persistence/CrestCreates.Runtime.Persistence.Abstractions/CrestCreates.Runtime.Persistence.Abstractions.csproj | Runtime | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/RuntimePersistence/arch-design.md) |
-| src/Runtime/Persistence/CrestCreates.Runtime.Persistence.InMemory/CrestCreates.Runtime.Persistence.InMemory.csproj | Runtime | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/RuntimePersistence/arch-design.md) |
-| src/Runtime/Persistence/CrestCreates.Runtime.Persistence/CrestCreates.Runtime.Persistence.csproj | Runtime | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/RuntimePersistence/arch-design.md) |
-| src/Runtime/Workflow/CrestCreates.Workflow.Abstractions/CrestCreates.Workflow.Abstractions.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Runtime/Workflow/CrestCreates.Workflow/CrestCreates.Workflow.csproj | Runtime | 导航（本轮未重评，不背书） | — |
-| src/Tooling/CrestCreates.BuildTasks/CrestCreates.BuildTasks.csproj | Tooling | 导航（本轮未重评，不背书） | — |
-| src/Tooling/CrestCreates.CodeGenerator/CrestCreates.CodeGenerator.csproj | Tooling | 导航（本轮未重评，不背书） | — |
-| src/Tooling/CrestCreates.JsonContracts.BuildTasks.Core/CrestCreates.JsonContracts.BuildTasks.Core.csproj | Tooling | 导航（本轮未重评，不背书） | — |
-| src/Tooling/CrestCreates.JsonContracts.BuildTasks/CrestCreates.JsonContracts.BuildTasks.csproj | Tooling | 导航（本轮未重评，不背书） | — |
-| src/Tooling/CrestCreates.JsonContracts.Tool/CrestCreates.JsonContracts.Tool.csproj | Tooling | 导航（本轮未重评，不背书） | — |
-| src/Tooling/CrestCreates.Metadata.Analyzers/CrestCreates.Metadata.Analyzers.csproj | Tooling | 导航（本轮未重评，不背书） | [arch-design.md](../../docs/Feature/CanonicalHash/arch-design.md) |
-<!-- capability-map:project-index:end -->
 
 ### 4.1 归档项目索引
 
@@ -376,14 +241,13 @@ S3 之后，新增生产 csproj 必须同时在下面的项目索引中登记并
 
 - `tests/**`：单元、集成与 boundary 测试项目；`Directory.Build.targets` 关闭 Trim/AoT（Moq/DynamicProxy 不兼容），因此其绿色不代表原生证据。
 - `tests/**/…AotFixture*`、`…AotHost*`：NativeAOT publish/link/run 门禁宿主，逐项场景与 RID 见 [#123 证据矩阵](../review/2026-10-10-issue-123-native-execution-gates-evidence-matrix.md)。
-- `samples/**`：SaaSHelpdesk、ProcurementApproval、AssetManagement、DescriptorControlPlane，作为正式链消费与 golden scenario 入口；ErpManagement 是企业级 ERP 示例系统（React + Ant Design Pro 前端 + 容器编排），作为平台能力的业务消费与缺口发现面，设计见 `docs/superpowers/specs/2026-11-18-erp-sample-system-design.md`。平台管理 HTTP 面（User/Role/PermissionGrant/Setting/SettingDefinition/Feature/FeatureDefinition/Tenant/AuditLog，干净 REST ExplicitHost 投影，opt-in `AddCrestPlatformManagementHttp`）为交付能力，JIT 证据见 `docs/Feature/platform-management-http-contract.md` 与 memory.md 2026-11-18 条目。LibraryManagement 已于 2026-11-18 归档至 `99_RecycleBin/`（被 ErpManagement 取代，设计规格 §10）。样例项目集合变化不改变框架支持声明。
+- `samples/**`：SaaSHelpdesk、ProcurementApproval、AssetManagement、DescriptorControlPlane，作为正式链消费与 golden scenario 入口；ErpManagement 是企业级 ERP 示例系统（React + Ant Design Pro 前端 + 容器编排），作为平台能力的业务消费与缺口发现面，设计见 `docs/superpowers/specs/2026-11-18-erp-sample-system-design.md`。平台管理 HTTP 面（User/Role/PermissionGrant/Setting/SettingDefinition/Feature/FeatureDefinition/Tenant/AuditLog，干净 REST ExplicitHost 投影，opt-in `AddCrestPlatformManagementHttp`）为交付能力，JIT 证据见 `docs/Feature/platform-management-http-contract.md`。LibraryManagement 已于 2026-11-18 归档至 `99_RecycleBin/`（被 ErpManagement 取代，设计规格 §10）。样例项目集合变化不改变框架支持声明。
 - `src/Tooling/**`：CodeGenerator（netstandard2.0 analyzer）、BuildTasks、JsonContracts 工具链、Metadata.Analyzers，属构建期 Tooling，不是运行时组件。
 
 ## 6. 与既有文档的关系
 
 - ORM Provider 支持矩阵唯一来源：[docs/Feature/OrmProviderSupportMatrix.md](OrmProviderSupportMatrix.md)（本地图不复制其表）。
 - 原生执行证据矩阵：`docs/review/2026-10-10-issue-123-native-execution-gates-evidence-matrix.md`（含 §#159 显式终态场景行与其工具链版本边界）。
-- 平台闭环状态：`memory.md`；主链共识与支持声明规则：`AGENTS.md`。
 - `docs/review/crestcreates-abp-comparison.md` 中 PluginSystem「生产就绪」为失实的活跃引用，已按本地图 D-12 纠正；历史审查文档保持历史身份并链接本地图。
 
 ## 7. #132 审计保留治理（V1 交付记录）
@@ -407,7 +271,7 @@ S3 之后，新增生产 csproj 必须同时在下面的项目索引中登记并
 确认提交后 receipt 读故障降级为 Unknown）已修复并补入回归；原生负控为 fixture 内 store
 装饰器变异，不等价于真实 SQL/事务变异。
 
-纪律：新增 retention Provider/RID/策略类型时按组合单独补证据，更新本表与 `memory.md`；
+纪律：新增 retention Provider/RID/策略类型时按组合单独补证据，更新本表；
 不得从本节推导其他项目或组合的支持状态。
 
 ## 8. #159 显式 unsupported / needs-clarification 终态（交付记录）
@@ -439,7 +303,7 @@ S3 之后，新增生产 csproj 必须同时在下面的项目索引中登记并
   `NeedsClarification` 的 live **未执行**，其证据仍只有单元/真实链路/原生三层；live 运行在 JIT 宿主内，不新增原生覆盖；
   凭据未打印/入库，工件留在 `/tmp` 且只含元数据（字符数与 token 数，无响应或推理正文）。
 
-纪律：新增 outcome、码表项或终态载荷时，必须同批更新词表/码表/JSON 根闭包、§10.1 矩阵行、原生场景与 sentinel 点名、`memory.md` 与 `AGENTS.md` 的对应声明，并补对应变异判别；不得以「状态名出现」替代「内容 + 零副作用」的覆盖判据，也不得从本节推导其他项目或组合的支持状态。
+纪律：新增 outcome、码表项或终态载荷时，必须同批更新词表/码表/JSON 根闭包、§10.1 矩阵行、原生场景与 sentinel 点名，并补对应变异判别；不得以「状态名出现」替代「内容 + 零副作用」的覆盖判据，也不得从本节推导其他项目或组合的支持状态。
 
 ## 9. R3-18 Kafka 结算与支持边界
 
@@ -451,7 +315,7 @@ S3 之后，新增生产 csproj 必须同时在下面的项目索引中登记并
 - Forward 与 commit 没有跨资源原子性；确认后、commit 前崩溃或取消仍可能重复投递，handler 的部分副作用也可能重复。producer idempotence 不是分布式 exactly-once，不承诺该保证，也不承诺 handler 重试后业务顺序不变。
 - producer pool 的容量预留、借用身份、归还及停机在同一锁协议下维护；创建失败归还容量，等待者在停机后拒绝，已借出的 producer 由归还方最终释放。Dispose/DisposeAsync 不等待调用方持有的 lease；调用方仍须遵守一次 Get/一次 Return，归还后不得继续操作 producer。未借用/外来/直接重复归还被拒绝；原始 producer API 没有每次借用 token，不能检测归还后再次借出期间的陈旧持有者误归还。未引入公开测试工厂或后台 Task.Run。
 
-执行证据为 **JIT-only（linux-x64，Confluent.Kafka 2.12.0 + Apache Kafka 4.0.0 单 broker、单进程宿主）**：[KafkaSettlementTests](../../tests/Runtime/Eventing/CrestCreates.EventBus.Kafka.Tests.Integration/KafkaSettlementTests.cs) 从真实 `AddKafkaEventBus`/DI subscription/hosted consumer 执行，覆盖毒消息后正常消息、原始 DLQ 保留、broker 拒绝超限 DLQ 写入时零提交，以及同 group 新宿主恢复、handler 重投预算。缺 type info 场景下第二条记录也不可执行，明确隔离两条，其他毒消息有同分区正常业务字段对照。`unknown-subscription` 由内部确定性单元用例验证，真实 broker 订阅只会投递已订阅 topic，不宣称该分支有 broker 执行证据。池并发用同步屏障验证创建失败恢复满容量与停机/借还/等待交错；commit 故障、未确认 delivery、取消和 Stop 所有权用 SDK 接口替身验证。准确命令及结果见 `memory.md` R3-18。
+执行证据为 **JIT-only（linux-x64，Confluent.Kafka 2.12.0 + Apache Kafka 4.0.0 单 broker、单进程宿主）**：[KafkaSettlementTests](../../tests/Runtime/Eventing/CrestCreates.EventBus.Kafka.Tests.Integration/KafkaSettlementTests.cs) 从真实 `AddKafkaEventBus`/DI subscription/hosted consumer 执行，覆盖毒消息后正常消息、原始 DLQ 保留、broker 拒绝超限 DLQ 写入时零提交，以及同 group 新宿主恢复、handler 重投预算。缺 type info 场景下第二条记录也不可执行，明确隔离两条，其他毒消息有同分区正常业务字段对照。`unknown-subscription` 由内部确定性单元用例验证，真实 broker 订阅只会投递已订阅 topic，不宣称该分支有 broker 执行证据。池并发用同步屏障验证创建失败恢复满容量与停机/借还/等待交错；commit 故障、未确认 delivery、取消和 Stop 所有权用 SDK 接口替身验证。
 
 未执行 trim 或 NativeAOT publish/link/run，无原生门禁，不新增原生支持声明；SASL/TLS、多 broker 故障、分布式 exactly-once、跨进程 rebalance 与 broker 重启恢复未验证。测试的“重启”是同一测试进程内销毁并重建 Host，未声称 kill OS 进程或重启 Kafka。
 
@@ -467,6 +331,6 @@ S3 之后，新增生产 csproj 必须同时在下面的项目索引中登记并
 - 显式指定 TenantId 时要求 `ICurrentTenant` 与 `ITenantProvider`，经现有 provider 按权威 Id 解析，再用可恢复 `Change` frame；缺少设施、未知/不匹配租户均在业务构造前拒绝。host 不指定租户时设施仍可选，已注册时显式进入空 frame，不回退名称。公开调度 tenant/org/user 参数仍为 nullable GUID，其他字符串 Id 未扩展；未建立认证 principal，审计 retention 自动调度仍保持关闭。
 - Start/Stop 在异步锁内登记生命周期状态，每个 service 实例使用独立 Quartz scheduler 名称；并发 Start 只创建一个 scheduler，Start/Stop 竞争不丢失已创建实例。Stop 在锁外调用并等待 Quartz shutdown；并发 Stop/Dispose 共享同一完成任务，等待运行任务及 scope 释放。停机中的业务回调调度 API 会及时收到 stopped 拒绝；开始 shutdown 后不由调用方取消中断，停止后拒绝重启。支持容器同步 `Dispose`，阻塞直到完整 shutdown 完成，重复释放共享完成结果；lifecycle/shutdown 等待使用上下文无关续体，单线程 `SynchronizationContext` 下也不会等待被阻塞线程，优先使用 `DisposeAsync`。非协作任务可阻塞停机及同步释放，不承诺强制终止。
 
-执行证据：`tests/Framework/Modules/CrestCreates.Scheduling.IntegrationTests/QuartzSchedulerIntegrationTests.cs` 通过真实 RAMJobStore/adapter/DI 验证参数、有无历史、命名 cron、延迟/立即、有限重试与下一周期、构造/取消/失败释放、同任务串行、命名取消、deadline、host/A/B、类型查询和并发启动；同步屏障、Quartz listener/trigger 状态与释放计数作为断言，参数测试关闭 STJ 默认反射兜底。PR #183 P2 补证：disabled 命名重复注册保留一条 Scheduled、原 trigger/暂停组且恢复后仅执行一次；通知失败不留下任务或历史；普通 ServiceProvider 同步 Dispose 在时限内完成、释放异步资源、移出 scheduler repository 且重复释放/终态拒绝成立。最终真实集成 39/39（含单线程同步上下文同步 Dispose、禁用失败暂停清理与插入后 scope 释放失败保持暂停）、调度单元 46/46、Application 271/271（含无 scheduler 的 codec singleton 与字段往返），SDK 10.0.114 串行执行，均零跳过。新审计 JSON 合约无 trim 告警，Application 既有 Settings/Permissions/Features 六条告警仍在。准确命令及结果见 `memory.md` R3-19。
+执行证据：`tests/Framework/Modules/CrestCreates.Scheduling.IntegrationTests/QuartzSchedulerIntegrationTests.cs` 通过真实 RAMJobStore/adapter/DI 验证参数、有无历史、命名 cron、延迟/立即、有限重试与下一周期、构造/取消/失败释放、同任务串行、命名取消、deadline、host/A/B、类型查询和并发启动；同步屏障、Quartz listener/trigger 状态与释放计数作为断言，参数测试关闭 STJ 默认反射兜底。PR #183 P2 补证：disabled 命名重复注册保留一条 Scheduled、原 trigger/暂停组且恢复后仅执行一次；通知失败不留下任务或历史；普通 ServiceProvider 同步 Dispose 在时限内完成、释放异步资源、移出 scheduler repository 且重复释放/终态拒绝成立。最终真实集成 39/39（含单线程同步上下文同步 Dispose、禁用失败暂停清理与插入后 scope 释放失败保持暂停）、调度单元 46/46、Application 271/271（含无 scheduler 的 codec singleton 与字段往返），SDK 10.0.114 串行执行，均零跳过。新审计 JSON 合约无 trim 告警，Application 既有 Settings/Permissions/Features 六条告警仍在。
 
 支持声明为 **JIT-only（linux-x64，Quartz 3.17.1 RAMJobStore，已执行场景）**。本次固定使用 RAM；Type/Retry/Timeout 等 map 值为进程内对象，不构成持久 JobStore 协议。持久化 JobStore、进程重启恢复、多节点集群、数据库 history provider、其他 RID、认证主体链、trim 和 NativeAOT 均未验证；没有调度 native fixture，不新增 native publish/link/run 声明。源生成 JSON 测试不能替代 NativeAOT 证据。
