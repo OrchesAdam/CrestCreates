@@ -33,3 +33,6 @@ DependencyBoundaries 需 `CREST_RUNTIME_PG_CONNECTION`（指向 `cc-s1-pg`）。
 - IntegrationTests 首版全量 162/162 为创建审计修复**前**的中间程序集；S9 修复 + 补两条篡改负控后，
   在最终程序集上重跑 **164/164**（上述日志为终跑）。
 - G3 三套件终跑见 `../g3/`（19/19 + 12/12 + 3/3）。
+- P2 (#205 → master `ce10c692`) 与 #206 上下文裁剪合并进本分支后，全部套件在合并树上复跑，
+  数字不变：IntegrationTests 164/164、OrmProviders 509/509、Boundary 323/323、G3 19/19 + 12/12 + 3/3
+  （本目录日志已刷新为合并树终跑；memory.md 随 #206 删除，本 README 与 g3 README 为状态记录）。

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -10,6 +11,17 @@ namespace CrestCreates.DependencyBoundaries.Tests;
 public class CapabilityMapCoverageArchitectureTests
 {
     private const string MapRelativePath = "docs/Feature/CapabilityMap.md";
+    private const string ProjectIndexRelativePath = "docs/Feature/CapabilityProjectIndex.json";
+    private static readonly JsonSerializerOptions IndexJson = new(JsonSerializerDefaults.Web)
+    {
+        UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow
+    };
+
+    private sealed record ProjectIndexEntry(
+        string Path,
+        string Record,
+        string[]? Navigation,
+        string? Decision);
 
     private static readonly string[] DecisionIds =
     [
@@ -21,8 +33,7 @@ public class CapabilityMapCoverageArchitectureTests
     public void ProjectIndex_MatchesActiveSrcProjectsExactly()
     {
         var root = FindRepositoryRoot();
-        var rows = ReadIndexRows(root, "project-index");
-        var paths = rows.Select(Columns).Select(columns => columns[0]).ToArray();
+        var paths = ReadProjectIndex(root).Select(entry => entry.Path).ToArray();
 
         Assert.True(
             paths.Distinct(StringComparer.Ordinal).Count() == paths.Length,
@@ -51,17 +62,18 @@ public class CapabilityMapCoverageArchitectureTests
     }
 
     [Fact]
-    public void EveryIndexRow_CarriesLayerRecordAndNavigation()
+    public void EveryIndexRow_CarriesAnAdmissionRecord()
     {
         var root = FindRepositoryRoot();
-        foreach (var row in ReadIndexRows(root, "project-index"))
+        foreach (var entry in ReadProjectIndex(root))
         {
-            var columns = Columns(row);
-            Assert.Equal(4, columns.Length);
-            Assert.StartsWith("src/", columns[0]);
-            Assert.False(string.IsNullOrWhiteSpace(columns[1]), $"row '{columns[0]}' has no layer");
-            Assert.False(string.IsNullOrWhiteSpace(columns[2]), $"row '{columns[0]}' has no record");
-            Assert.False(columns[2].StartsWith("—", StringComparison.Ordinal), $"row '{columns[0]}' has an empty record");
+            Assert.StartsWith("src/", entry.Path);
+            Assert.False(string.IsNullOrWhiteSpace(entry.Record), $"'{entry.Path}' has no record");
+            Assert.False(entry.Record.StartsWith("—", StringComparison.Ordinal), $"'{entry.Path}' has an empty record");
+            if (entry.Decision is not null)
+            {
+                Assert.Matches("^R[0-9]+-[0-9]+$", entry.Decision);
+            }
         }
     }
 
@@ -70,16 +82,15 @@ public class CapabilityMapCoverageArchitectureTests
     {
         var root = FindRepositoryRoot();
         var map = ReadMap(root);
-        var adjudicated = ReadIndexRows(root, "project-index")
-            .Select(Columns)
-            .Where(columns => columns[2].StartsWith("D-", StringComparison.Ordinal))
+        var adjudicated = ReadProjectIndex(root)
+            .Where(entry => entry.Record.StartsWith("D-", StringComparison.Ordinal))
             .ToArray();
 
         // 8 kept projects stay in the active index; the other 7 are recorded in the archived index.
         Assert.Equal(8, adjudicated.Length);
         Assert.Equal(
             ["D-07", "D-07", "D-08", "D-09", "D-10", "D-11", "D-11", "D-12"],
-            adjudicated.Select(columns => columns[2].Split(' ')[0]).Order(StringComparer.Ordinal).ToArray());
+            adjudicated.Select(entry => entry.Record.Split(' ')[0]).Order(StringComparer.Ordinal).ToArray());
 
         foreach (var decision in DecisionIds)
         {
@@ -99,9 +110,12 @@ public class CapabilityMapCoverageArchitectureTests
         var mapDirectory = Path.GetDirectoryName(Path.Combine(root, MapRelativePath))!;
         var unresolved = new List<string>();
 
-        foreach (var match in Regex.Matches(ReadMap(root), @"\]\((?<target>[^)#][^)]*)\)").Cast<Match>())
+        var targets = Regex.Matches(ReadMap(root), @"\]\((?<target>[^)#][^)]*)\)").Cast<Match>()
+            .Select(match => match.Groups["target"].Value)
+            .Concat(ReadProjectIndex(root).SelectMany(entry => entry.Navigation ?? []));
+        foreach (var link in targets)
         {
-            var target = match.Groups["target"].Value.Split('#')[0];
+            var target = link.Split('#')[0];
             if (target.StartsWith("http", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
@@ -185,6 +199,11 @@ public class CapabilityMapCoverageArchitectureTests
 
     private static string ReadMap(string root) =>
         File.ReadAllText(Path.Combine(root, MapRelativePath));
+
+    private static ProjectIndexEntry[] ReadProjectIndex(string root) =>
+        JsonSerializer.Deserialize<ProjectIndexEntry[]>(
+            File.ReadAllText(Path.Combine(root, ProjectIndexRelativePath)), IndexJson)
+        ?? throw new InvalidDataException("The capability project index is empty.");
 
     private static string FindRepositoryRoot()
     {

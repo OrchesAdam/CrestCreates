@@ -1,7 +1,8 @@
 # Issue #197 P3 实施计划：有界仓储与查询面
 
 - 状态：S1–S9 完成（S9 串行回归：IntegrationTests 164/164、OrmProviders 509/509、Boundary 323/323；
-  G3 终跑 19/19 + 12/12 + 3/3）；待提交推送 + PR（Refs #197）
+  G3 终跑 19/19 + 12/12 + 3/3）；已提交 `b0bc1fb4`、PR #207（Refs #197）；P2 已并入 master（`ce10c692`），
+  本分支已随合并基切至 master（#206 上下文裁剪：memory.md 删除、CapabilityMap 索引化）
 - 上游：P2 PR #205（分支 `feat/issue-197-p2-palorm-uow-20261203`，head `1313dff2`，G2 已放行）；
   本分支 `feat/issue-197-p3-bounded-repository-20261204` 堆叠于 P2 head 之上
 - 设计依据：`docs/superpowers/specs/2026-12-03-issue-197-palorm-native-persistence-route-design.md`

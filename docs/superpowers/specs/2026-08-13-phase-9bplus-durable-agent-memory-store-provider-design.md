@@ -1468,45 +1468,7 @@ AgentMemoryStoreContractCases
 AgentMemoryCurationStoreContractCases
 ```
 
-At minimum, concrete runners expose these named tests:
-
-```text
-Conversation_Should_Preserve_TenantIsolation
-Conversation_Should_Return_Snapshot
-Conversation_Should_Persist_Only_Sanitized_Turns
-Conversation_Should_Preserve_TurnSequence
-
-Task_Should_Preserve_TenantIsolation
-Task_Should_Return_Snapshot
-Task_Should_Persist_Only_Sanitized_Content
-Task_Should_Preserve_Deterministic_Order
-Concurrent_TaskAppend_Should_Not_Lose_Event
-TaskAppend_MissingTask_Should_Return_ResourceUnavailable
-
-CompressedContext_Should_Return_Snapshot
-CompressedContext_Should_Reject_CrossTenant_Block
-BlockIdentity_Should_Be_TenantWide_Unique
-ReplacingContext_Should_Remove_Old_BlockProjection
-
-Candidate_Should_Return_Snapshot
-Memory_Should_Return_Snapshot
-SaveMemory_Should_Be_CreateOrExactReplay
-SaveMemory_InvalidInitialLifecycleOrAuthority_Should_BeRejected
-ListMemories_Should_Be_Ordinally_Deterministic
-ListStores_NonBmpIdentifiers_Should_Match_StringComparerOrdinal
-Memory_Query_Should_Match_InMemory_Contract
-
-Promote_Should_Be_Atomic
-Promote_With_StaleCandidateHash_Should_Conflict
-ConcurrentPromote_Should_Have_ExactlyOneWinner
-Reject_Should_Be_Conditional
-Supersede_Should_Commit_ThreePartGraph_Atomically
-Supersede_Failure_Should_Expose_No_PartialGraph
-Archive_Should_Be_Conditional
-ConcurrentArchive_Should_Have_ExactlyOneWinner
-CurationCapabilities_Should_Be_ConfirmedAtomic
-PromotionPreparation_AndStoreMutation_Should_UseSameCurationProjection
-```
+The [acceptance contract](../../../tests/Boundary/CrestCreates.DependencyBoundaries.Tests/AcceptanceContracts.json) lists the required provider-neutral test methods.
 
 InMemory and PostgreSQL must execute the same semantic cases. PostgreSQL-only
 durability evidence does not excuse provider semantic drift, and InMemory does
@@ -1518,28 +1480,7 @@ Use the existing schema lease, Testcontainers collection, CrashWorker, and
 backend-exit waiting infrastructure. Do not replace process-crash evidence with
 disposing a ServiceProvider.
 
-Required named groups:
-
-```text
-PostgreSqlAgentMemoryRestartTests
-PostgreSqlAgentMemoryConcurrencyTests
-PostgreSqlAgentMemoryCrashTests
-PostgreSqlAgentMemoryFailureTaxonomyTests
-PostgreSqlAgentMemoryMigrationTests
-PostgreSqlAgentMemoryCompositionTests
-```
-
-The PostgreSQL composition/failure suites additionally expose:
-
-```text
-CommittedAccountability_Should_Never_Precede_DurableCommit
-ContextCreate_WithBlocks_Should_SatisfyImmediateForeignKey
-FormalCuration_WithPreexistingAmbientTransaction_Should_FailBeforeMutation
-PostgreSqlProvider_WithoutAgentMemoryRuntime_Should_ValidateAndBuild
-PostgreSqlAgentMemoryPersistence_Should_ReplaceStores_InEitherOrder
-TamperedBlockContextOrOrdinal_Should_FailPersistedInvariantValidation
-V010Manifest_Should_ValidateCollationAndForeignKeyDeleteAction
-```
+The [acceptance contract](../../../tests/Boundary/CrestCreates.DependencyBoundaries.Tests/AcceptanceContracts.json) lists the required PostgreSQL test groups and methods.
 
 Crash-before-commit and crash-after-commit cases must kill a worker process and
 wait for its PostgreSQL backend to exit before a fresh provider reads state.

@@ -158,19 +158,12 @@ public sealed class AccountabilityArchitectureTests
     }
 
     [Fact]
-    public void SpecSection18AcceptanceTestLedgerIsComplete()
+    public void AcceptanceTestLedgerIsComplete()
     {
-        var spec = File.ReadAllLines(RepositoryPath(
-            "docs/superpowers/specs/2026-07-28-phase-9a-accountability-runtime-foundation-design.md"));
-        var required = spec
-            .SkipWhile(line => line != "### 18.1 Contract and validation")
-            .TakeWhile(line => line != "## 19. Implementation Slices")
-            .Select(line => Regex.Match(line, @"^  (?<name>[A-Z][A-Za-z0-9]*)$"))
-            .Where(match => match.Success)
-            .Select(match => match.Groups["name"].Value)
-            .Distinct(StringComparer.Ordinal)
-            .Order(StringComparer.Ordinal)
-            .ToArray();
+        var required = AcceptanceContracts.Required.AccountabilityTests;
+        Assert.Equal(154, required.Length);
+        Assert.Equal(required.Length, required.Distinct(StringComparer.Ordinal).Count());
+
         var sourceRoots = new[] { RepositoryPath("tests"), RepositoryPath("samples/ProcurementApproval/tests") };
         var testSources = sourceRoots
             .SelectMany(root => Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
@@ -182,7 +175,6 @@ public sealed class AccountabilityArchitectureTests
                 RegexOptions.CultureInvariant)))
             .ToArray();
 
-        Assert.True(required.Length > 100, "Spec §18 acceptance ledger unexpectedly contains too few tests.");
         Assert.Empty(missing);
     }
 
