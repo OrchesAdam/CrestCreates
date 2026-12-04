@@ -31,6 +31,7 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
         private readonly DbOptions _options;
         private readonly List<IHasDomainEvents> _trackedEntities = new();
         private readonly object _resourceIdentity = new();
+        private object? _transactionIdentity;
         private DbConnection? _connection;
         private DataSession<TProvider>? _session;
         private DbTransaction? _transaction;
@@ -152,6 +153,7 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
 
                 _connection = connection;
                 _transaction = transaction;
+                _transactionIdentity = new object();
                 _session = session;
                 _rollbackConfirmedCleanupPending = false;
             }
@@ -356,7 +358,15 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
         /// <summary>逻辑资源身份（仅引用关联；不暴露可操作的会话/连接/事务对象）。</summary>
         public object? ManagedResourceContext => _session is null ? null : _resourceIdentity;
 
-        public object? ManagedTransactionHandle => _transaction;
+        /// <summary>事务身份：不透明引用标记，每个事务实例唯一；原生事务对象不出受控内部边界。</summary>
+        public object? ManagedTransactionHandle => _transaction is null ? null : _transactionIdentity;
+
+        /// <summary>
+        /// 原生事务句柄：仅供受控内部集成路径（内核 lease/borrower 接线、故障夹具）。
+        /// 公开面（<see cref="IUnitOfWorkManagedResource"/> 与内核准入）只消费不透明身份；
+        /// 业务侧一律经 <see cref="IPalOrmUnitOfWorkCommands"/> 参与受管事务。
+        /// </summary>
+        internal DbTransaction? NativeTransaction => _transaction;
 
         /// <summary>
         /// 未完成退出的终结：**尽力**回滚并释放会话，清空已跟踪实体的域事件队列；
@@ -563,6 +573,7 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
 
             await _transaction.DisposeAsync().ConfigureAwait(false);
             _transaction = null;
+            _transactionIdentity = null;
         }
 
         private void DisposeTransaction()
@@ -574,6 +585,7 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
 
             _transaction.Dispose();
             _transaction = null;
+            _transactionIdentity = null;
         }
 
         private async Task DisposeConnectionAsync()

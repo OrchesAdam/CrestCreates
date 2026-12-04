@@ -110,7 +110,7 @@ public sealed class PalOrmUnitOfWorkFaultTests : IAsyncLifetime
         var lease = session.ManagedLease;
         lease.Should().NotBeNull("the borrowed session must publish its managed lease");
         lease!.Transaction.Should().BeSameAs(
-            ((PalOrmUnitOfWork<PostgreSqlProvider>)unitOfWorkScope.UnitOfWork).ManagedTransactionHandle,
+            ((PalOrmUnitOfWork<PostgreSqlProvider>)unitOfWorkScope.UnitOfWork).NativeTransaction,
             "the lease must bind the very transaction the unit of work owns");
         await session.ExecuteAsync(
             $"INSERT INTO palorm_uow_probe (id, note) VALUES ({armedRowId}, {"armed"})");

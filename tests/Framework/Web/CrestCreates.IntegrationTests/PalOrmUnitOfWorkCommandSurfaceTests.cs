@@ -1,5 +1,7 @@
 using System;
 using System.Data;
+using System.Data.Common;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using CrestCreates.Data.Abstractions;
@@ -18,9 +20,11 @@ using Xunit;
 namespace CrestCreates.IntegrationTests;
 
 /// <summary>
-/// PalORM 受限命令面真实 PostgreSQL 验收（Issue #197 P2 / G2 R2 修订）：
-/// 业务只能经受限命令面参与受管事务；事务控制命令被确定性拒绝，
-/// 提前提交尝试后回滚必须零落库。使用专属实例（CREST_PALORM_TEST_PG_CONNECTION），独立 schema 隔离。
+/// PalORM 受限命令面真实 PostgreSQL 验收（Issue #197 P2 / G2 R2–R3 修订）：
+/// 业务只能经受限命令面参与受管事务；事务控制命令与无法与 PostgreSQL 词法对齐的字符串形状
+/// （E'...' 转义字符串等）被确定性拒绝，提前提交尝试后回滚必须零落库；
+/// 公开受管事务句柄是不透明身份，任何公开入口都拿不到可提交的原生事务。
+/// 使用专属实例（CREST_PALORM_TEST_PG_CONNECTION），独立 schema 隔离。
 /// </summary>
 public sealed class PalOrmUnitOfWorkCommandSurfaceTests : IAsyncLifetime
 {
@@ -103,6 +107,20 @@ public sealed class PalOrmUnitOfWorkCommandSurfaceTests : IAsyncLifetime
                         unitOfWork.Session,
                         "the resource identity is a reference marker, never the operable managed session");
 
+                var transactionHandle = managed.ManagedTransactionHandle;
+                transactionHandle.Should().NotBeNull(
+                        "the managed transaction identity must exist while the transaction is active")
+                    .And.NotBeAssignableTo<DbTransaction>(
+                        "the public handle must be a non-operable identity marker, never the committable native transaction")
+                    .And.NotBeAssignableTo<DbConnection>(
+                        "the public handle must never expose the underlying connection");
+
+                UnitOfWorkExecutionContext.TryGetCurrentManagedTransaction(null, out var ambientHandle, out _, out _)
+                    .Should().BeTrue("the ambient admission must see the started managed transaction");
+                ambientHandle.Should().BeSameAs(
+                    transactionHandle,
+                    "both public entry points must expose the same non-operable identity marker");
+
                 (await commands.ExecuteAsync(
                         $"INSERT INTO palorm_uow_probe (id, note) VALUES ({rowId}, {"early-commit-probe"})"))
                     .Should().Be(1);
@@ -129,6 +147,28 @@ public sealed class PalOrmUnitOfWorkCommandSurfaceTests : IAsyncLifetime
                             "transaction control must stay inside the unit-of-work ownership boundary")
                         .WithMessage("*transaction control*");
                 }
+
+                FormattableString[] unverifiableLiterals =
+                {
+                    // R3 探针原形：E'\'' 在 PostgreSQL 中是「一个转义引号」，随后的 COMMIT 是真实语句；
+                    // 普通扫法会把整段当作未闭合字符串而漏检——受限面必须拒收该形状。
+                    FormattableStringFactory.Create("""SELECT E'\''; COMMIT"""),
+                    FormattableStringFactory.Create("SELECT 'a\\''; COMMIT"),
+                    FormattableStringFactory.Create("SELECT U&'d\\0061t\\+000061'; COMMIT")
+                };
+
+                foreach (var literal in unverifiableLiterals)
+                {
+                    var attempt = async () => await commands.ExecuteAsync(literal);
+                    await attempt.Should().ThrowAsync<InvalidOperationException>(
+                            "string shapes the guard cannot align with PostgreSQL statement boundaries " +
+                            "(escape strings, unicode escapes, ambiguous backslashes) must be rejected")
+                        .WithMessage("*restricted PalORM unit-of-work command surface*");
+                }
+
+                CountRows(rowId).Should().Be(
+                    0,
+                    "no attempted early commit, including escaped-string smuggling, may land outside the unit of work");
 
                 (await commands.ScalarAsync<int>(
                         $"SELECT count(*)::int FROM palorm_uow_probe WHERE id = {rowId}"))

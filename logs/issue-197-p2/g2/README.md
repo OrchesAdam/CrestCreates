@@ -1,8 +1,36 @@
 # Issue #197 P2 G2 证据记录：PalORM UoW Provider 契约 + 真实 PostgreSQL 故障证据
 
-日期：2026-12-04（R2 修订，回应 PR #205 审查 P1/P2）
+日期：2026-12-04（R3 修订，回应 PR #205 第三轮审查 P1×2）
 环境：linux-x64，SDK 11.0.100，专用容器 `cc-197-pg`（PostgreSQL 16.16 alpine，127.0.0.1:38645，
 `POSTGRES_HOST_AUTH_METHOD=trust`，用户 `postgres`），串行执行（一次一个套件）。
+
+## R3 修订记录（第三次审查修复，2026-12-04）
+
+审查裁定「PR #205 建议修订后再合并，G2 暂不放行」，两项新修复（全部在 Crest adapter 侧完成，
+PalORM 冻结包不变，仍为 7.1.0-crest.2）：
+
+1. **[P1] 公开 API 仍返回可提交的原生事务** → `ManagedTransactionHandle` 与内核
+   `TryGetCurrentManagedTransaction` 两个入口原本都能取到同一个 `DbTransaction`（探针提前提交后
+   独立连接读到 1 行，回滚后仍 1 行）。修复：`ManagedTransactionHandle` 改为**不透明引用标记**
+   （每事务实例唯一；公开面与内核准入同口径，符合 `IUnitOfWorkManagedResource` 契约本义
+   「句柄仅用于身份关联；实现不得暴露可操作入口」）；原生事务收口为
+   **`internal NativeTransaction`**（IVT 仅 `CrestCreates.IntegrationTests` +
+   `CrestCreates.OrmProviders.Tests`），留在受控内部集成路径（内核 lease/borrower 接线、
+   故障夹具）；业务侧仍只能经 `IPalOrmUnitOfWorkCommands` 参与事务。
+   G2 覆盖：PG 命令面测试断言属性入口与 ambient 入口得到**同一不透明对象**、不可转为
+   `DbTransaction`/`DbConnection`；公开面反射测试断言 `NativeTransaction` 非公开、
+   `ManagedTransactionHandle` 属性类型为 `object`。
+2. **[P1] SQL 守卫漏掉 PostgreSQL 转义字符串之后的事务控制语句** → 探针
+   `SELECT E'\''; COMMIT`：E-字符串内 `\'` 是转义引号（PostgreSQL 认为字符串在 `'''` 处结束，
+   `COMMIT` 是真实语句并提交 1 行）；`SkipQuoted` 只处理成对引号，误判为未闭合字符串而漏检。
+   修复：守卫新增**可验证 SQL 形状**限制——`E'...'` 转义字符串、`U&'...'`/`U&"..."` Unicode
+   转义字面量、字符串内「奇数个反斜杠紧邻引号」（`standard_conforming_strings` 开关会改变
+   语句边界语义）一律拒绝，值必须走参数化；偶数个反斜杠在 on/off 下边界一致，放行。
+   词法矩阵扩为 **52 例**（17 控制拒收 + 10 形状拒收 + 25 放行，含 dollar-quote 内 `E'\''`
+   不误判、`'a''b'`/`'a\\'` 放行、`B'...'`/`X'...'` 放行）。
+   G2 覆盖：命令面测试新增 `SELECT E'\''; COMMIT`（探针原形）、`SELECT 'a\''; COMMIT`、
+   `SELECT U&'d\0061t\+000061'; COMMIT` 三条经业务入口全部被拒 → 事务仍可用（内见 1 行）→
+   独立连接 **0 行** → 回滚后 **0 行**（零落库）。
 
 ## R2 修订记录（第二次审查修复，2026-12-04）
 
@@ -54,7 +82,7 @@ PalORM 冻结包不变，仍为 7.1.0-crest.2）：
 
 | 套件 | 用例数 | 结果 | 证据 |
 | --- | --- | --- | --- |
-| `CrestCreates.OrmProviders.Tests`（`FullyQualifiedName~PalOrm`，无 DB） | 50 | 50/50 通过（10 行为 + 34 守卫 + 6 公开面反射） | `logs/issue-197-p2/green/ormproviders-palorm-green.log` |
+| `CrestCreates.OrmProviders.Tests`（`FullyQualifiedName~PalOrm`，无 DB） | 68 | 68/68 通过（10 行为 + 52 守卫词法 + 5 注册 + 1 公开面反射） | `logs/issue-197-p2/green/ormproviders-palorm-green.log` |
 | `CrestCreates.IntegrationTests`（`FullyQualifiedName~PalOrmUnitOfWork`，真实 PG 16） | 21 | 21/21 通过（13 契约 + 6 故障 + 2 命令面） | `logs/issue-197-p2/green/pg-green.log` |
 
 RED 先行证据（夹具先行阶段，实现尚为 NotImplementedException）：
@@ -78,6 +106,16 @@ R2 完整回归序列（串行，一次一个套件，SDK 11.0.100，linux-x64�
 | 1 | 解决方案构建（根 `CrestCreates.slnx`） | 0 错误 | `logs/issue-197-p2/green/solution-build.log` |
 | 2 | `CrestCreates.DependencyBoundaries.Tests`（带 `CREST_RUNTIME_PG_CONNECTION` 指向 cc-s1-pg） | 323/323 | `logs/issue-197-p2/green/dependency-boundaries-green.log` |
 | 3 | `CrestCreates.OrmProviders.Tests` 全量 | 465/465 | `logs/issue-197-p2/green/ormproviders-full-green.log` |
+| 4 | `CrestCreates.IntegrationTests` 全量（完整容器 env 矩阵，含 HealthConnectivity） | 124/124（103+21） | `logs/issue-197-p2/green/integration-full-green.log` |
+| 5 | `SaaSHelpdesk.Tests` 全量（配 `CREST_HELPDESK_TEST_PG_CONNECTION`，`DOTNET_USE_POLLING_FILE_WATCHER=1`） | 334/334 | `logs/issue-197-p2/green/helpdesk-full-green.log` |
+
+R3 完整回归序列（串行，一次一个套件，SDK 11.0.100，linux-x64，2026-12-04）：
+
+| 步骤 | 套件 | 结果 | 日志 |
+| --- | --- | --- | --- |
+| 1 | 解决方案构建（根 `CrestCreates.slnx`） | 0 错误（27 告警均既有类别，PalORM 0） | `logs/issue-197-p2/green/solution-build.log` |
+| 2 | `CrestCreates.DependencyBoundaries.Tests`（带 `CREST_RUNTIME_PG_CONNECTION` 指向 cc-s1-pg） | 323/323 | `logs/issue-197-p2/green/dependency-boundaries-green.log` |
+| 3 | `CrestCreates.OrmProviders.Tests` 全量 | 483/483（R2 465 + 18 守卫行） | `logs/issue-197-p2/green/ormproviders-full-green.log` |
 | 4 | `CrestCreates.IntegrationTests` 全量（完整容器 env 矩阵，含 HealthConnectivity） | 124/124（103+21） | `logs/issue-197-p2/green/integration-full-green.log` |
 | 5 | `SaaSHelpdesk.Tests` 全量（配 `CREST_HELPDESK_TEST_PG_CONNECTION`，`DOTNET_USE_POLLING_FILE_WATCHER=1`） | 334/334 | `logs/issue-197-p2/green/helpdesk-full-green.log` |
 
@@ -113,19 +151,21 @@ R2 完整回归序列（串行，一次一个套件，SDK 11.0.100，linux-x64�
 | 调用方取消保留（R2） | `Begin_preserves_caller_cancellation_when_the_connection_budget_is_larger` | `ConnectionTimeout=30s` + 调用方 300ms：begin 抛 `OperationCanceledException`、<5s、Session null（取消不被改写为超时） | R2 P2 / 取消语义 |
 | 提交已确认 + 清理失败 | `Commit_confirmed_cleanup_failure_preserves_committed_fact_without_a_second_write` | `CleanupFaultingProvider` 在连接释放叶子注入 `IOException`：CompleteAsync 抛 `UnitOfWorkCommitCleanupFailureException`；State=Failed、TransactionOutcome=**Committed**、NotificationOutcome=**None**；行存在 **1 行** 且按 note 计数 **1 行**（无第二次写入） | 第 4 项 / 提交事实保留 |
 
-### `PalOrmUnitOfWorkCommandSurfaceTests`（R2 新增，schema `palormcmd_{Guid}`）
+### `PalOrmUnitOfWorkCommandSurfaceTests`（R2 新增、R3 扩充，schema `palormcmd_{Guid}`）
 
 | 场景 | 测试 | 断言要点 | 审查项 |
 | --- | --- | --- | --- |
-| 提前提交被拒 + 零落库 | `Business_entry_rejects_transaction_control_and_rollback_lands_nothing` | 受限面确实可写（事务内 1 行、独立连接 0 行）；`ManagedResourceContext` 非 null 且非受管会话；`COMMIT`/`END`/`ROLLBACK`/`SAVEPOINT s1`/`RELEASE SAVEPOINT s1`/`SET TRANSACTION READ ONLY`/`SELECT 1; COMMIT` 全部被拒（消息 "transaction control"）；拒绝后 ScalarAsync 仍见事务内 1 行（事务未被破坏）；Rollback → RolledBack/RolledBack → **0 行** | R2 P1 / 提前提交零落库 |
+| 提前提交被拒 + 零落库 | `Business_entry_rejects_transaction_control_and_rollback_lands_nothing` | 受限面确实可写（事务内 1 行、独立连接 0 行）；`COMMIT`/`END`/`ROLLBACK`/`SAVEPOINT s1`/`RELEASE SAVEPOINT s1`/`SET TRANSACTION READ ONLY`/`SELECT 1; COMMIT` 全部被拒（消息 "transaction control"）；拒绝后 ScalarAsync 仍见事务内 1 行（事务未被破坏）；Rollback → RolledBack/RolledBack → **0 行** | R2 P1 / 提前提交零落库 |
+| 句柄不可操作（R3） | 同上 | `ManagedTransactionHandle` 非 null 且**不可转为** `DbTransaction`/`DbConnection`；ambient `TryGetCurrentManagedTransaction(null, …)` 成功且返回**同一引用**的不透明身份 | R3 P1 / 公开入口无可提交事务 |
+| 转义字符串走私被拒 + 零落库（R3） | 同上 | `SELECT E'\''; COMMIT`（探针原形，`FormattableStringFactory.Create`）、`SELECT 'a\''; COMMIT`、`SELECT U&'d\0061t\+000061'; COMMIT` 全部被拒（消息 "restricted PalORM unit-of-work command surface"）；拒绝后独立连接 **0 行**；回滚后 **0 行** | R3 P1 / 词法边界对齐 |
 | 无活动事务拒绝 | `Commands_require_an_active_unit_of_work` | 未 Start 时命令面抛 `InvalidOperationException`（消息 "no active managed transaction"） | 所有权边界 |
 
-### 无 DB 守卫/公开面套件（R2 新增，`CrestCreates.OrmProviders.Tests`）
+### 无 DB 守卫/公开面套件（R2 新增、R3 扩充，`CrestCreates.OrmProviders.Tests`）
 
 | 套件 | 覆盖 |
 | --- | --- |
-| `PalOrmTransactionControlGuardTests` | 拒绝矩阵 17 例（含前导空白/多语句/行内与嵌套块注释/`SET TRANSACTION|SESSION`/`PREPARE TRANSACTION`）；放行矩阵 17 例（SELECT/INSERT/UPDATE/DELETE/WITH、字符串字面量内的 `;COMMIT`、`E'...'`、`$$...$$`/`$tag$...$tag$`、引用标识符 `"COMMIT"`、`DO $$ BEGIN ... END $$`、`SET LOCAL`、`SET statement_timeout`、`PREPARE probe_plan`、空串与纯分号） |
-| `PalOrmUnitOfWorkSurfaceTests` | 反射断言：公开面不存在 `Session` 属性；公开属性/方法返回/参数类型不含 `DataSession<>`/`DbConnection`/`DbTransaction`（`IPalOrmUnitOfWorkCommands` 同） |
+| `PalOrmTransactionControlGuardTests` | 拒绝矩阵 17 例（含前导空白/多语句/行内与嵌套块注释/`SET TRANSACTION|SESSION`/`PREPARE TRANSACTION`）；**形状拒收 10 例**（`E'\''; COMMIT` 探针原形、小写 `e`、任意位置 `E'...'`、`U&'...'`/`U&"..."`、奇数反斜杠紧邻引号 ×3）；放行矩阵 25 例（SELECT/INSERT/UPDATE/DELETE/WITH、字符串字面量内的 `;COMMIT`、`'a''b'`、`$$...$$`/`$tag$...$tag$`、**dollar-quote 内 `E'\''` 不误判**、引用标识符 `"COMMIT"`、`DO $$ BEGIN ... END $$`、`SET LOCAL`、`SET statement_timeout`、`PREPARE probe_plan`、`B'1010'`/`X'1F'`、`'a\b'`、偶数反斜杠 `'a\\'`、标识符 `e`、`u & 1`、空串与纯分号） |
+| `PalOrmUnitOfWorkSurfaceTests` | 反射断言：公开面不存在 `Session` 与 `NativeTransaction` 属性；公开属性/方法返回/参数类型不含 `DataSession<>`/`DbConnection`/`DbTransaction`（`IPalOrmUnitOfWorkCommands` 同）；`ManagedTransactionHandle` 属性类型为 `object`（不透明身份） |
 
 故障注入方式：
 
@@ -161,12 +201,15 @@ R2 完整回归序列（串行，一次一个套件，SDK 11.0.100，linux-x64�
 - 未探测 CAP/runtime transaction composition（Issue 要求单独探测后再声明）。
 - 断线场景的第二条命令由 PalORM 借入事务存活守卫（ITM-640/767）拒绝；受管会话自身的
   重连拒绝守卫（`EnsureNotManaged`）为其下游纵深，本场景未单独触发。
-- **事务控制守卫是词法级**（R2）：扫描 `FormattableString.Format`（插值参数不参与语句结构），
-  跳过字符串字面量/引用标识符/dollar-quote/注释后逐句检查前导 token；故意**不处理反斜杠转义**——
-  `standard_conforming_strings=on` 下 `'a\'; COMMIT` 的字符串在 `'a\'` 处已结束，若把 `\'` 当转义
-  就会 fail-open；代价是 `E'...\'...'` 内含转义引号的合法语句可能被误拒（方向为 fail-closed），
-  文档披露。守卫只约束受限命令面，不替代数据库权限。
-- `ManagedTransactionHandle`（R2 后）仍返回原生 `DbTransaction`：这是 `IUnitOfWorkManagedResource`
-  与 CAP/Frames 引用相等核对的契约身份（EF Provider 同口径返回上下文对象/事务），业务侧不经它
-  执行命令；`ManagedResourceContext` 为不透明身份对象。
+- **事务控制与形状守卫是词法级**（R2/R3）：扫描 `FormattableString.Format`（插值参数不参与语句结构），
+  跳过字符串字面量/引用标识符/dollar-quote/注释后逐句检查前导 token；另拒绝无法与 PostgreSQL
+  词法对齐的字符串形状——`E'...'`（转义字符串）、`U&'...'`/`U&"..."`（Unicode 转义）、字符串内
+  「奇数个反斜杠紧邻引号」（standard_conforming_strings 歧义）。代价：合法但含这些形状的语句
+  （如 `E'plain'`、`'C:\temp\'`）也会被拒，方向 fail-closed，值应参数化。守卫只约束受限命令面，
+  不替代数据库权限。
+- `ManagedTransactionHandle`（R3 后）返回**不透明引用标记**（每事务实例唯一），公开面与内核
+  `TryGetCurrentManagedTransaction` 同口径；原生事务只经 `internal NativeTransaction` 供给
+  受控内部集成路径（IVT 仅两个测试程序集：内核 lease/borrower 接线、故障夹具）。EF Provider
+  仍返回原生事务（其 CAP/lease 组合是受支持路径）；PalORM 的 CAP/lease 组合未实现（P3/P5），
+  届时在受控路径内消费 `NativeTransaction`。
 

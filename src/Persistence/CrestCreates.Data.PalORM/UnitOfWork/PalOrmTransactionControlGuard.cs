@@ -8,6 +8,9 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
     /// BEGIN/SAVEPOINT/PREPARE TRANSACTION/SET TRANSACTION 等事务控制命令带进受管事务。
     /// 扫描跳过字符串、引用标识符、dollar-quoted 文本与注释（字面量内的关键字不误判），
     /// 多语句文本逐句检查（事务控制只在语句首 token 位置生效）。
+    /// 受限面只接受能与 PostgreSQL 词法对齐的 SQL 形状：E'...' 转义字符串、U&'...'/U&"..."
+    /// Unicode 转义字面量，以及字符串内「奇数个反斜杠紧邻引号」的歧义形态
+    /// （standard_conforming_strings 开关会改变其语句边界语义）一律拒绝，值必须走参数化。
     /// 注意：扫描输入是 <see cref="FormattableString.Format"/>（SQL 结构），插值参数已被
     /// 参数化、不参与语句结构，因此不会绕过守卫。
     /// </summary>
@@ -83,6 +86,8 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
                         index++;
                     }
 
+                    EnsureNoUnverifiableStringPrefix(commandFormat, start, index);
+
                     if (tokenCount < tokens.Length)
                     {
                         tokens[tokenCount++] = commandFormat.Substring(start, index - start).ToUpperInvariant();
@@ -117,6 +122,38 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
                     $"Transaction control statement '{first}{(second is null ? string.Empty : " " + second)}' is not " +
                     "allowed on the restricted PalORM unit-of-work command surface: the connection, the transaction, " +
                     "and transaction control stay inside the unit-of-work ownership boundary.");
+            }
+        }
+
+        /// <summary>
+        /// 拒绝与 PostgreSQL 词法无法对齐的字符串前缀：E'...'（转义字符串，反斜杠转义引号会
+        /// 改变语句边界）与 U&amp;'...'/U&amp;"..."（Unicode 转义字面量，转义符可经 UESCAPE 改写）。
+        /// 前缀必须是紧邻的单个字母（E/e 后直接紧跟单引号；U/u 后直接紧跟 &amp; 再紧跟引号）。
+        /// </summary>
+        private static void EnsureNoUnverifiableStringPrefix(string text, int start, int end)
+        {
+            if (end - start != 1)
+            {
+                return;
+            }
+
+            var letter = text[start];
+
+            if ((letter == 'E' || letter == 'e') && end < text.Length && text[end] == '\'')
+            {
+                throw new InvalidOperationException(
+                    "Escape string literal (E'...') is not allowed on the restricted PalORM unit-of-work command " +
+                    "surface: PostgreSQL applies backslash escape semantics inside escape strings, so the guard " +
+                    "cannot align statement boundaries with the server; pass values as parameters.");
+            }
+
+            if ((letter == 'U' || letter == 'u') && end + 1 < text.Length && text[end] == '&' &&
+                (text[end + 1] == '\'' || text[end + 1] == '"'))
+            {
+                throw new InvalidOperationException(
+                    "Unicode escape literal (U&'...') is not allowed on the restricted PalORM unit-of-work " +
+                    "command surface: its backslash escape semantics cannot be verified against the server; " +
+                    "pass values as parameters.");
             }
         }
 
@@ -163,9 +200,33 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
 
         private static int SkipQuoted(string text, int index, char quote)
         {
+            var isString = quote == '\'';
             index++;
             while (index < text.Length)
             {
+                if (isString && text[index] == '\\')
+                {
+                    // 普通字符串里的反斜杠在 standard_conforming_strings=on 时是字面量、off 时是
+                    // 转义符：奇数个反斜杠紧邻引号会让两种设置对「引号是否结束字面量」得出不同结论，
+                    // 守卫无法与服务端对齐，直接拒绝。偶数个在两种设置下边界一致，放行。
+                    var runStart = index;
+                    while (index < text.Length && text[index] == '\\')
+                    {
+                        index++;
+                    }
+
+                    if (index < text.Length && text[index] == quote && ((index - runStart) & 1) == 1)
+                    {
+                        throw new InvalidOperationException(
+                            "A string literal containing an odd run of backslashes immediately before a quote is " +
+                            "not allowed on the restricted PalORM unit-of-work command surface: " +
+                            "standard_conforming_strings changes whether the quote closes the literal, so the guard " +
+                            "cannot align statement boundaries with the server; pass values as parameters.");
+                    }
+
+                    continue;
+                }
+
                 if (text[index] == quote)
                 {
                     if (index + 1 < text.Length && text[index + 1] == quote)

@@ -10,9 +10,10 @@ using Xunit;
 namespace CrestCreates.OrmProviders.Tests.PalOrm;
 
 /// <summary>
-/// PalORM UoW 公开面守卫（Issue #197 P2 / G2 R2 修订）：
+/// PalORM UoW 公开面守卫（Issue #197 P2 / G2 R2–R3 修订）：
 /// 业务可见面不得暴露受管会话、连接或事务对象——这些资源的生命周期必须留在
 /// 工作单元的所有权边界内，业务只能经受限命令面（参数化 SQL 文本）参与事务。
+/// R3：受管事务在公开面只以不透明身份对象出现；原生事务仅在 internal 集成路径。
 /// </summary>
 public class PalOrmUnitOfWorkSurfaceTests
 {
@@ -29,6 +30,13 @@ public class PalOrmUnitOfWorkSurfaceTests
 
         unitOfWorkType.GetProperty("Session", BindingFlags.Public | BindingFlags.Instance)
             .Should().BeNull("the raw managed session must stay inside the unit-of-work ownership boundary");
+
+        unitOfWorkType.GetProperty("NativeTransaction", BindingFlags.Public | BindingFlags.Instance)
+            .Should().BeNull("the native transaction stays on the controlled internal integration path");
+
+        unitOfWorkType.GetProperty("ManagedTransactionHandle")!.PropertyType
+            .Should().Be(typeof(object),
+                "the public transaction handle is an opaque identity marker, never a typed native transaction");
 
         foreach (var property in unitOfWorkType.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {

@@ -9,6 +9,8 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
     /// 连接、事务与事务控制命令（COMMIT/ROLLBACK/BEGIN/SAVEPOINT/PREPARE TRANSACTION/
     /// SET TRANSACTION 等）永远留在工作单元的所有权边界内——这类语句会被确定性拒绝，
     /// 业务无法提前提交或回滚工作单元的事务。
+    /// 无法与 PostgreSQL 词法对齐的字符串形状（E'...' 转义字符串、U&amp;'...' Unicode 转义、
+    /// 字符串内反斜杠紧邻歧义引号）同样被拒绝；值一律经插值参数传递。
     /// </summary>
     public interface IPalOrmUnitOfWorkCommands
     {
