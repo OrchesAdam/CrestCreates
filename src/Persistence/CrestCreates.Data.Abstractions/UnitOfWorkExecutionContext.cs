@@ -143,6 +143,20 @@ namespace CrestCreates.Data.Abstractions
         }
 
         /// <summary>
+        /// 当前可见的**最近**受管帧载体（不解析 owner；join 帧同样返回）：
+        /// Provider 结算入口据此核对「调用方帧 == 发起 Begin 的帧」——join 参与者经
+        /// <see cref="IUnitOfWorkScope.UnitOfWork"/> 拿到同一 Provider 实例，但其帧载体
+        /// （IsOwner=false）不是所有者，直接结算会绕过内核结算提前提交。
+        /// 无可见帧时返回 false（无受管窗口）。
+        /// </summary>
+        public static bool TryGetCurrentFrameSource(out UnitOfWorkExecutionTokenSource? source)
+        {
+            var frame = ResolveVisibleFrame(readerNode: null);
+            source = frame?.Source;
+            return frame is not null;
+        }
+
+        /// <summary>
         /// 受管事务准入（CAP lease 签发与原生借用共用的**唯一权威**）：
         /// 读方可见链上**最近的 owner 窗口**必须已开始、为事务型、Active、未释放且持有关联事务句柄；
         /// 不满足即确定性拒绝，不回退到更外层窗口（有载体 ≠ 本事务已受管）。

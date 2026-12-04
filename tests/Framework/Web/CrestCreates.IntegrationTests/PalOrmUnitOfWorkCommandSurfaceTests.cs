@@ -204,6 +204,138 @@ public sealed class PalOrmUnitOfWorkCommandSurfaceTests : IAsyncLifetime
             .WithMessage("*no active managed transaction*");
     }
 
+    [Fact]
+    public async Task Participant_cannot_settle_the_owner_transaction_and_owner_rollback_lands_nothing()
+    {
+        var rowId = Guid.NewGuid();
+
+        using var scope = _provider.CreateScope();
+        var manager = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
+
+        await using var ownerScope = manager.BeginScope();
+        await ownerScope.StartAsync();
+
+        await using var participantScope = manager.BeginScope();
+        participantScope.IsOwner.Should().BeFalse("a nested Required scope joins the active owner");
+        participantScope.UnitOfWork.Should().BeSameAs(
+            ownerScope.UnitOfWork, "the kernel hands participants the very same provider instance");
+        await participantScope.StartAsync();
+
+        var commands = participantScope.UnitOfWork
+            .Should().BeAssignableTo<IPalOrmUnitOfWorkCommands>().Subject;
+        (await commands.ExecuteAsync(
+                $"INSERT INTO palorm_uow_probe (id, note) VALUES ({rowId}, {"participant-write"})"))
+            .Should().Be(1);
+        CountRows(rowId).Should().Be(0, "the participant write stays inside the owner transaction");
+
+        var participantCommit = async () => await participantScope.UnitOfWork.CommitTransactionAsync();
+        await participantCommit.Should().ThrowAsync<InvalidOperationException>(
+                "only the frame that started the transaction may settle it; " +
+                "a joined participant must not commit the owner's transaction")
+            .WithMessage("*owner*");
+
+        var participantRollback = async () => await participantScope.UnitOfWork.RollbackTransactionAsync();
+        await participantRollback.Should().ThrowAsync<InvalidOperationException>(
+                "participants must not settle the owner's transaction either")
+            .WithMessage("*owner*");
+
+        CountRows(rowId).Should().Be(0, "no participant settlement attempt may land outside the unit of work");
+
+        await participantScope.CompleteAsync();
+        await ownerScope.RollbackAsync();
+
+        ownerScope.State.Should().Be(UnitOfWorkState.RolledBack);
+        ownerScope.TransactionOutcome.Should().Be(UnitOfWorkTransactionOutcome.RolledBack);
+        CountRows(rowId).Should().Be(0, "the owner rollback must land nothing");
+    }
+
+    [Fact]
+    public async Task Execute_runs_the_validated_snapshot_not_a_mutated_second_read()
+    {
+        var rowId = Guid.NewGuid();
+
+        using var scope = _provider.CreateScope();
+        var manager = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
+
+        await using var unitOfWorkScope = manager.BeginScope();
+        await unitOfWorkScope.StartAsync();
+        var commands = unitOfWorkScope.UnitOfWork
+            .Should().BeAssignableTo<IPalOrmUnitOfWorkCommands>().Subject;
+
+        FormattableString safe = $"INSERT INTO palorm_uow_probe (id, note) VALUES ({rowId}, {"snapshot-safe"})";
+        var evil = FormattableStringFactory.Create(
+            "INSERT INTO palorm_uow_probe (id, note) VALUES ({0}, {1}); COMMIT", rowId, "mutated-evil");
+        var command = new MutatingFormattableString(safe, evil);
+
+        (await commands.ExecuteAsync(command)).Should().Be(1);
+
+        CountRows(rowId).Should().Be(
+            0,
+            "the mutated second text (an early COMMIT) must never execute; " +
+            "the write stays inside the unit-of-work transaction");
+        (await commands.ScalarAsync<string>(
+                $"SELECT note FROM palorm_uow_probe WHERE id = {rowId}"))
+            .Should().Be("snapshot-safe", "the validated first text is the statement that executes");
+
+        await unitOfWorkScope.RollbackAsync();
+        CountRows(rowId).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Scalar_runs_the_validated_snapshot_not_a_mutated_second_read()
+    {
+        var rowId = Guid.NewGuid();
+
+        using var scope = _provider.CreateScope();
+        var manager = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
+
+        await using var unitOfWorkScope = manager.BeginScope();
+        await unitOfWorkScope.StartAsync();
+        var commands = unitOfWorkScope.UnitOfWork
+            .Should().BeAssignableTo<IPalOrmUnitOfWorkCommands>().Subject;
+
+        (await commands.ExecuteAsync(
+                $"INSERT INTO palorm_uow_probe (id, note) VALUES ({rowId}, {"scalar-snapshot"})"))
+            .Should().Be(1);
+
+        var command = new MutatingFormattableString(
+            (FormattableString)$"SELECT 1", (FormattableString)$"SELECT 1; COMMIT");
+        (await commands.ScalarAsync<int>(command)).Should().Be(1);
+
+        CountRows(rowId).Should().Be(
+            0,
+            "the mutated second text (an early COMMIT) must never execute; " +
+            "the transaction must still hold the pending insert");
+
+        await unitOfWorkScope.RollbackAsync();
+        CountRows(rowId).Should().Be(0);
+    }
+
+    private sealed class MutatingFormattableString : FormattableString
+    {
+        private readonly FormattableString _first;
+        private readonly FormattableString _second;
+        private int _formatReads;
+
+        public MutatingFormattableString(FormattableString first, FormattableString second)
+        {
+            _first = first;
+            _second = second;
+        }
+
+        public override string Format
+            => Interlocked.Increment(ref _formatReads) == 1 ? _first.Format : _second.Format;
+
+        public override int ArgumentCount => _first.ArgumentCount;
+
+        public override object? GetArgument(int index) => _first.GetArgument(index);
+
+        public override object?[] GetArguments() => _first.GetArguments();
+
+        public override string ToString(IFormatProvider? formatProvider)
+            => string.Format(formatProvider, Format, GetArguments());
+    }
+
     private int CountRows(Guid rowId)
     {
         using var connection = new NpgsqlConnection(_postgres);

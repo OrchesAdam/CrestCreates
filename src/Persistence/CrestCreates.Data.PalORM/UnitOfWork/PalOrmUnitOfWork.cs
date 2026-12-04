@@ -32,6 +32,7 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
         private readonly List<IHasDomainEvents> _trackedEntities = new();
         private readonly object _resourceIdentity = new();
         private object? _transactionIdentity;
+        private UnitOfWorkExecutionTokenSource? _ownerFrameSource;
         private DbConnection? _connection;
         private DataSession<TProvider>? _session;
         private DbTransaction? _transaction;
@@ -156,6 +157,10 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
                 _transactionIdentity = new object();
                 _session = session;
                 _rollbackConfirmedCleanupPending = false;
+                // 捕获发起 Begin 的受管帧：显式结算只允许该帧（join 参与者帧 IsOwner=false 不得结算）。
+                _ownerFrameSource = UnitOfWorkExecutionContext.TryGetCurrentFrameSource(out var frameSource)
+                    ? frameSource
+                    : null;
             }
             finally
             {
@@ -180,6 +185,8 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
             {
                 var transaction = _transaction
                     ?? throw new InvalidOperationException("No transaction has been started");
+
+                EnsureOwnerSettlement("commit");
 
                 var committed = false;
                 try
@@ -229,6 +236,8 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
                     return;
                 }
 
+                EnsureOwnerSettlement("rollback");
+
                 if (!_rollbackConfirmedCleanupPending)
                 {
                     await _transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
@@ -276,7 +285,8 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
 
         /// <summary>
         /// 受限命令面写入：参数化 SQL 在当前受管事务内执行；事务控制语句被确定性拒绝，
-        /// 连接/事务对象不出本单元的所有权边界。
+        /// 连接/事务对象不出本单元的所有权边界。命令文本与参数在校验前固化为快照，
+        /// 校验与执行共用同一份快照（可变的 <see cref="FormattableString"/> 实现无法在两次读取间换文本）。
         /// </summary>
         public async Task<int> ExecuteAsync(FormattableString commandText, CancellationToken cancellationToken = default)
         {
@@ -286,8 +296,9 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
             try
             {
                 var session = RequireCommandSession();
-                PalOrmTransactionControlGuard.EnsureNoTransactionControl(commandText.Format);
-                return await session.ExecuteAsync(commandText, cancellationToken).ConfigureAwait(false);
+                var command = PalOrmCommandSnapshot.Capture(commandText);
+                PalOrmTransactionControlGuard.EnsureNoTransactionControl(command.Format);
+                return await session.ExecuteAsync(command, cancellationToken).ConfigureAwait(false);
             }
             finally
             {
@@ -297,6 +308,7 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
 
         /// <summary>
         /// 受限命令面标量查询：参数化 SQL 在当前受管事务内执行；事务控制语句被确定性拒绝。
+        /// 与 <see cref="ExecuteAsync"/> 同一快照语义：校验与执行共用同一份固化命令。
         /// </summary>
         public async Task<T?> ScalarAsync<T>(FormattableString commandText, CancellationToken cancellationToken = default)
         {
@@ -306,8 +318,9 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
             try
             {
                 var session = RequireCommandSession();
-                PalOrmTransactionControlGuard.EnsureNoTransactionControl(commandText.Format);
-                return await session.ScalarAsync<T>(commandText, ct: cancellationToken).ConfigureAwait(false);
+                var command = PalOrmCommandSnapshot.Capture(commandText);
+                PalOrmTransactionControlGuard.EnsureNoTransactionControl(command.Format);
+                return await session.ScalarAsync<T>(command, ct: cancellationToken).ConfigureAwait(false);
             }
             finally
             {
@@ -319,6 +332,33 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
             => _session
                 ?? throw new InvalidOperationException(
                     "The PalORM unit of work has no active managed transaction; commands require a started unit of work.");
+
+        /// <summary>
+        /// 结算 owner 准入：显式结算（commit/rollback）只允许发起 Begin 的受管帧调用。
+        /// join 参与者经 <see cref="IUnitOfWorkScope.UnitOfWork"/> 拿到同一 Provider 实例，
+        /// 但参与者帧（IsOwner=false）不是所有者——直接结算会绕过内核结算提前提交 owner 的事务。
+        /// Begin 时无受管帧（单元直连）且结算时仍无帧时保持既有语义。
+        /// </summary>
+        private void EnsureOwnerSettlement(string operation)
+        {
+            var frameVisible = UnitOfWorkExecutionContext.TryGetCurrentFrameSource(out var currentFrame);
+            if (_ownerFrameSource is null)
+            {
+                if (!frameVisible)
+                {
+                    return;
+                }
+            }
+            else if (frameVisible && ReferenceEquals(currentFrame, _ownerFrameSource))
+            {
+                return;
+            }
+
+            throw new InvalidOperationException(
+                $"Only the unit-of-work owner frame may {operation} the PalORM transaction. " +
+                "A joined participant shares the provider instance but must not settle the owner's transaction; " +
+                "participant completion is recorded by the owner's unit-of-work scope.");
+        }
 
         /// <summary>
         /// 提交后通知：发布已跟踪实体的域事件；失败不吞掉、不清空未成功发布的事件队列。
@@ -574,6 +614,7 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
             await _transaction.DisposeAsync().ConfigureAwait(false);
             _transaction = null;
             _transactionIdentity = null;
+            _ownerFrameSource = null;
         }
 
         private void DisposeTransaction()
@@ -586,6 +627,7 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
             _transaction.Dispose();
             _transaction = null;
             _transactionIdentity = null;
+            _ownerFrameSource = null;
         }
 
         private async Task DisposeConnectionAsync()
