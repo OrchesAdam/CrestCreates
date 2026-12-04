@@ -311,6 +311,78 @@ public sealed class PalOrmUnitOfWorkCommandSurfaceTests : IAsyncLifetime
         CountRows(rowId).Should().Be(0);
     }
 
+    [Fact]
+    public async Task Participant_cannot_restart_the_shared_transaction_after_abandoning_it()
+    {
+        var rowId = Guid.NewGuid();
+
+        using var scope = _provider.CreateScope();
+        var manager = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
+
+        await using var ownerScope = manager.BeginScope();
+        await ownerScope.StartAsync();
+
+        await using var participantScope = manager.BeginScope();
+        participantScope.IsOwner.Should().BeFalse();
+        await participantScope.StartAsync();
+
+        var commands = participantScope.UnitOfWork
+            .Should().BeAssignableTo<IPalOrmUnitOfWorkCommands>().Subject;
+        (await commands.ExecuteAsync(
+                $"INSERT INTO palorm_uow_probe (id, note) VALUES ({rowId}, {"participant-abandon"})"))
+            .Should().Be(1);
+        CountRows(rowId).Should().Be(0);
+
+        // 登记边界：终结路径（Abandon/Dispose）不经帧准入，方向仅回滚/释放——
+        // 丢弃未 flush 工作不可能让参与者写入持久化。
+        var unitOfWork = (PalOrmUnitOfWork<PostgreSqlProvider>)participantScope.UnitOfWork;
+        unitOfWork.AbandonPendingWork();
+        CountRows(rowId).Should().Be(
+            0,
+            "abandon only discards the owner transaction; it can never persist the participant write");
+
+        // 关闭 Abandon → Begin → Commit 链：参与者帧内不得在共享实例上重新开事务。
+        var restart = async () => await unitOfWork.BeginTransactionAsync(new UnitOfWorkBeginOptions());
+        await restart.Should().ThrowAsync<InvalidOperationException>(
+                "a joined participant must not restart the shared unit of work " +
+                "and commit a transaction under its own frame")
+            .WithMessage("*owner frame*");
+    }
+
+    [Fact]
+    public async Task Owner_settlement_is_rejected_while_a_join_frame_is_the_nearest_visible()
+    {
+        var rowId = Guid.NewGuid();
+
+        using var scope = _provider.CreateScope();
+        var manager = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
+
+        await using var ownerScope = manager.BeginScope();
+        await ownerScope.StartAsync();
+        var commands = ownerScope.UnitOfWork
+            .Should().BeAssignableTo<IPalOrmUnitOfWorkCommands>().Subject;
+        (await commands.ExecuteAsync(
+                $"INSERT INTO palorm_uow_probe (id, note) VALUES ({rowId}, {"owner-settle"})"))
+            .Should().Be(1);
+
+        // join 帧保持存活并成为当前最近可见帧：owner 在其调用栈内结算必须 fail-closed。
+        await using var participantScope = manager.BeginScope();
+        await participantScope.StartAsync();
+
+        var complete = async () => await ownerScope.CompleteAsync();
+        await complete.Should().ThrowAsync<InvalidOperationException>(
+                "settlement is only legal from the frame that started the transaction")
+            .WithMessage("*owner*");
+
+        ownerScope.State.Should().Be(UnitOfWorkState.Failed);
+        ownerScope.TransactionOutcome.Should().Be(
+            UnitOfWorkTransactionOutcome.Unknown,
+            "a settlement rejected before the commit dispatch must never be reported as committed");
+        CountRows(rowId).Should().Be(
+            0,
+            "the fail-closed settlement must discard the pending write instead of committing it");
+    }
+
     private sealed class MutatingFormattableString : FormattableString
     {
         private readonly FormattableString _first;

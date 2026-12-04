@@ -64,6 +64,8 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
             EnterOperation("begin");
             try
             {
+                EnsureOwnerFrameMayBegin();
+
                 if (_connection is not null || _session is not null || _transaction is not null)
                 {
                     throw new InvalidOperationException("Transaction already in progress");
@@ -332,6 +334,22 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
             => _session
                 ?? throw new InvalidOperationException(
                     "The PalORM unit of work has no active managed transaction; commands require a started unit of work.");
+
+        /// <summary>
+        /// 开始准入：参与者帧（IsOwner=false）内不得在共享实例上开新事务。
+        /// 参与者可经公开终结路径（Abandon/Dispose，登记边界）丢弃 owner 事务；若允许其随后 Begin，
+        /// 共享实例会被参与者帧重新占用并可合法提交。无可见帧（单元直连）保持既有语义。
+        /// </summary>
+        private static void EnsureOwnerFrameMayBegin()
+        {
+            if (UnitOfWorkExecutionContext.TryGetCurrentFrameSource(out var frameSource) &&
+                frameSource is { IsOwner: false })
+            {
+                throw new InvalidOperationException(
+                    "A joined participant must not start a transaction on the shared PalORM unit of work. " +
+                    "Only the owner frame may begin; participants join the owner's transaction instead.");
+            }
+        }
 
         /// <summary>
         /// 结算 owner 准入：显式结算（commit/rollback）只允许发起 Begin 的受管帧调用。

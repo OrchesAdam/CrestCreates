@@ -1,6 +1,6 @@
 # Issue #197 P2 G2 证据记录：PalORM UoW Provider 契约 + 真实 PostgreSQL 故障证据
 
-日期：2026-12-04（R4 修订，回应 PR #205 第四轮审查 P1×2）
+日期：2026-12-04（R4 修订 + G2 放行后治理项 R4-G，回应 PR #205 第四/五轮审查）
 环境：linux-x64，SDK 11.0.100，专用容器 `cc-197-pg`（PostgreSQL 16.16 alpine，127.0.0.1:38645，
 `POSTGRES_HOST_AUTH_METHOD=trust`，用户 `postgres`），串行执行（一次一个套件）。
 
@@ -37,6 +37,32 @@ PalORM 冻结包不变，仍为 7.1.0-crest.2）：
    `Scalar_runs_the_validated_snapshot_not_a_mutated_second_read`（首文本 `SELECT 1`、次文本
    `SELECT 1; COMMIT`；已有待提交插入，断言独立连接仍 0 行——事务未被提前提交）。无 DB 侧
    `PalOrmCommandSnapshotTests` 断言快照冻结首读且多次读取稳定。
+
+## G2 放行后治理项（R4-G，回应独立复审四项非阻断建议，2026-12-04）
+
+独立复审裁定：**「G2：放行。阻断项：无。」**（R4 两项 P1 原始攻击路径均被真实阻断、
+两项变异负控可判别、最小路径 70/70 与 24/24 独立复跑通过、身份/哈希核对一致）。
+四项非阻断登记的处置：
+
+1. **`Dispose`/`AbandonPendingWork` 回滚方向未纳入帧准入 → 登记，不加准入**：
+   两者只回滚/释放、不提交，不可能使未提交工作持久化；`Abandon` 后重开的接续链由第 2 项
+   关闭。契约裁定登记为「共享 UoW 的释放/终结只由内核（scope 释放/异常路径）驱动；
+   参与者经公开面调用属 API 误用，方向仅丢弃」。回归
+   `Participant_cannot_restart_the_shared_transaction_after_abandoning_it` 固定
+   「参与者 Abandon 只丢弃 owner 事务、独立连接零落库」的方向安全事实。
+2. **`Abandon → Begin → Commit` 链 → 关闭**：`BeginTransactionAsync` 新增开始准入
+   `EnsureOwnerFrameMayBegin`——当前最近可见帧为 join 帧（IsOwner=false）时确定性拒绝
+   （消息点名 owner frame）；owner 帧与无帧直连（单元）保持既有语义。
+   G2 覆盖：上述回归断言参与者 Abandon 后 `BeginTransactionAsync` 抛
+   `InvalidOperationException`（消息 "owner frame"），共享实例不能被参与者帧重新占用。
+3. **owner 在 join 帧最近时结算被拒（fail-closed）补回归**：
+   `Owner_settlement_is_rejected_while_a_join_frame_is_the_nearest_visible`——join 帧存活
+   且为当前最近可见帧时 owner 调用 `CompleteAsync` 被拒（消息 "owner"）；scope 落
+   State=Failed、TransactionOutcome=**Unknown**（提交派发前被拒不得报成功）、数据库 **0 行**
+   （fail-closed 丢弃待提交写入）。
+4. **历史阶段日志追溯性（文档修正）**：下方 v2/R2/R3 表的套件数字为**当时值**；
+   `green/` 日志文件按路径被最新一次运行覆盖（现对应 R4-G 行），历史数字不得从这些
+   文件复核，以各表记录为准。
 
 ## R3 修订记录（第三次审查修复，2026-12-04）
 
@@ -117,7 +143,7 @@ PalORM 冻结包不变，仍为 7.1.0-crest.2）：
 | 套件 | 用例数 | 结果 | 证据 |
 | --- | --- | --- | --- |
 | `CrestCreates.OrmProviders.Tests`（`FullyQualifiedName~PalOrm`，无 DB） | 70 | 70/70 通过（10 行为 + 52 守卫词法 + 5 注册 + 1 公开面反射 + 2 命令快照） | `logs/issue-197-p2/green/ormproviders-palorm-green.log` |
-| `CrestCreates.IntegrationTests`（`FullyQualifiedName~PalOrmUnitOfWork`，真实 PG 16） | 24 | 24/24 通过（13 契约 + 6 故障 + 5 命令面） | `logs/issue-197-p2/green/pg-green.log` |
+| `CrestCreates.IntegrationTests`（`FullyQualifiedName~PalOrmUnitOfWork`，真实 PG 16） | 26 | 26/26 通过（13 契约 + 6 故障 + 7 命令面） | `logs/issue-197-p2/green/pg-green.log` |
 
 RED 先行证据（夹具先行阶段，实现尚为 NotImplementedException）：
 `logs/issue-197-p2/red/ormproviders-red.log`（11 failed / 3 passed）、
@@ -163,6 +189,19 @@ R4 完整回归序列（串行，一次一个套件，SDK 11.0.100，linux-x64�
 | 4 | `CrestCreates.IntegrationTests` 全量（完整容器 env 矩阵，含 HealthConnectivity） | 127/127（103+24） | `logs/issue-197-p2/green/integration-full-green.log` |
 | 5 | `SaaSHelpdesk.Tests` 全量（配 `CREST_HELPDESK_TEST_PG_CONNECTION`，`DOTNET_USE_POLLING_FILE_WATCHER=1`） | 334/334 | `logs/issue-197-p2/green/helpdesk-full-green.log` |
 
+R4-G 治理项回归（串行，一次一个套件，SDK 11.0.100，linux-x64，2026-12-04）：
+
+| 步骤 | 套件 | 结果 | 日志 |
+| --- | --- | --- | --- |
+| 1 | 项目构建（Data.PalORM + IntegrationTests） | 0 错误 | `logs/issue-197-p2/green/r4g-build.log` |
+| 2 | PalORM 定向（`FullyQualifiedName~PalOrm`，无 DB） | 70/70 | `logs/issue-197-p2/green/ormproviders-palorm-green.log` |
+| 3 | PalORM 定向（`FullyQualifiedName~PalOrmUnitOfWork`，真实 PG cc-197-pg） | 26/26（24 + 2 治理回归） | `logs/issue-197-p2/green/pg-green.log` |
+| 4 | `CrestCreates.OrmProviders.Tests` 全量 | 485/485 | `logs/issue-197-p2/green/ormproviders-full-green.log` |
+| 5 | `CrestCreates.IntegrationTests` 全量（完整容器 env 矩阵，含 HealthConnectivity） | 129/129（103+26） | `logs/issue-197-p2/green/integration-full-green.log` |
+
+注：R4-G 仅改 PalORM adapter 与 PalORM 测试，内核/DependencyBoundaries/Helpdesk 无改动，
+不重跑这三套（R4 轮结果仍有效）。
+
 ## 真实 PostgreSQL 故障/边界场景矩阵（G2 核心）
 
 ### `PalOrmUnitOfWorkPostgresTests`（契约矩阵，schema `paluow_{Guid}`）
@@ -195,7 +234,7 @@ R4 完整回归序列（串行，一次一个套件，SDK 11.0.100，linux-x64�
 | 调用方取消保留（R2） | `Begin_preserves_caller_cancellation_when_the_connection_budget_is_larger` | `ConnectionTimeout=30s` + 调用方 300ms：begin 抛 `OperationCanceledException`、<5s、Session null（取消不被改写为超时） | R2 P2 / 取消语义 |
 | 提交已确认 + 清理失败 | `Commit_confirmed_cleanup_failure_preserves_committed_fact_without_a_second_write` | `CleanupFaultingProvider` 在连接释放叶子注入 `IOException`：CompleteAsync 抛 `UnitOfWorkCommitCleanupFailureException`；State=Failed、TransactionOutcome=**Committed**、NotificationOutcome=**None**；行存在 **1 行** 且按 note 计数 **1 行**（无第二次写入） | 第 4 项 / 提交事实保留 |
 
-### `PalOrmUnitOfWorkCommandSurfaceTests`（R2 新增、R3 扩充，schema `palormcmd_{Guid}`）
+### `PalOrmUnitOfWorkCommandSurfaceTests`（R2 新增、R3/R4/R4-G 扩充，schema `palormcmd_{Guid}`）
 
 | 场景 | 测试 | 断言要点 | 审查项 |
 | --- | --- | --- | --- |
@@ -206,6 +245,8 @@ R4 完整回归序列（串行，一次一个套件，SDK 11.0.100，linux-x64�
 | 参与者不得结算（R4） | `Participant_cannot_settle_the_owner_transaction_and_owner_rollback_lands_nothing` | owner+join 双 scope 共享同一 Provider 实例；参与者写入（独立连接 0 行）→ `CommitTransactionAsync`/`RollbackTransactionAsync` 均抛 `InvalidOperationException`（消息 "owner"）→ 独立连接仍 **0 行** → join 完成 → owner 回滚 RolledBack/RolledBack → **0 行** | R4 P1 / owner 唯一结算权 |
 | 命令快照执行（R4，Execute） | `Execute_runs_the_validated_snapshot_not_a_mutated_second_read` | 双面 `FormattableString`（首读安全 INSERT、次读同语句 + `; COMMIT`）：执行成功且事务内 note= 首文本值（`snapshot-safe`）、独立连接 **0 行**、回滚后 0 行 | R4 P1 / 校验即执行 |
 | 命令快照执行（R4，Scalar） | `Scalar_runs_the_validated_snapshot_not_a_mutated_second_read` | 双面 `FormattableString`（首读 `SELECT 1`、次读 `SELECT 1; COMMIT`）：已有待提交插入，Scalar 返回 1 且独立连接仍 **0 行**（事务未被提前提交）、回滚后 0 行 | R4 P1 / 校验即执行 |
+| 参与者不得重开共享事务（R4-G） | `Participant_cannot_restart_the_shared_transaction_after_abandoning_it` | 参与者写入后 `AbandonPendingWork`（登记边界：仅丢弃，独立连接 **0 行**）→ `BeginTransactionAsync` 在参与者帧内被拒（消息 "owner frame"）；共享实例不能被参与者帧重新占用 | 复审建议 2 / 关闭 Abandon→Begin→Commit 链 |
+| owner 结算被 join 帧拒绝（R4-G） | `Owner_settlement_is_rejected_while_a_join_frame_is_the_nearest_visible` | join 帧为最近可见帧时 owner `CompleteAsync` 抛 `InvalidOperationException`（消息 "owner"）；State=Failed、TransactionOutcome=**Unknown**（fail-closed 不报成功）、数据库 **0 行** | 复审建议 3 / fail-closed 回归 |
 
 ### 无 DB 守卫/公开面套件（R2 新增、R3 扩充，`CrestCreates.OrmProviders.Tests`）
 
@@ -256,11 +297,14 @@ R4 完整回归序列（串行，一次一个套件，SDK 11.0.100，linux-x64�
   「奇数个反斜杠紧邻引号」（standard_conforming_strings 歧义）。代价：合法但含这些形状的语句
   （如 `E'plain'`、`'C:\temp\'`）也会被拒，方向 fail-closed，值应参数化。守卫只约束受限命令面，
   不替代数据库权限。
-- **参与者结算收口在 PalORM Provider**（R4）：内核 join 语义（参与者共享同一 Provider 实例）
+- **参与者结算收口在 PalORM Provider**（R4/R4-G）：内核 join 语义（参与者共享同一 Provider 实例）
   本身不变；`EnsureOwnerSettlement` 以发起 Begin 的受管帧载体做引用相等校验，显式 Commit/Rollback
-  只允许 owner 帧（`AbandonPendingWork` 是内核终结路径，不做该校验——方向安全，仅回滚/释放）。
-  无受管帧的直连调用保持既有语义（无事务时仍先报 "No transaction"）。EF Provider 的同等收口属
-  内核级改造，未在本 PR 实施（其 CAP/lease 组合是受支持路径）。
+  只允许 owner 帧；`EnsureOwnerFrameMayBegin` 拒绝 join 帧在共享实例上重新开事务（关闭
+  Abandon→Begin→Commit 接续链）。`AbandonPendingWork`/`Dispose` 是内核终结/释放路径，不做帧准入
+  ——方向仅回滚/释放，不能使未提交工作持久化；契约登记为「共享 UoW 的释放/终结只由内核驱动，
+  参与者经公开面调用属 API 误用」。无受管帧的直连调用保持既有语义（无事务时仍先报
+  "No transaction"）。EF Provider 的同等收口属内核级改造，未在本 PR 实施（其 CAP/lease 组合是
+  受支持路径）。
 - `ManagedTransactionHandle`（R3 后）返回**不透明引用标记**（每事务实例唯一），公开面与内核
   `TryGetCurrentManagedTransaction` 同口径；原生事务只经 `internal NativeTransaction` 供给
   受控内部集成路径（IVT 仅两个测试程序集：内核 lease/borrower 接线、故障夹具）。EF Provider
