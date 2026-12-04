@@ -64,6 +64,7 @@
   {"path": "src/Persistence/CrestCreates.Data.EFCore.SqlServer/CrestCreates.Data.EFCore.SqlServer.csproj", "record": "导航（本轮未重评，不背书）", "navigation": ["../../docs/Feature/OrmProviderSupportMatrix.md"]},
   {"path": "src/Persistence/CrestCreates.Data.EFCore/CrestCreates.Data.EFCore.csproj", "record": "导航（本轮未重评，不背书）", "navigation": ["../../docs/Feature/OrmProviderSupportMatrix.md"]},
   {"path": "src/Persistence/CrestCreates.Data.FreeSql/CrestCreates.Data.FreeSql.csproj", "record": "导航（本轮未重评，不背书）", "navigation": ["../../docs/Feature/OrmProviderSupportMatrix.md"]},
+  {"path": "src/Persistence/CrestCreates.Data.PalORM/CrestCreates.Data.PalORM.csproj", "record": "#197 候选主 ORM adapter（UoW Provider）；独立于 EF 全宿主（#198）与兄弟 ORM；JIT-only", "navigation": ["../../docs/superpowers/specs/2026-12-03-issue-197-palorm-native-persistence-route-design.md"]},
   {"path": "src/Persistence/CrestCreates.Data.SqlSugar/CrestCreates.Data.SqlSugar.csproj", "record": "导航（本轮未重评，不背书）", "navigation": ["../../docs/Feature/OrmProviderSupportMatrix.md"]},
   {"path": "src/Persistence/CrestCreates.Data.TenantTarget/CrestCreates.Data.TenantTarget.csproj", "record": "S1 租户目标平台协议核心，见项目准入", "navigation": ["../../docs/superpowers/specs/2026-12-01-s1-tenant-target-directory-protocol-addendum.md"]},
   {"path": "src/Persistence/CrestCreates.DbContextProvider.Abstract/CrestCreates.DbContextProvider.Abstract.csproj", "record": "导航（本轮未重评，不背书）", "navigation": ["../../docs/Feature/OrmProviderSupportMatrix.md"]},
