@@ -99,7 +99,7 @@ internal static class CrudPrecompileProducer
         };
         start.ArgumentList.Add("exec");
         start.ArgumentList.Add(Path.Combine(RepositoryRoot(), "src", "Tooling", "CrestCreates.JsonContracts.BuildTasks.Core",
-            "bin", new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name, "net10.0", "CrestCreates.JsonContracts.Tool.dll"));
+            "bin", new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name, "net11.0", "CrestCreates.JsonContracts.Tool.dll"));
         start.ArgumentList.Add(command);
         start.ArgumentList.Add(requestPath);
         start.ArgumentList.Add(responsePath);

@@ -78,7 +78,7 @@ public class AotFixtureTestFactory : WebApplicationFactory<Program>
     private static string GetProjectDirectory()
     {
         // Walk up from test assembly location to find the host project directory.
-        // Test bin: .../AotFixture.Tests/bin/Debug/net10.0/
+        // Test bin: .../AotFixture.Tests/bin/Debug/net11.0/
         // Host:     .../AotFixture/
         var assemblyLocation = Assembly.GetExecutingAssembly().Location;
         var dir = Path.GetDirectoryName(assemblyLocation)!;

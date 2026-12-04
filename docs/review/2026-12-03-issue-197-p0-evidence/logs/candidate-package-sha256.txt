@@ -1,0 +1,3 @@
+afc791af29893983bad4275064715907356075de7acbb956425cd12dd16fb6bf  /tmp/crest-197-p0.cYM6Dr/candidate-feed/CrestCreates.PalORM.Core.7.1.0-p0.6360a997.nupkg
+6467190b7fe37856a9925de99c1fa94ff397bd4301d595f42bb16633ca608664  /tmp/crest-197-p0.cYM6Dr/candidate-feed/CrestCreates.PalORM.PostgreSql.7.1.0-p0.6360a997.nupkg
+403f0cf0f26e0dfce66e1494d43500e18b2ab66e6e1cd7b8e2f956cd48090a11  /tmp/crest-197-p0.cYM6Dr/candidate-feed/CrestCreates.PalORM.SourceGen.7.1.0-p0.6360a997.nupkg

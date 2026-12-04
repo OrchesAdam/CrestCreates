@@ -1,0 +1,18 @@
+You must install or update .NET to run this application.
+
+App: /tmp/crest-197-p0.cYM6Dr/sdk/dotnet
+Architecture: x64
+Framework: 'Microsoft.NETCore.App', version '11.0.0' (x64)
+.NET location: /tmp/crest-197-p0.cYM6Dr/sdk/
+
+No frameworks were found.
+
+Learn more:
+https://aka.ms/dotnet/app-launch-failed
+
+To install missing framework, download:
+https://aka.ms/dotnet-core-applaunch?framework=Microsoft.NETCore.App&framework_version=11.0.0&arch=x64&rid=linux-x64&os=linux
+Unhandled exception. System.InvalidOperationException: hostfxr_initialize_for_dotnet_command_line failed. Status: FrameworkMissingFailure (0x80008096)
+   at Microsoft.DotNet.Cli.ManagedHost.RunApp(String, String, String, String[])
+   at Microsoft.DotNet.Cli.NativeEntryPoint.ExecuteCore(String, String, String, String, String[])
+   at Microsoft.DotNet.Cli.NativeEntryPoint.Execute(IntPtr, IntPtr, IntPtr, IntPtr, Int32, IntPtr)

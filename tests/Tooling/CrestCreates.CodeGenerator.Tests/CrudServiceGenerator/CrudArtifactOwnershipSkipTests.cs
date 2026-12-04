@@ -140,7 +140,7 @@ public class CrudArtifactOwnershipSkipTests
         // The CRUD HTTP projection binds ASP.NET and DI types a real consumer receives from the
         // ASP.NET Core shared framework; the framework files are not copied next to the test
         // assembly, so the whole framework reference is closed over (see the helper).
-        referencePaths.AddRange(CrudConsumerFrameworkClosure.AspNetCoreSharedFrameworkAssemblies());
+        referencePaths.AddRange(CrudConsumerFrameworkClosure.SharedFrameworkAssemblies());
 
         return referencePaths
             .Distinct()
@@ -339,7 +339,7 @@ public class CrudArtifactOwnershipSkipTests
                 "an absent manifest must not allocate a fresh set on every compilation");
         CrudArtifactOwnership
             .Read(ImmutableArray.Create<AdditionalText>(new InMemoryAdditionalText(
-                "/obj/Debug/net10.0/CrestCreates.Crud.outputs.json", "{ \"Entries\": [] }")))
+                "/obj/Debug/net11.0/CrestCreates.Crud.outputs.json", "{ \"Entries\": [] }")))
             .Should().BeEmpty("a manifest without entries owns nothing");
     }
 
@@ -369,7 +369,7 @@ public class CrudArtifactOwnershipSkipTests
 
     private static ImmutableSortedSet<string> OwnedSetOf(string manifestJson) =>
         CrudArtifactOwnership.Read(ImmutableArray.Create<AdditionalText>(new InMemoryAdditionalText(
-            "/obj/Debug/net10.0/" + CrudArtifactOwnership.ManifestFileName, manifestJson)));
+            "/obj/Debug/net11.0/" + CrudArtifactOwnership.ManifestFileName, manifestJson)));
 
     // ---- harness -------------------------------------------------------------------------------
 
@@ -417,7 +417,7 @@ public class CrudArtifactOwnershipSkipTests
         if (manifestJson is not null)
         {
             texts.Add(new InMemoryAdditionalText(
-                Path.Combine("/obj/Debug/net10.0", manifestFileName), manifestJson));
+                Path.Combine("/obj/Debug/net11.0", manifestFileName), manifestJson));
         }
 
         driver = driver.AddAdditionalTexts(texts.ToImmutableArray());

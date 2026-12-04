@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace CrestCreates.Data.EFCore.Repositories;
 
@@ -50,7 +51,9 @@ internal sealed class EfCoreUniqueConstraintTarget
 
         var uniqueIndexes = entityType.GetIndexes().Where(index => index.IsUnique).ToList();
         var keyColumnSets = uniqueIndexes
-            .Select(index => index.Properties.Select(property => property.GetColumnName()).ToArray())
+            .Select(index => index.Properties
+                .Select(property => ((IReadOnlyProperty)property).GetColumnName())
+                .ToArray())
             .Where(columns => columns.Length > 0 && columns.All(column => column is not null))
             .Select(columns => (IReadOnlyList<string>)columns!)
             .ToList();

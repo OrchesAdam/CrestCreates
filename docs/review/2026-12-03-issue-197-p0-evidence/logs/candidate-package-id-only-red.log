@@ -1,0 +1,5 @@
+  Determining projects to restore...
+  Restored /tmp/crest-197-p0.cYM6Dr/candidate/src/PalORM.SourceGen/PalORM.SourceGen.csproj (in 12 ms).
+  PalORM.SourceGen -> /tmp/crest-197-p0.cYM6Dr/candidate/src/PalORM.SourceGen/bin/Release/netstandard2.0/PalORM.SourceGen.dll
+/tmp/crest-197-p0.cYM6Dr/sdk/sdk/11.0.100/NuGet.Build.Tasks.Pack.targets(232,5): error NU5129: Warning As Error: - At least one .targets file was found in 'buildTransitive/', but 'buildTransitive/CrestCreates.PalORM.SourceGen.targets' was not. [/tmp/crest-197-p0.cYM6Dr/candidate/src/PalORM.SourceGen/PalORM.SourceGen.csproj]
+/tmp/crest-197-p0.cYM6Dr/sdk/sdk/11.0.100/NuGet.Build.Tasks.Pack.targets(232,5): error NU5129:  [/tmp/crest-197-p0.cYM6Dr/candidate/src/PalORM.SourceGen/PalORM.SourceGen.csproj]

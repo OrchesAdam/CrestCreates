@@ -1,5 +1,5 @@
 <Project>
-  <!-- Trim 发布配置（仅适用于 net10.0+ 项目，排除 netstandard2.0 的 CodeGenerator） -->
+  <!-- Trim 发布配置（仅适用于 net11.0+ 项目，排除 netstandard2.0 的 CodeGenerator） -->
   <PropertyGroup Condition="'$(MSBuildProjectName)' != 'CrestCreates.CodeGenerator'">
     <!-- 默认目标是 Trim 发布，不默认启用 NativeAOT。NativeAOT 需要显式传入 -p:CrestCreatesPublishMode=aot。 -->
     <CrestCreatesPublishMode Condition="'$(CrestCreatesPublishMode)' == ''">trim</CrestCreatesPublishMode>

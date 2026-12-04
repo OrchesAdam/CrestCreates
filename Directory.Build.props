@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <LangVersion>latest</LangVersion>
@@ -12,6 +12,10 @@
 
     <!-- Suppress MSB4011: duplicate nuget.g.props/targets import (harmless SDK-level issue) -->
     <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB4011</MSBuildWarningsAsMessages>
+
+    <!-- NU1510：net11 起 Microsoft.Extensions.* 等随共享框架提供，显式 PackageReference 属刻意
+         版本对齐（CentralPackageTransitivePinning 需要同线固定），不是冗余引用。 -->
+    <NoWarn>$(NoWarn);NU1510</NoWarn>
   </PropertyGroup>
 
   <Import Project="$(MSBuildThisFileDirectory)Directory.Build.Aot.props" />

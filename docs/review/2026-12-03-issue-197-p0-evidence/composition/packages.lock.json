@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net11.0": {
+      "CrestCreates.PalORM.Core": {
+        "type": "Direct",
+        "requested": "[7.1.0-p0.6360a997, 7.1.0-p0.6360a997]",
+        "resolved": "7.1.0-p0.6360a997",
+        "contentHash": "I5zNJwFKB7fvUcZdyhhyvQa+4ymDt4Hrm9sQBcYb5A9V0Zu+H64f50cFmr37F34YLQiw+9guxl92OucwtqZtoQ=="
+      },
+      "CrestCreates.PalORM.PostgreSql": {
+        "type": "Direct",
+        "requested": "[7.1.0-p0.6360a997, 7.1.0-p0.6360a997]",
+        "resolved": "7.1.0-p0.6360a997",
+        "contentHash": "ac9n0OIgBjxGuh+jn39w/MV/UaGLJNJ0jXCqX5lXNmTKg4OS0z0mhrN1inlgv0jHqu9utIMAnzq5BGMb0zMTwA==",
+        "dependencies": {
+          "CrestCreates.PalORM.Core": "7.1.0-p0.6360a997",
+          "Npgsql": "11.0.0"
+        }
+      },
+      "CrestCreates.PalORM.SourceGen": {
+        "type": "Direct",
+        "requested": "[7.1.0-p0.6360a997, 7.1.0-p0.6360a997]",
+        "resolved": "7.1.0-p0.6360a997",
+        "contentHash": "4iO2JT4gUmXduCdqP1eiITOiNsf7wzFRxif6FB3uRkiR04rsfjrzPotAyoH+Iw/RK0CoRFgJlUihPZ1pQ0HnAg=="
+      },
+      "Microsoft.DotNet.ILCompiler": {
+        "type": "Direct",
+        "requested": "[11.0.0, )",
+        "resolved": "11.0.0",
+        "contentHash": "lw6gUL92db6XPwYsQwaGwrJxgRM0X0qQKl0QkwuZIACMtgH0eFu6jmq6W+/L8qTxQZwggfV/dGjICyMqVHdehg=="
+      },
+      "Microsoft.NET.ILLink.Tasks": {
+        "type": "Direct",
+        "requested": "[11.0.0, )",
+        "resolved": "11.0.0",
+        "contentHash": "gK2aq4XvChj5kvozpPHrkfKkr7zc5Z4xoTrJb4GPZzDEPMlCk0TX632bwY3LsWcX2UVcVRQBBGzsBGC2lq6YhA=="
+      },
+      "Npgsql": {
+        "type": "Transitive",
+        "resolved": "11.0.0",
+        "contentHash": "ozQ8GJcEAiW6XSKz2RUpdJDvM4l380BdHx/MRB7QJHL2cTH/0js7f/cisCaYMrZvVUj4/HIW80UjXxI+ikQQzQ=="
+      }
+    },
+    "net11.0/linux-x64": {
+      "Microsoft.DotNet.ILCompiler": {
+        "type": "Direct",
+        "requested": "[11.0.0, )",
+        "resolved": "11.0.0",
+        "contentHash": "lw6gUL92db6XPwYsQwaGwrJxgRM0X0qQKl0QkwuZIACMtgH0eFu6jmq6W+/L8qTxQZwggfV/dGjICyMqVHdehg==",
+        "dependencies": {
+          "runtime.linux-x64.Microsoft.DotNet.ILCompiler": "11.0.0"
+        }
+      },
+      "runtime.linux-x64.Microsoft.DotNet.ILCompiler": {
+        "type": "Transitive",
+        "resolved": "11.0.0",
+        "contentHash": "HMCCGxJ1Q41NF31M+yWB7h0OAWr0XpiS8ZYMOi/V5IU/864Yi00rLq3M1K3AhE2+q86YJA4V9KZ28NXE+Q/uxA=="
+      }
+    }
+  }
+}

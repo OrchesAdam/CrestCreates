@@ -1,0 +1,1285 @@
+{
+  "total_count": 10,
+  "jobs": [
+    {
+      "id": 139723803912,
+      "run_id": 45765034196,
+      "workflow_name": "Build & Test",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuebo119/PalORM/actions/runs/45765034196",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOTjrMvs8AAAAgiDANCA",
+      "head_sha": "6360a997b1a8e760eb1684453b8e686c40138697",
+      "url": "https://api.github.com/repos/yuebo119/PalORM/actions/jobs/139723803912",
+      "html_url": "https://github.com/yuebo119/PalORM/actions/runs/45765034196/job/139723803912",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-11-26T05:58:33Z",
+      "started_at": "2026-11-26T05:58:36Z",
+      "completed_at": "2026-11-26T05:59:07Z",
+      "name": "Verify (security + build + tests + gates + 4×AOT) / Secret Scan (gitleaks + custom)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-11-26T05:58:37Z",
+          "completed_at": "2026-11-26T05:58:39Z"
+        },
+        {
+          "name": "Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-11-26T05:58:39Z",
+          "completed_at": "2026-11-26T05:58:41Z"
+        },
+        {
+          "name": "Run actions/setup-dotnet@v6",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-11-26T05:58:41Z",
+          "completed_at": "2026-11-26T05:58:42Z"
+        },
+        {
+          "name": "Gitleaks (全历史)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-11-26T05:58:42Z",
+          "completed_at": "2026-11-26T05:58:46Z"
+        },
+        {
+          "name": "Custom Secret Guard (40 rules, changed files)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-11-26T05:58:46Z",
+          "completed_at": "2026-11-26T05:59:04Z"
+        },
+        {
+          "name": "Post Run actions/setup-dotnet@v6",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-11-26T05:59:04Z",
+          "completed_at": "2026-11-26T05:59:04Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-11-26T05:59:04Z",
+          "completed_at": "2026-11-26T05:59:05Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-11-26T05:59:05Z",
+          "completed_at": "2026-11-26T05:59:05Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuebo119/PalORM/check-runs/139723803912",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "runner_id": 1000006440,
+      "runner_name": "GitHub Actions 1000006440",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 139723804239,
+      "run_id": 45765034196,
+      "workflow_name": "Build & Test",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuebo119/PalORM/actions/runs/45765034196",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOTjrMvs8AAAAgiDAOTw",
+      "head_sha": "6360a997b1a8e760eb1684453b8e686c40138697",
+      "url": "https://api.github.com/repos/yuebo119/PalORM/actions/jobs/139723804239",
+      "html_url": "https://github.com/yuebo119/PalORM/actions/runs/45765034196/job/139723804239",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-11-26T05:58:33Z",
+      "started_at": "2026-11-26T05:58:36Z",
+      "completed_at": "2026-11-26T06:01:06Z",
+      "name": "Verify (security + build + tests + gates + 4×AOT) / Build (.NET 11)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-11-26T05:58:37Z",
+          "completed_at": "2026-11-26T05:58:40Z"
+        },
+        {
+          "name": "Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-11-26T05:58:40Z",
+          "completed_at": "2026-11-26T05:58:44Z"
+        },
+        {
+          "name": "Setup .NET",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-11-26T05:58:44Z",
+          "completed_at": "2026-11-26T05:58:45Z"
+        },
+        {
+          "name": "Restore",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-11-26T05:58:45Z",
+          "completed_at": "2026-11-26T05:59:00Z"
+        },
+        {
+          "name": "Build (Release, warnings as errors)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-11-26T05:59:00Z",
+          "completed_at": "2026-11-26T06:01:02Z"
+        },
+        {
+          "name": "Post Setup .NET",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-11-26T06:01:02Z",
+          "completed_at": "2026-11-26T06:01:03Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-11-26T06:01:03Z",
+          "completed_at": "2026-11-26T06:01:03Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-11-26T06:01:03Z",
+          "completed_at": "2026-11-26T06:01:03Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuebo119/PalORM/check-runs/139723804239",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "runner_id": 1000006441,
+      "runner_name": "GitHub Actions 1000006441",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 139724704829,
+      "run_id": 45765034196,
+      "workflow_name": "Build & Test",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuebo119/PalORM/actions/runs/45765034196",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOTjrMvs8AAAAgiD3MPQ",
+      "head_sha": "6360a997b1a8e760eb1684453b8e686c40138697",
+      "url": "https://api.github.com/repos/yuebo119/PalORM/actions/jobs/139724704829",
+      "html_url": "https://github.com/yuebo119/PalORM/actions/runs/45765034196/job/139724704829",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-11-26T06:01:06Z",
+      "started_at": "2026-11-26T06:01:09Z",
+      "completed_at": "2026-11-26T06:02:31Z",
+      "name": "Verify (security + build + tests + gates + 4×AOT) / PostgreSQL Native AOT",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-11-26T06:01:10Z",
+          "completed_at": "2026-11-26T06:01:11Z"
+        },
+        {
+          "name": "Initialize containers",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-11-26T06:01:11Z",
+          "completed_at": "2026-11-26T06:01:27Z"
+        },
+        {
+          "name": "Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-11-26T06:01:27Z",
+          "completed_at": "2026-11-26T06:01:29Z"
+        },
+        {
+          "name": "Run actions/setup-dotnet@v6",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-11-26T06:01:29Z",
+          "completed_at": "2026-11-26T06:01:30Z"
+        },
+        {
+          "name": "Publish",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-11-26T06:01:30Z",
+          "completed_at": "2026-11-26T06:02:27Z"
+        },
+        {
+          "name": "Run native binary",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-11-26T06:02:27Z",
+          "completed_at": "2026-11-26T06:02:27Z"
+        },
+        {
+          "name": "Post Run actions/setup-dotnet@v6",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-11-26T06:02:27Z",
+          "completed_at": "2026-11-26T06:02:28Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-11-26T06:02:28Z",
+          "completed_at": "2026-11-26T06:02:28Z"
+        },
+        {
+          "name": "Stop containers",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-11-26T06:02:28Z",
+          "completed_at": "2026-11-26T06:02:28Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-11-26T06:02:28Z",
+          "completed_at": "2026-11-26T06:02:28Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuebo119/PalORM/check-runs/139724704829",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "runner_id": 1000006444,
+      "runner_name": "GitHub Actions 1000006444",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 139724704854,
+      "run_id": 45765034196,
+      "workflow_name": "Build & Test",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuebo119/PalORM/actions/runs/45765034196",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOTjrMvs8AAAAgiD3MVg",
+      "head_sha": "6360a997b1a8e760eb1684453b8e686c40138697",
+      "url": "https://api.github.com/repos/yuebo119/PalORM/actions/jobs/139724704854",
+      "html_url": "https://github.com/yuebo119/PalORM/actions/runs/45765034196/job/139724704854",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-11-26T06:01:06Z",
+      "started_at": "2026-11-26T06:01:08Z",
+      "completed_at": "2026-11-26T06:02:39Z",
+      "name": "Verify (security + build + tests + gates + 4×AOT) / Quality Gates",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-11-26T06:01:09Z",
+          "completed_at": "2026-11-26T06:01:10Z"
+        },
+        {
+          "name": "Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-11-26T06:01:10Z",
+          "completed_at": "2026-11-26T06:01:13Z"
+        },
+        {
+          "name": "Run actions/setup-dotnet@v6",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-11-26T06:01:13Z",
+          "completed_at": "2026-11-26T06:01:14Z"
+        },
+        {
+          "name": "Check tracked diff",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-11-26T06:01:14Z",
+          "completed_at": "2026-11-26T06:01:14Z"
+        },
+        {
+          "name": "Run stub gate",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-11-26T06:01:14Z",
+          "completed_at": "2026-11-26T06:01:24Z"
+        },
+        {
+          "name": "Storefront gates (G1-G33)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-11-26T06:01:24Z",
+          "completed_at": "2026-11-26T06:01:29Z"
+        },
+        {
+          "name": "Consistency checks (public surface, V2/V6/V10/V12/V20)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-11-26T06:01:29Z",
+          "completed_at": "2026-11-26T06:01:32Z"
+        },
+        {
+          "name": "Mutation probe battery (weekly/manual only)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 8,
+          "started_at": "2026-11-26T06:01:32Z",
+          "completed_at": "2026-11-26T06:01:32Z"
+        },
+        {
+          "name": "Doc consistency (D4/D10-D14)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-11-26T06:01:32Z",
+          "completed_at": "2026-11-26T06:01:35Z"
+        },
+        {
+          "name": "Tech debt scan (15 checks)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-11-26T06:01:35Z",
+          "completed_at": "2026-11-26T06:01:37Z"
+        },
+        {
+          "name": "Test spec gate (T4/T6/T8/T9/T11 + T-DEF-1/4 + 版本三方一致)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-11-26T06:01:37Z",
+          "completed_at": "2026-11-26T06:01:39Z"
+        },
+        {
+          "name": "Assertion strength ratchet",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-11-26T06:01:39Z",
+          "completed_at": "2026-11-26T06:01:41Z"
+        },
+        {
+          "name": "Coverage matrix consistency (COV-2)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-11-26T06:01:41Z",
+          "completed_at": "2026-11-26T06:01:43Z"
+        },
+        {
+          "name": "Conformance contract coverage ledger",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-11-26T06:01:43Z",
+          "completed_at": "2026-11-26T06:01:44Z"
+        },
+        {
+          "name": "Vulnerable dependency scan (transitive included)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-11-26T06:01:44Z",
+          "completed_at": "2026-11-26T06:02:08Z"
+        },
+        {
+          "name": "Run quality-script fixtures",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 16,
+          "started_at": "2026-11-26T06:02:08Z",
+          "completed_at": "2026-11-26T06:02:36Z"
+        },
+        {
+          "name": "Param collection reuse gate (R-UNNESTB family)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17,
+          "started_at": "2026-11-26T06:02:36Z",
+          "completed_at": "2026-11-26T06:02:36Z"
+        },
+        {
+          "name": "Post Run actions/setup-dotnet@v6",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 33,
+          "started_at": "2026-11-26T06:02:36Z",
+          "completed_at": "2026-11-26T06:02:37Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 34,
+          "started_at": "2026-11-26T06:02:37Z",
+          "completed_at": "2026-11-26T06:02:37Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 35,
+          "started_at": "2026-11-26T06:02:37Z",
+          "completed_at": "2026-11-26T06:02:37Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuebo119/PalORM/check-runs/139724704854",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "runner_id": 1000006448,
+      "runner_name": "GitHub Actions 1000006448",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 139724704894,
+      "run_id": 45765034196,
+      "workflow_name": "Build & Test",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuebo119/PalORM/actions/runs/45765034196",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOTjrMvs8AAAAgiD3Mfg",
+      "head_sha": "6360a997b1a8e760eb1684453b8e686c40138697",
+      "url": "https://api.github.com/repos/yuebo119/PalORM/actions/jobs/139724704894",
+      "html_url": "https://github.com/yuebo119/PalORM/actions/runs/45765034196/job/139724704894",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-11-26T06:01:06Z",
+      "started_at": "2026-11-26T06:01:08Z",
+      "completed_at": "2026-11-26T06:02:11Z",
+      "name": "Verify (security + build + tests + gates + 4×AOT) / NuGet Consumer Native AOT",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-11-26T06:01:09Z",
+          "completed_at": "2026-11-26T06:01:10Z"
+        },
+        {
+          "name": "Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-11-26T06:01:10Z",
+          "completed_at": "2026-11-26T06:01:12Z"
+        },
+        {
+          "name": "Run actions/setup-dotnet@v6",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-11-26T06:01:12Z",
+          "completed_at": "2026-11-26T06:01:13Z"
+        },
+        {
+          "name": "Pack local packages",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-11-26T06:01:13Z",
+          "completed_at": "2026-11-26T06:01:43Z"
+        },
+        {
+          "name": "Validate package contracts",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-11-26T06:01:43Z",
+          "completed_at": "2026-11-26T06:01:56Z"
+        },
+        {
+          "name": "Restore package consumer",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-11-26T06:01:56Z",
+          "completed_at": "2026-11-26T06:01:58Z"
+        },
+        {
+          "name": "Publish package consumer",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-11-26T06:01:58Z",
+          "completed_at": "2026-11-26T06:02:08Z"
+        },
+        {
+          "name": "Run native binary",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-11-26T06:02:08Z",
+          "completed_at": "2026-11-26T06:02:08Z"
+        },
+        {
+          "name": "Cold start wall clock (5 runs)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-11-26T06:02:08Z",
+          "completed_at": "2026-11-26T06:02:08Z"
+        },
+        {
+          "name": "Post Run actions/setup-dotnet@v6",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17,
+          "started_at": "2026-11-26T06:02:08Z",
+          "completed_at": "2026-11-26T06:02:09Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18,
+          "started_at": "2026-11-26T06:02:09Z",
+          "completed_at": "2026-11-26T06:02:09Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 19,
+          "started_at": "2026-11-26T06:02:09Z",
+          "completed_at": "2026-11-26T06:02:09Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuebo119/PalORM/check-runs/139724704894",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "runner_id": 1000006446,
+      "runner_name": "GitHub Actions 1000006446",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 139724704895,
+      "run_id": 45765034196,
+      "workflow_name": "Build & Test",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuebo119/PalORM/actions/runs/45765034196",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOTjrMvs8AAAAgiD3Mfw",
+      "head_sha": "6360a997b1a8e760eb1684453b8e686c40138697",
+      "url": "https://api.github.com/repos/yuebo119/PalORM/actions/jobs/139724704895",
+      "html_url": "https://github.com/yuebo119/PalORM/actions/runs/45765034196/job/139724704895",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-11-26T06:01:06Z",
+      "started_at": "2026-11-26T06:01:08Z",
+      "completed_at": "2026-11-26T06:03:38Z",
+      "name": "Verify (security + build + tests + gates + 4×AOT) / Integration Tests",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-11-26T06:01:09Z",
+          "completed_at": "2026-11-26T06:01:10Z"
+        },
+        {
+          "name": "Initialize containers",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-11-26T06:01:10Z",
+          "completed_at": "2026-11-26T06:01:45Z"
+        },
+        {
+          "name": "Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-11-26T06:01:45Z",
+          "completed_at": "2026-11-26T06:01:47Z"
+        },
+        {
+          "name": "Run actions/setup-dotnet@v6",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-11-26T06:01:47Z",
+          "completed_at": "2026-11-26T06:01:47Z"
+        },
+        {
+          "name": "Build integration tests",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-11-26T06:01:47Z",
+          "completed_at": "2026-11-26T06:02:46Z"
+        },
+        {
+          "name": "Install dotnet-coverage (provider coverage floors)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-11-26T06:02:46Z",
+          "completed_at": "2026-11-26T06:02:48Z"
+        },
+        {
+          "name": "Run complete integration suite (with coverage)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-11-26T06:02:48Z",
+          "completed_at": "2026-11-26T06:03:29Z"
+        },
+        {
+          "name": "Assert Integration test counts + real-db floor (M0-3)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-11-26T06:03:29Z",
+          "completed_at": "2026-11-26T06:03:31Z"
+        },
+        {
+          "name": "Assert family floors (GATE-4)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-11-26T06:03:31Z",
+          "completed_at": "2026-11-26T06:03:31Z"
+        },
+        {
+          "name": "Assert conformance contract coverage (report side)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-11-26T06:03:31Z",
+          "completed_at": "2026-11-26T06:03:32Z"
+        },
+        {
+          "name": "Assert provider coverage floors",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-11-26T06:03:32Z",
+          "completed_at": "2026-11-26T06:03:33Z"
+        },
+        {
+          "name": "Upload coverage XML (diagnostics)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-11-26T06:03:33Z",
+          "completed_at": "2026-11-26T06:03:35Z"
+        },
+        {
+          "name": "Assert per-class branch coverage floors (META-1)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-11-26T06:03:35Z",
+          "completed_at": "2026-11-26T06:03:35Z"
+        },
+        {
+          "name": "Post Run actions/setup-dotnet@v6",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 24,
+          "started_at": "2026-11-26T06:03:35Z",
+          "completed_at": "2026-11-26T06:03:35Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 25,
+          "started_at": "2026-11-26T06:03:35Z",
+          "completed_at": "2026-11-26T06:03:36Z"
+        },
+        {
+          "name": "Stop containers",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 26,
+          "started_at": "2026-11-26T06:03:36Z",
+          "completed_at": "2026-11-26T06:03:36Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 27,
+          "started_at": "2026-11-26T06:03:36Z",
+          "completed_at": "2026-11-26T06:03:36Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuebo119/PalORM/check-runs/139724704895",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "runner_id": 1000006450,
+      "runner_name": "GitHub Actions 1000006450",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 139724704917,
+      "run_id": 45765034196,
+      "workflow_name": "Build & Test",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuebo119/PalORM/actions/runs/45765034196",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOTjrMvs8AAAAgiD3MlQ",
+      "head_sha": "6360a997b1a8e760eb1684453b8e686c40138697",
+      "url": "https://api.github.com/repos/yuebo119/PalORM/actions/jobs/139724704917",
+      "html_url": "https://github.com/yuebo119/PalORM/actions/runs/45765034196/job/139724704917",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-11-26T06:01:06Z",
+      "started_at": "2026-11-26T06:01:08Z",
+      "completed_at": "2026-11-26T06:02:19Z",
+      "name": "Verify (security + build + tests + gates + 4×AOT) / SQLite Native AOT",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-11-26T06:01:09Z",
+          "completed_at": "2026-11-26T06:01:10Z"
+        },
+        {
+          "name": "Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-11-26T06:01:10Z",
+          "completed_at": "2026-11-26T06:01:12Z"
+        },
+        {
+          "name": "Run actions/setup-dotnet@v6",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-11-26T06:01:12Z",
+          "completed_at": "2026-11-26T06:01:13Z"
+        },
+        {
+          "name": "Publish",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-11-26T06:01:13Z",
+          "completed_at": "2026-11-26T06:02:17Z"
+        },
+        {
+          "name": "Run native binary",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-11-26T06:02:17Z",
+          "completed_at": "2026-11-26T06:02:17Z"
+        },
+        {
+          "name": "Post Run actions/setup-dotnet@v6",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-11-26T06:02:17Z",
+          "completed_at": "2026-11-26T06:02:17Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-11-26T06:02:17Z",
+          "completed_at": "2026-11-26T06:02:17Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-11-26T06:02:17Z",
+          "completed_at": "2026-11-26T06:02:17Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuebo119/PalORM/check-runs/139724704917",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "runner_id": 1000006445,
+      "runner_name": "GitHub Actions 1000006445",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 139724704963,
+      "run_id": 45765034196,
+      "workflow_name": "Build & Test",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuebo119/PalORM/actions/runs/45765034196",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOTjrMvs8AAAAgiD3Mww",
+      "head_sha": "6360a997b1a8e760eb1684453b8e686c40138697",
+      "url": "https://api.github.com/repos/yuebo119/PalORM/actions/jobs/139724704963",
+      "html_url": "https://github.com/yuebo119/PalORM/actions/runs/45765034196/job/139724704963",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-11-26T06:01:06Z",
+      "started_at": "2026-11-26T06:01:09Z",
+      "completed_at": "2026-11-26T06:05:54Z",
+      "name": "Verify (security + build + tests + gates + 4×AOT) / Unit Tests",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-11-26T06:01:09Z",
+          "completed_at": "2026-11-26T06:01:11Z"
+        },
+        {
+          "name": "Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-11-26T06:01:11Z",
+          "completed_at": "2026-11-26T06:01:16Z"
+        },
+        {
+          "name": "Run actions/setup-dotnet@v6",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-11-26T06:01:16Z",
+          "completed_at": "2026-11-26T06:01:17Z"
+        },
+        {
+          "name": "Install dotnet-coverage (M3-1)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-11-26T06:01:17Z",
+          "completed_at": "2026-11-26T06:01:26Z"
+        },
+        {
+          "name": "Build",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-11-26T06:01:26Z",
+          "completed_at": "2026-11-26T06:03:37Z"
+        },
+        {
+          "name": "Core tests (with coverage, M3-1)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-11-26T06:03:37Z",
+          "completed_at": "2026-11-26T06:04:34Z"
+        },
+        {
+          "name": "SourceGen tests (with coverage, for T1-diff)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-11-26T06:04:34Z",
+          "completed_at": "2026-11-26T06:05:09Z"
+        },
+        {
+          "name": "Upload SourceGen coverage XML (for T1-diff)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-11-26T06:05:09Z",
+          "completed_at": "2026-11-26T06:05:10Z"
+        },
+        {
+          "name": "Assert Core test counts (M0-3)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-11-26T06:05:10Z",
+          "completed_at": "2026-11-26T06:05:12Z"
+        },
+        {
+          "name": "Assert family floors (GATE-4)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-11-26T06:05:12Z",
+          "completed_at": "2026-11-26T06:05:12Z"
+        },
+        {
+          "name": "Upload Core TUnit report (CFG-3)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-11-26T06:05:12Z",
+          "completed_at": "2026-11-26T06:05:13Z"
+        },
+        {
+          "name": "Assert Core coverage floor (M3-1)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-11-26T06:05:13Z",
+          "completed_at": "2026-11-26T06:05:14Z"
+        },
+        {
+          "name": "Assert Core branch floors (COV-B1)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-11-26T06:05:14Z",
+          "completed_at": "2026-11-26T06:05:14Z"
+        },
+        {
+          "name": "Upload Core coverage XML (for T1-diff)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-11-26T06:05:14Z",
+          "completed_at": "2026-11-26T06:05:15Z"
+        },
+        {
+          "name": "Public API compatibility (CONTRACT-3)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-11-26T06:05:15Z",
+          "completed_at": "2026-11-26T06:05:16Z"
+        },
+        {
+          "name": "Source generator tests (with coverage, COV-3)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 16,
+          "started_at": "2026-11-26T06:05:16Z",
+          "completed_at": "2026-11-26T06:05:52Z"
+        },
+        {
+          "name": "Assert SourceGen coverage floor (COV-3)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17,
+          "started_at": "2026-11-26T06:05:52Z",
+          "completed_at": "2026-11-26T06:05:52Z"
+        },
+        {
+          "name": "Assert SourceGen branch floors (COV-B1)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18,
+          "started_at": "2026-11-26T06:05:52Z",
+          "completed_at": "2026-11-26T06:05:52Z"
+        },
+        {
+          "name": "Assert SourceGen test counts (M0-3)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 19,
+          "started_at": "2026-11-26T06:05:52Z",
+          "completed_at": "2026-11-26T06:05:52Z"
+        },
+        {
+          "name": "Post Run actions/setup-dotnet@v6",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 37,
+          "started_at": "2026-11-26T06:05:52Z",
+          "completed_at": "2026-11-26T06:05:52Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 38,
+          "started_at": "2026-11-26T06:05:52Z",
+          "completed_at": "2026-11-26T06:05:53Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 39,
+          "started_at": "2026-11-26T06:05:53Z",
+          "completed_at": "2026-11-26T06:05:53Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuebo119/PalORM/check-runs/139724704963",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "runner_id": 1000006447,
+      "runner_name": "GitHub Actions 1000006447",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 139724704970,
+      "run_id": 45765034196,
+      "workflow_name": "Build & Test",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuebo119/PalORM/actions/runs/45765034196",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOTjrMvs8AAAAgiD3Myg",
+      "head_sha": "6360a997b1a8e760eb1684453b8e686c40138697",
+      "url": "https://api.github.com/repos/yuebo119/PalORM/actions/jobs/139724704970",
+      "html_url": "https://github.com/yuebo119/PalORM/actions/runs/45765034196/job/139724704970",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-11-26T06:01:06Z",
+      "started_at": "2026-11-26T06:01:09Z",
+      "completed_at": "2026-11-26T06:02:26Z",
+      "name": "Verify (security + build + tests + gates + 4×AOT) / MySQL Native AOT",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-11-26T06:01:10Z",
+          "completed_at": "2026-11-26T06:01:12Z"
+        },
+        {
+          "name": "Initialize containers",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-11-26T06:01:12Z",
+          "completed_at": "2026-11-26T06:01:29Z"
+        },
+        {
+          "name": "Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-11-26T06:01:29Z",
+          "completed_at": "2026-11-26T06:01:34Z"
+        },
+        {
+          "name": "Run actions/setup-dotnet@v6",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-11-26T06:01:34Z",
+          "completed_at": "2026-11-26T06:01:35Z"
+        },
+        {
+          "name": "Publish",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-11-26T06:01:35Z",
+          "completed_at": "2026-11-26T06:02:22Z"
+        },
+        {
+          "name": "Run native binary",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-11-26T06:02:22Z",
+          "completed_at": "2026-11-26T06:02:22Z"
+        },
+        {
+          "name": "Post Run actions/setup-dotnet@v6",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-11-26T06:02:22Z",
+          "completed_at": "2026-11-26T06:02:23Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-11-26T06:02:23Z",
+          "completed_at": "2026-11-26T06:02:23Z"
+        },
+        {
+          "name": "Stop containers",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-11-26T06:02:23Z",
+          "completed_at": "2026-11-26T06:02:23Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-11-26T06:02:23Z",
+          "completed_at": "2026-11-26T06:02:23Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuebo119/PalORM/check-runs/139724704970",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "runner_id": 1000006449,
+      "runner_name": "GitHub Actions 1000006449",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 139726433151,
+      "run_id": 45765034196,
+      "workflow_name": "Build & Test",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuebo119/PalORM/actions/runs/45765034196",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOTjrMvs8AAAAgiFgrfw",
+      "head_sha": "6360a997b1a8e760eb1684453b8e686c40138697",
+      "url": "https://api.github.com/repos/yuebo119/PalORM/actions/jobs/139726433151",
+      "html_url": "https://github.com/yuebo119/PalORM/actions/runs/45765034196/job/139726433151",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-11-26T06:05:54Z",
+      "started_at": "2026-11-26T06:05:57Z",
+      "completed_at": "2026-11-26T06:06:27Z",
+      "name": "Verify (security + build + tests + gates + 4×AOT) / Diff Coverage (T1-diff)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-11-26T06:05:58Z",
+          "completed_at": "2026-11-26T06:06:01Z"
+        },
+        {
+          "name": "Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-11-26T06:06:01Z",
+          "completed_at": "2026-11-26T06:06:06Z"
+        },
+        {
+          "name": "Run actions/setup-dotnet@v6",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-11-26T06:06:06Z",
+          "completed_at": "2026-11-26T06:06:07Z"
+        },
+        {
+          "name": "Download Core coverage XML",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-11-26T06:06:07Z",
+          "completed_at": "2026-11-26T06:06:09Z"
+        },
+        {
+          "name": "Download Integration coverage XML",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-11-26T06:06:09Z",
+          "completed_at": "2026-11-26T06:06:10Z"
+        },
+        {
+          "name": "Download SourceGen coverage XML",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-11-26T06:06:10Z",
+          "completed_at": "2026-11-26T06:06:12Z"
+        },
+        {
+          "name": "Assert diff coverage floor (T1-diff)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-11-26T06:06:12Z",
+          "completed_at": "2026-11-26T06:06:25Z"
+        },
+        {
+          "name": "Post Run actions/setup-dotnet@v6",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-11-26T06:06:25Z",
+          "completed_at": "2026-11-26T06:06:25Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-11-26T06:06:25Z",
+          "completed_at": "2026-11-26T06:06:25Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-11-26T06:06:25Z",
+          "completed_at": "2026-11-26T06:06:25Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuebo119/PalORM/check-runs/139726433151",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "runner_id": 1000006458,
+      "runner_name": "GitHub Actions 1000006458",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    }
+  ]
+}

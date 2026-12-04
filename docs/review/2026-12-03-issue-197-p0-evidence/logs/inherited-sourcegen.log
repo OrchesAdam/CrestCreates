@@ -1,0 +1,10 @@
+
+  In process file artifacts produced:
+    - /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.SourceGen.Tests/bin/Release/net11.0/TestResults/PalORM.SourceGen.Tests-linux-net11.0-report.html
+
+Test run summary: Passed! - /tmp/crest-197-p0.cYM6Dr/inherited/test/PalORM.SourceGen.Tests/bin/Release/net11.0/PalORM.SourceGen.Tests.dll (net11.0|x64)
+  total: 278
+  failed: 0
+  succeeded: 278
+  skipped: 0
+  duration: 33s 483ms

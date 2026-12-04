@@ -1,0 +1,11 @@
+package CrestCreates.PalORM.Core/7.1.0-p0.6360a997
+local sha256 afc791af29893983bad4275064715907356075de7acbb956425cd12dd16fb6bf
+package CrestCreates.PalORM.PostgreSql/7.1.0-p0.6360a997
+local sha256 6467190b7fe37856a9925de99c1fa94ff397bd4301d595f42bb16633ca608664
+package CrestCreates.PalORM.SourceGen/7.1.0-p0.6360a997
+local sha256 403f0cf0f26e0dfce66e1494d43500e18b2ab66e6e1cd7b8e2f956cd48090a11
+package Microsoft.DotNet.ILCompiler/11.0.0
+package Microsoft.NET.ILLink.Tasks/11.0.0
+package Npgsql/11.0.0
+package runtime.linux-x64.Microsoft.DotNet.ILCompiler/11.0.0
+P0_LOCAL_EVIDENCE_OK

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework Condition="'$(TargetFramework)' == ''">net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="PalORM.Core" Version="[7.1.0-p0.6360a997]" />
+    <PackageReference Include="PalORM.PostgreSql" Version="[7.1.0-p0.6360a997]" />
+    <PackageReference Include="PalORM.SourceGen" Version="[7.1.0-p0.6360a997]" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

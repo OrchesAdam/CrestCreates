@@ -1,0 +1,10 @@
+# Pinned P0 SDK — dotnet 11.0.100 (linux-x64)
+#
+# 原始 sdk-checksum.log 只是当时 `sha256sum -c` 的 "OK" 记录（被比对的参照文件未归档，
+# 无法独立复核）。以下摘要为本归档在 2026-12-03 实测，并与官方 release metadata 核对：
+#   official : https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.100/dotnet-sdk-11.0.100-linux-x64.tar.gz
+#   metadata : https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/11.0/releases.json
+#              (releases[].sdk.version == "11.0.100" 的 files["dotnet-sdk-linux-x64.tar.gz"].hash)
+# 工作区把官方包保存为 dotnet-sdk.tar.gz。
+sha512  1bec9cca2ec689b1e80245b84f2b53c9441d1aa6daccf2ceb27490768bffa95954fa585bd275def31069d874d543d9ba9e6591fe9ade2dbd9f34ec5c0fd0050c  dotnet-sdk-11.0.100-linux-x64.tar.gz
+sha256  6fdb8822f47ccdba28f507dcd5d92e632d5b99cd27908d6838f0cc575be33baf  dotnet-sdk.tar.gz (local workspace copy, 211463422 bytes)

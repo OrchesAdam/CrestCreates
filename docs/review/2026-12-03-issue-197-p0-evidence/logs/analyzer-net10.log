@@ -1,0 +1,11 @@
+  Determining projects to restore...
+  Restored /tmp/crest-197-p0.cYM6Dr/analyzer10/Analyzer.csproj (in 199 ms).
+CSC : error CS9057: 无法使用分析器程序集“/tmp/crest-197-p0.cYM6Dr/nuget/palorm.sourcegen/7.1.0-p0.6360a997/analyzers/dotnet/cs/PalORM.SourceGen.dll”，因为它引用的编译器版本“5.12.0.0”比当前正在运行的版本“5.0.0.0”更新。 [/tmp/crest-197-p0.cYM6Dr/analyzer10/Analyzer.csproj]
+
+Build FAILED.
+
+CSC : error CS9057: 无法使用分析器程序集“/tmp/crest-197-p0.cYM6Dr/nuget/palorm.sourcegen/7.1.0-p0.6360a997/analyzers/dotnet/cs/PalORM.SourceGen.dll”，因为它引用的编译器版本“5.12.0.0”比当前正在运行的版本“5.0.0.0”更新。 [/tmp/crest-197-p0.cYM6Dr/analyzer10/Analyzer.csproj]
+    0 Warning(s)
+    1 Error(s)
+
+Time Elapsed 00:00:01.03

@@ -702,7 +702,7 @@ public class ArchivedProjectRegressionArchitectureTests
             var project = Path.Combine(root, "src/Consumer/Consumer.csproj");
             Directory.CreateDirectory(Path.GetDirectoryName(project)!);
             File.WriteAllText(project,
-                "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>"
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup>"
                 + "<Import Project=\"Archive.props\" Condition=\"Exists('Archive.props')\" /></Project>");
             check(root, project);
         }

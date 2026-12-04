@@ -59,19 +59,19 @@ public class JsonContractContractTestBase
         return await DotNetProcess.RunAsync(project.ProjectDirectory, $"publish \"{project.ProjectFile}\" --disable-build-servers -o \"{output}\"", timeout: TimeSpan.FromMinutes(2));
     }
 
-    protected string ReadGeneratedSource(ProjectLayout project, string tfm = "net10.0", string configuration = "Debug")
+    protected string ReadGeneratedSource(ProjectLayout project, string tfm = "net11.0", string configuration = "Debug")
     {
         var path = Path.Combine(project.ProjectDirectory, "obj", configuration, tfm, "CrestCreates.JsonContracts.g.cs");
         return File.Exists(path) ? File.ReadAllText(path) : throw new FileNotFoundException($"Generated source not found: {path}");
     }
 
-    protected string ReadInputManifest(ProjectLayout project, string tfm = "net10.0", string configuration = "Debug")
+    protected string ReadInputManifest(ProjectLayout project, string tfm = "net11.0", string configuration = "Debug")
     {
         var path = Path.Combine(project.ProjectDirectory, "obj", configuration, tfm, "CrestCreates.JsonContracts.inputs.json");
         return File.Exists(path) ? File.ReadAllText(path) : throw new FileNotFoundException($"Input manifest not found: {path}");
     }
 
-    protected FileSnapshot SnapshotGeneratedFile(ProjectLayout project, string tfm = "net10.0")
+    protected FileSnapshot SnapshotGeneratedFile(ProjectLayout project, string tfm = "net11.0")
     {
         var path = Path.Combine(project.ProjectDirectory, "obj", "Debug", tfm, "CrestCreates.JsonContracts.g.cs");
         if (!File.Exists(path))
