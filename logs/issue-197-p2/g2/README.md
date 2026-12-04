@@ -1,8 +1,31 @@
 # Issue #197 P2 G2 证据记录：PalORM UoW Provider 契约 + 真实 PostgreSQL 故障证据
 
-日期：2026-12-03（v2 修订，回应 PR #205 审查四项）
+日期：2026-12-04（R2 修订，回应 PR #205 审查 P1/P2）
 环境：linux-x64，SDK 11.0.100，专用容器 `cc-197-pg`（PostgreSQL 16.16 alpine，127.0.0.1:38645，
 `POSTGRES_HOST_AUTH_METHOD=trust`，用户 `postgres`），串行执行（一次一个套件）。
+
+## R2 修订记录（第二次审查修复，2026-12-04）
+
+审查裁定「PR #205 建议修订后再合并，G2 暂不放行」，两项新修复（全部在 Crest adapter 侧完成，
+PalORM 冻结包不变，仍为 7.1.0-crest.2）：
+
+1. **[P1] 业务会话仍能绕过 UoW 提前提交** → `PalOrmUnitOfWork.Session` 收口为 `internal`
+   （IVT 仅给两个测试程序集），业务侧唯一入口是新增公开受限命令面
+   `IPalOrmUnitOfWorkCommands`（`ExecuteAsync`/`ScalarAsync`，只收参数化 `FormattableString`，
+   不暴露连接/事务对象）。命令执行前经 `PalOrmTransactionControlGuard` 词法守卫：
+   多语句逐句检查前导 token，确定性拒绝 `COMMIT`/`END`/`ROLLBACK`/`ABORT`/`BEGIN`/`START`/
+   `SAVEPOINT`/`RELEASE`、`PREPARE TRANSACTION`、`SET TRANSACTION|SESSION`；字符串字面量、
+   引用标识符、dollar-quote、注释（含嵌套）内的词不被误判。`ManagedResourceContext` 改为不透明
+   身份对象（仅引用关联；EF 侧同口径返回上下文对象），`ManagedTransactionHandle` 保留原生
+   `DbTransaction`（内核 P1/CAP 引用相等核对的契约身份，与 EF 一致；业务面不经它执行命令）。
+   G2 覆盖：业务入口尝试全部事务控制命令被拒 → ScalarAsync 仍见事务内 1 行 → 回滚后
+   **零落库**；`ManagedResourceContext` 非 null 且不是受管会话。
+2. **[P2] 新连接打开路径忽略 `DbOptions.ConnectionTimeout`** → `BeginTransactionAsync` 的连接
+   打开与 Provider 初始化统一挂在 linked CTS 上：`CancelAfter(ConnectionTimeout)` 覆盖
+   `OpenAsync`（含同步完成时重新武装以覆盖 Initialize）；超时且调用方未取消 →
+   `TimeoutException`（与 `DataSession.CreateAsync` 同型同消息）；调用方取消原样传播 OCE。
+   新测试：200ms 预算 + 10s 调用方预算 → `TimeoutException`（<5s）且调用方未取消；
+   30s 预算 + 300ms 调用方预算 → `OperationCanceledException`（<5s）。
 
 ## v2 修订记录（审查修复，2026-12-03）
 
@@ -31,8 +54,8 @@
 
 | 套件 | 用例数 | 结果 | 证据 |
 | --- | --- | --- | --- |
-| `CrestCreates.OrmProviders.Tests`（`FullyQualifiedName~PalOrm`，无 DB） | 15 | 15/15 通过 | `logs/issue-197-p2/green/ormproviders-green.log` |
-| `CrestCreates.IntegrationTests`（`FullyQualifiedName~PalOrmUnitOfWork`，真实 PG 16） | 17 | 17/17 通过（13 契约 + 4 故障） | `logs/issue-197-p2/green/pg-green.log` |
+| `CrestCreates.OrmProviders.Tests`（`FullyQualifiedName~PalOrm`，无 DB） | 50 | 50/50 通过（10 行为 + 34 守卫 + 6 公开面反射） | `logs/issue-197-p2/green/ormproviders-palorm-green.log` |
+| `CrestCreates.IntegrationTests`（`FullyQualifiedName~PalOrmUnitOfWork`，真实 PG 16） | 21 | 21/21 通过（13 契约 + 6 故障 + 2 命令面） | `logs/issue-197-p2/green/pg-green.log` |
 
 RED 先行证据（夹具先行阶段，实现尚为 NotImplementedException）：
 `logs/issue-197-p2/red/ormproviders-red.log`（11 failed / 3 passed）、
@@ -47,6 +70,16 @@ v2 完整回归序列（串行，一次一个套件，SDK 11.0.100，linux-x64�
 | 3 | `CrestCreates.OrmProviders.Tests` 全量 | 430/430 | `logs/issue-197-p2/green/ormproviders-full-green.log` |
 | 4 | `CrestCreates.IntegrationTests` 全量（完整容器 env 矩阵，含 HealthConnectivity） | 120/120（103+17） | `logs/issue-197-p2/green/integration-full-green.log` |
 | 5 | `SaaSHelpdesk.Tests` 全量（配 `CREST_HELPDESK_TEST_PG_CONNECTION`） | 334/334 | `logs/issue-197-p2/green/helpdesk-full-green.log` |
+
+R2 完整回归序列（串行，一次一个套件，SDK 11.0.100，linux-x64，2026-12-04）：
+
+| 步骤 | 套件 | 结果 | 日志 |
+| --- | --- | --- | --- |
+| 1 | 解决方案构建（根 `CrestCreates.slnx`） | 0 错误 | `logs/issue-197-p2/green/solution-build.log` |
+| 2 | `CrestCreates.DependencyBoundaries.Tests`（带 `CREST_RUNTIME_PG_CONNECTION` 指向 cc-s1-pg） | 323/323 | `logs/issue-197-p2/green/dependency-boundaries-green.log` |
+| 3 | `CrestCreates.OrmProviders.Tests` 全量 | 465/465 | `logs/issue-197-p2/green/ormproviders-full-green.log` |
+| 4 | `CrestCreates.IntegrationTests` 全量（完整容器 env 矩阵，含 HealthConnectivity） | 124/124（103+21） | `logs/issue-197-p2/green/integration-full-green.log` |
+| 5 | `SaaSHelpdesk.Tests` 全量（配 `CREST_HELPDESK_TEST_PG_CONNECTION`，`DOTNET_USE_POLLING_FILE_WATCHER=1`） | 334/334 | `logs/issue-197-p2/green/helpdesk-full-green.log` |
 
 ## 真实 PostgreSQL 故障/边界场景矩阵（G2 核心）
 
@@ -76,7 +109,23 @@ v2 完整回归序列（串行，一次一个套件，SDK 11.0.100，linux-x64�
 | 断线后写入不逃逸 | `Writes_after_backend_termination_fail_inside_the_managed_session_and_land_nothing` | 正常事务内插入 armed 行 → `pg_terminate_backend` → 第一条命令抛驱动异常；第二条命令被 PalORM 借入事务存活守卫（ITM-640/767）拒绝，消息含 "outside the intended transaction"（绝不静默重连自动提交）；CompleteAsync 抛，TransactionOutcome=**Unknown**、State=Failed、RollbackTerminationFailure is `UnitOfWorkAbandonFailureException`；armed 行与逃逸行均 **0 行** | P1-1 / PORM-I03 / PORM-I04 |
 | aborted 事务完成路径 | `Complete_after_a_caught_statement_error_reports_rollback_and_publishes_nothing` | 事务内插入后制造 23505 捕获 → 跟踪带域事件实体 → CompleteAsync 的 flush 探针抛 `PostgresException` SqlState=**25P02** → State=**RolledBack**、TransactionOutcome=**RolledBack**、NotificationOutcome=**None**、publisher **零发布**、实体事件队列保留 1 条、DB **0 行** | P1-2 / 结算与数据库一致且零通知 |
 | Dispose 与 begin 并发 | `Dispose_during_begin_reclaims_the_connection_after_the_in_flight_operation_finishes` | `GatedOpenProvider` 在 OpenAsync 阻塞制造确定性并发窗口：begin 进行中 Dispose 返回（Session 仍 null）；放行后 begin 抛 `ObjectDisposedException`、Session null；pg_stat_activity 连接 **1→0**；二次 Dispose 幂等 | P2-3 / 最终回收 + 可重试状态 |
+| 配置超时生效（R2） | `Begin_observes_the_configured_connection_timeout_when_the_open_blocks` | `ConnectionTimeout=200ms` + 调用方 10s 预算：begin 抛 `TimeoutException`（消息 "Connection open timed out after"）、<5s、调用方未取消、Session null | R2 P2 / 连接预算不被忽略 |
+| 调用方取消保留（R2） | `Begin_preserves_caller_cancellation_when_the_connection_budget_is_larger` | `ConnectionTimeout=30s` + 调用方 300ms：begin 抛 `OperationCanceledException`、<5s、Session null（取消不被改写为超时） | R2 P2 / 取消语义 |
 | 提交已确认 + 清理失败 | `Commit_confirmed_cleanup_failure_preserves_committed_fact_without_a_second_write` | `CleanupFaultingProvider` 在连接释放叶子注入 `IOException`：CompleteAsync 抛 `UnitOfWorkCommitCleanupFailureException`；State=Failed、TransactionOutcome=**Committed**、NotificationOutcome=**None**；行存在 **1 行** 且按 note 计数 **1 行**（无第二次写入） | 第 4 项 / 提交事实保留 |
+
+### `PalOrmUnitOfWorkCommandSurfaceTests`（R2 新增，schema `palormcmd_{Guid}`）
+
+| 场景 | 测试 | 断言要点 | 审查项 |
+| --- | --- | --- | --- |
+| 提前提交被拒 + 零落库 | `Business_entry_rejects_transaction_control_and_rollback_lands_nothing` | 受限面确实可写（事务内 1 行、独立连接 0 行）；`ManagedResourceContext` 非 null 且非受管会话；`COMMIT`/`END`/`ROLLBACK`/`SAVEPOINT s1`/`RELEASE SAVEPOINT s1`/`SET TRANSACTION READ ONLY`/`SELECT 1; COMMIT` 全部被拒（消息 "transaction control"）；拒绝后 ScalarAsync 仍见事务内 1 行（事务未被破坏）；Rollback → RolledBack/RolledBack → **0 行** | R2 P1 / 提前提交零落库 |
+| 无活动事务拒绝 | `Commands_require_an_active_unit_of_work` | 未 Start 时命令面抛 `InvalidOperationException`（消息 "no active managed transaction"） | 所有权边界 |
+
+### 无 DB 守卫/公开面套件（R2 新增，`CrestCreates.OrmProviders.Tests`）
+
+| 套件 | 覆盖 |
+| --- | --- |
+| `PalOrmTransactionControlGuardTests` | 拒绝矩阵 17 例（含前导空白/多语句/行内与嵌套块注释/`SET TRANSACTION|SESSION`/`PREPARE TRANSACTION`）；放行矩阵 17 例（SELECT/INSERT/UPDATE/DELETE/WITH、字符串字面量内的 `;COMMIT`、`E'...'`、`$$...$$`/`$tag$...$tag$`、引用标识符 `"COMMIT"`、`DO $$ BEGIN ... END $$`、`SET LOCAL`、`SET statement_timeout`、`PREPARE probe_plan`、空串与纯分号） |
+| `PalOrmUnitOfWorkSurfaceTests` | 反射断言：公开面不存在 `Session` 属性；公开属性/方法返回/参数类型不含 `DataSession<>`/`DbConnection`/`DbTransaction`（`IPalOrmUnitOfWorkCommands` 同） |
 
 故障注入方式：
 
@@ -112,4 +161,12 @@ v2 完整回归序列（串行，一次一个套件，SDK 11.0.100，linux-x64�
 - 未探测 CAP/runtime transaction composition（Issue 要求单独探测后再声明）。
 - 断线场景的第二条命令由 PalORM 借入事务存活守卫（ITM-640/767）拒绝；受管会话自身的
   重连拒绝守卫（`EnsureNotManaged`）为其下游纵深，本场景未单独触发。
+- **事务控制守卫是词法级**（R2）：扫描 `FormattableString.Format`（插值参数不参与语句结构），
+  跳过字符串字面量/引用标识符/dollar-quote/注释后逐句检查前导 token；故意**不处理反斜杠转义**——
+  `standard_conforming_strings=on` 下 `'a\'; COMMIT` 的字符串在 `'a\'` 处已结束，若把 `\'` 当转义
+  就会 fail-open；代价是 `E'...\'...'` 内含转义引号的合法语句可能被误拒（方向为 fail-closed），
+  文档披露。守卫只约束受限命令面，不替代数据库权限。
+- `ManagedTransactionHandle`（R2 后）仍返回原生 `DbTransaction`：这是 `IUnitOfWorkManagedResource`
+  与 CAP/Frames 引用相等核对的契约身份（EF Provider 同口径返回上下文对象/事务），业务侧不经它
+  执行命令；`ManagedResourceContext` 为不透明身份对象。
 

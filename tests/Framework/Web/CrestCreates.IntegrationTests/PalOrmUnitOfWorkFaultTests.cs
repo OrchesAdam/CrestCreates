@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.Common;
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -218,6 +219,57 @@ public sealed class PalOrmUnitOfWorkFaultTests : IAsyncLifetime
 
         unitOfWork.Dispose();
         unitOfWork.Session.Should().BeNull("dispose stays idempotent after the deferred cleanup completed");
+    }
+
+    [Fact]
+    public async Task Begin_observes_the_configured_connection_timeout_when_the_open_blocks()
+    {
+        GatedOpenProvider.Reset();
+        var options = CreateOptions() with { ConnectionTimeout = TimeSpan.FromMilliseconds(200) };
+        var unitOfWork = new PalOrmUnitOfWork<GatedOpenProvider>(options, _publisher);
+
+        using var caller = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var stopwatch = Stopwatch.StartNew();
+        var begin = async () => await unitOfWork.BeginTransactionAsync(new UnitOfWorkBeginOptions(), caller.Token);
+
+        var thrown = (await begin.Should().ThrowAsync<TimeoutException>(
+                "a blocked connection open must observe the configured DbOptions.ConnectionTimeout"))
+            .Which;
+        stopwatch.Stop();
+
+        thrown.Message.Should().Contain("Connection open timed out after");
+        caller.IsCancellationRequested.Should().BeFalse(
+            "the configured connection budget must fire before the caller's own cancellation");
+        stopwatch.Elapsed.Should().BeLessThan(
+            TimeSpan.FromSeconds(5),
+            "the configured 200 ms budget must bound the open instead of waiting for the caller token");
+        unitOfWork.Session.Should().BeNull("a timed-out begin must not leave a half-open managed session");
+
+        unitOfWork.Dispose();
+    }
+
+    [Fact]
+    public async Task Begin_preserves_caller_cancellation_when_the_connection_budget_is_larger()
+    {
+        GatedOpenProvider.Reset();
+        var options = CreateOptions() with { ConnectionTimeout = TimeSpan.FromSeconds(30) };
+        var unitOfWork = new PalOrmUnitOfWork<GatedOpenProvider>(options, _publisher);
+
+        using var caller = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        var stopwatch = Stopwatch.StartNew();
+        var begin = async () => await unitOfWork.BeginTransactionAsync(new UnitOfWorkBeginOptions(), caller.Token);
+
+        await begin.Should().ThrowAsync<OperationCanceledException>(
+            "caller cancellation must propagate instead of being converted into a connection timeout");
+        stopwatch.Stop();
+
+        caller.IsCancellationRequested.Should().BeTrue();
+        stopwatch.Elapsed.Should().BeLessThan(
+            TimeSpan.FromSeconds(5),
+            "the caller's 300 ms cancellation must not wait for the 30 s connection budget");
+        unitOfWork.Session.Should().BeNull("a cancelled begin must not leave a half-open managed session");
+
+        unitOfWork.Dispose();
     }
 
     [Fact]

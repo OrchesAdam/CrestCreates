@@ -24,11 +24,13 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
     /// 回滚无法确认时不以 RolledBack 冒充。连接失效后本单元只报告故障，不静默替换连接（PORM-I03）。
     /// </remarks>
     public sealed class PalOrmUnitOfWork<TProvider> : UnitOfWorkWithEvents,
-        IUnitOfWorkAbandonable, IUnitOfWorkCommittedNotifier, IUnitOfWorkManagedResource, IUnitOfWorkDomainEventTracker
+        IUnitOfWorkAbandonable, IUnitOfWorkCommittedNotifier, IUnitOfWorkManagedResource,
+        IUnitOfWorkDomainEventTracker, IPalOrmUnitOfWorkCommands
         where TProvider : IDbProvider
     {
         private readonly DbOptions _options;
         private readonly List<IHasDomainEvents> _trackedEntities = new();
+        private readonly object _resourceIdentity = new();
         private DbConnection? _connection;
         private DataSession<TProvider>? _session;
         private DbTransaction? _transaction;
@@ -43,8 +45,9 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
             _options = options ?? throw new ArgumentNullException(nameof(options));
         }
 
-        /// <summary>当前受管会话（事务开始成功后非 null；生命周期由本单元掌握，业务只读取用）。</summary>
-        public DataSession<TProvider>? Session => _session;
+        /// <summary>当前受管会话（事务开始成功后非 null；连接/事务对象不出 UoW 所有权边界，
+        /// 业务只能经 <see cref="IPalOrmUnitOfWorkCommands"/> 的受限命令面参与事务）。</summary>
+        internal DataSession<TProvider>? Session => _session;
 
         /// <summary>
         /// 开始事务：本单元创建并打开连接（不经普通会话的隐式重连路径），在其上开启数据库事务，
@@ -67,10 +70,34 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
                 DbConnection connection = TProvider.CreateConnection(_options.ResolveConnectionString(), _options);
                 DbTransaction? transaction = null;
                 DataSession<TProvider>? session = null;
+                CancellationTokenSource? openScope = null;
                 try
                 {
-                    await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-                    await TProvider.InitializeConnectionAsync(connection, cancellationToken).ConfigureAwait(false);
+                    try
+                    {
+                        openScope = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                        Task openTask = connection.OpenAsync(openScope.Token);
+                        if (!openTask.IsCompleted)
+                        {
+                            openScope.CancelAfter(_options.ConnectionTimeout);
+                        }
+
+                        await openTask.ConfigureAwait(false);
+
+                        // Open 同步完成时上面的 CancelAfter 从未武装；重新武装以覆盖随后的
+                        // Provider 初始化，保持与 DataSession.CreateAsync 相同的可取消边界。
+                        openScope.CancelAfter(_options.ConnectionTimeout);
+                        await TProvider.InitializeConnectionAsync(connection, openScope.Token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException timeoutException) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        // 连接打开/初始化超时：与 DataSession.CreateAsync 一致包装为 TimeoutException，
+                        // 调用方取消（isCancellationRequested）不被改写，原样传播。
+                        throw new TimeoutException(
+                            $"Connection open timed out after {_options.ConnectionTimeout}.",
+                            timeoutException);
+                    }
+
                     transaction = options.IsolationLevel is { } isolationLevel
                         ? await connection.BeginTransactionAsync(isolationLevel, cancellationToken).ConfigureAwait(false)
                         : await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
@@ -117,6 +144,10 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
                     }
 
                     throw;
+                }
+                finally
+                {
+                    openScope?.Dispose();
                 }
 
                 _connection = connection;
@@ -242,6 +273,52 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
         }
 
         /// <summary>
+        /// 受限命令面写入：参数化 SQL 在当前受管事务内执行；事务控制语句被确定性拒绝，
+        /// 连接/事务对象不出本单元的所有权边界。
+        /// </summary>
+        public async Task<int> ExecuteAsync(FormattableString commandText, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(commandText);
+
+            EnterOperation("execute");
+            try
+            {
+                var session = RequireCommandSession();
+                PalOrmTransactionControlGuard.EnsureNoTransactionControl(commandText.Format);
+                return await session.ExecuteAsync(commandText, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                ExitOperation();
+            }
+        }
+
+        /// <summary>
+        /// 受限命令面标量查询：参数化 SQL 在当前受管事务内执行；事务控制语句被确定性拒绝。
+        /// </summary>
+        public async Task<T?> ScalarAsync<T>(FormattableString commandText, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(commandText);
+
+            EnterOperation("scalar");
+            try
+            {
+                var session = RequireCommandSession();
+                PalOrmTransactionControlGuard.EnsureNoTransactionControl(commandText.Format);
+                return await session.ScalarAsync<T>(commandText, ct: cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                ExitOperation();
+            }
+        }
+
+        private DataSession<TProvider> RequireCommandSession()
+            => _session
+                ?? throw new InvalidOperationException(
+                    "The PalORM unit of work has no active managed transaction; commands require a started unit of work.");
+
+        /// <summary>
         /// 提交后通知：发布已跟踪实体的域事件；失败不吞掉、不清空未成功发布的事件队列。
         /// </summary>
         public async Task PublishCommittedNotificationsAsync(CancellationToken cancellationToken = default)
@@ -276,7 +353,8 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
 
         public string? ManagedResourceConnectionString => _options.ConnectionString;
 
-        public object? ManagedResourceContext => _session;
+        /// <summary>逻辑资源身份（仅引用关联；不暴露可操作的会话/连接/事务对象）。</summary>
+        public object? ManagedResourceContext => _session is null ? null : _resourceIdentity;
 
         public object? ManagedTransactionHandle => _transaction;
 

@@ -9,6 +9,11 @@
     <PackageReference Include="CrestCreates.PalORM.Core" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="CrestCreates.IntegrationTests" />
+    <InternalsVisibleTo Include="CrestCreates.OrmProviders.Tests" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

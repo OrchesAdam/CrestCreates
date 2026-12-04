@@ -1,0 +1,187 @@
+using System;
+using System.Data;
+using System.Threading;
+using System.Threading.Tasks;
+using CrestCreates.Data.Abstractions;
+using CrestCreates.Data.PalORM.Extensions;
+using CrestCreates.Data.PalORM.UnitOfWork;
+using CrestCreates.Domain.DomainEvents;
+using CrestCreates.Domain.UnitOfWork;
+using CrestCreates.TestServices;
+using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using PalORM;
+using PalORM.PostgreSql;
+using Xunit;
+
+namespace CrestCreates.IntegrationTests;
+
+/// <summary>
+/// PalORM 受限命令面真实 PostgreSQL 验收（Issue #197 P2 / G2 R2 修订）：
+/// 业务只能经受限命令面参与受管事务；事务控制命令被确定性拒绝，
+/// 提前提交尝试后回滚必须零落库。使用专属实例（CREST_PALORM_TEST_PG_CONNECTION），独立 schema 隔离。
+/// </summary>
+public sealed class PalOrmUnitOfWorkCommandSurfaceTests : IAsyncLifetime
+{
+    private readonly string _postgres = ExternalTestServices.RequiredConnectionString(
+        "CREST_PALORM_TEST_PG_CONNECTION", "PostgreSQL 16");
+
+    private readonly string _schemaName = $"palormcmd_{Guid.NewGuid():N}";
+    private ServiceProvider _provider = null!;
+
+    private string ConnectionString =>
+        $"{_postgres};Search Path={_schemaName};Application Name=crest-palorm-uow-probe;Pooling=false";
+
+    public async Task InitializeAsync()
+    {
+        await using (var connection = new NpgsqlConnection(_postgres))
+        {
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText =
+                $"""CREATE SCHEMA IF NOT EXISTS "{_schemaName}"; CREATE TABLE IF NOT EXISTS "{_schemaName}".palorm_uow_probe (id uuid PRIMARY KEY, note text NOT NULL);""";
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var services = new ServiceCollection();
+        services.AddSingleton<IDomainEventPublisher>(new NoOpDomainEventPublisher());
+        services.AddUnitOfWork();
+        services.AddPalOrmUnitOfWork<PostgreSqlProvider>(
+            _ => new DbOptions
+            {
+                ConnectionString = ConnectionString,
+                ConnectionTimeout = TimeSpan.FromSeconds(5),
+                CommandTimeout = TimeSpan.FromSeconds(5),
+                MaxRetries = 0,
+                CircuitBreakerThreshold = 0
+            },
+            new UnitOfWorkProviderCapabilities
+            {
+                SupportedIsolationLevels = new[]
+                {
+                    IsolationLevel.ReadCommitted,
+                    IsolationLevel.RepeatableRead,
+                    IsolationLevel.Serializable
+                }
+            });
+
+        _provider = services.BuildServiceProvider();
+    }
+
+    public async Task DisposeAsync()
+    {
+        await _provider.DisposeAsync();
+        await using var connection = new NpgsqlConnection(_postgres);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"DROP SCHEMA IF EXISTS \"{_schemaName}\" CASCADE";
+        await command.ExecuteNonQueryAsync();
+    }
+
+    [Fact]
+    public async Task Business_entry_rejects_transaction_control_and_rollback_lands_nothing()
+    {
+        var rowId = Guid.NewGuid();
+
+        using (var scope = _provider.CreateScope())
+        {
+            var manager = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
+
+            await using (var unitOfWorkScope = manager.BeginScope())
+            {
+                await unitOfWorkScope.StartAsync();
+
+                var unitOfWork = (PalOrmUnitOfWork<PostgreSqlProvider>)unitOfWorkScope.UnitOfWork;
+                var commands = unitOfWorkScope.UnitOfWork
+                    .Should().BeAssignableTo<IPalOrmUnitOfWorkCommands>().Subject;
+
+                var managed = (IUnitOfWorkManagedResource)unitOfWork;
+                managed.ManagedResourceContext.Should().NotBeNull(
+                    "the logical resource identity must exist while the transaction is active")
+                    .And.NotBeSameAs(
+                        unitOfWork.Session,
+                        "the resource identity is a reference marker, never the operable managed session");
+
+                (await commands.ExecuteAsync(
+                        $"INSERT INTO palorm_uow_probe (id, note) VALUES ({rowId}, {"early-commit-probe"})"))
+                    .Should().Be(1);
+
+                CountRows(rowId).Should().Be(
+                    0,
+                    "writes stay inside the unit-of-work transaction until the unit of work completes");
+
+                FormattableString[] controlStatements =
+                {
+                    $"COMMIT",
+                    $"END",
+                    $"ROLLBACK",
+                    $"SAVEPOINT s1",
+                    $"RELEASE SAVEPOINT s1",
+                    $"SET TRANSACTION READ ONLY",
+                    $"SELECT 1; COMMIT"
+                };
+
+                foreach (var statement in controlStatements)
+                {
+                    var attempt = async () => await commands.ExecuteAsync(statement);
+                    await attempt.Should().ThrowAsync<InvalidOperationException>(
+                            "transaction control must stay inside the unit-of-work ownership boundary")
+                        .WithMessage("*transaction control*");
+                }
+
+                (await commands.ScalarAsync<int>(
+                        $"SELECT count(*)::int FROM palorm_uow_probe WHERE id = {rowId}"))
+                    .Should().Be(
+                        1,
+                        "rejecting transaction control must not damage the still-active unit-of-work transaction");
+
+                await unitOfWorkScope.RollbackAsync();
+
+                unitOfWorkScope.State.Should().Be(UnitOfWorkState.RolledBack);
+                unitOfWorkScope.TransactionOutcome.Should().Be(UnitOfWorkTransactionOutcome.RolledBack);
+            }
+        }
+
+        CountRows(rowId).Should().Be(
+            0,
+            "an attempted early commit must never escape the unit-of-work transaction");
+    }
+
+    [Fact]
+    public async Task Commands_require_an_active_unit_of_work()
+    {
+        using var scope = _provider.CreateScope();
+        var manager = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
+
+        await using var unitOfWorkScope = manager.BeginScope();
+        var commands = unitOfWorkScope.UnitOfWork
+            .Should().BeAssignableTo<IPalOrmUnitOfWorkCommands>().Subject;
+
+        var execute = async () => await commands.ExecuteAsync($"SELECT 1");
+
+        await execute.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*no active managed transaction*");
+    }
+
+    private int CountRows(Guid rowId)
+    {
+        using var connection = new NpgsqlConnection(_postgres);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            $"SELECT COUNT(*) FROM \"{_schemaName}\".palorm_uow_probe WHERE id = @id";
+        command.Parameters.AddWithValue("id", rowId);
+        return Convert.ToInt32(command.ExecuteScalar());
+    }
+
+    private sealed class NoOpDomainEventPublisher : IDomainEventPublisher
+    {
+        public Task PublishAsync(IDomainEvent domainEvent, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
+        public Task PublishAsync<TEvent>(TEvent domainEvent, CancellationToken cancellationToken = default)
+            where TEvent : IDomainEvent
+            => Task.CompletedTask;
+    }
+}
