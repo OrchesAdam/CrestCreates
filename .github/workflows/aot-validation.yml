@@ -21,8 +21,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: |
-            10.0.x
+          global-json-file: global.json
 
       # ── CapabilityEndpoint AotFixture ──
       - name: Publish — CapabilityEndpoint AotFixture (NativeAOT)
@@ -67,8 +66,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: |
-            10.0.x
+          global-json-file: global.json
 
       # LibraryManagement.Web archived (ERP sample is the primary sample; ErpManagement.Web
       # has approval runtime/Quartz/integration adapters and has NOT been trim-verified per
@@ -99,8 +97,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: |
-            10.0.x
+          global-json-file: global.json
 
       - name: Publish — CapabilityEndpoint AotFixture (${{ matrix.rid }})
         run: dotnet publish tests/Framework/Api/CrestCreates.CapabilityEndpoint.AotFixture -c Release -r ${{ matrix.rid }} --self-contained true -p:CrestCreatesPublishMode=aot
