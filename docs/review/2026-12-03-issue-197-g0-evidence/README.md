@@ -1,11 +1,18 @@
 # Issue 197 G0 基线资格门记录
 
-> **归档说明（2026-12-03）**：本目录是 Issue #197 G0（net11 重基线）的执行证据归档。
+> **归档说明（2026-12-03 原始；2026-12-05 按审查 G-1..G-7 修订）**：本目录是 Issue #197 G0（net11 重基线）的执行证据归档。
 > 证据身份：CrestCreates 契约基线 `f999b048`（PR #201 net11 升级后的 master）用 SDK 11.0.100
 > 构建的 **net11.0 契约产物** + fork 冻结包 `CrestCreates.PalORM.* 7.1.0-crest.1`
 > （提交 `f311974924febc56ca31df6a29b11dfe6b6ab76b`，上游基线 `6360a997`）。
 > 与 P0 的关系：P0 的证据身份是 net10 契约基线；本目录按 [ADR §8](../2026-12-03-issue-197-p0-adr.md)
 > 在 net11 线重跑组合/包资格/P1 探针，并完成 fork 冻结与上游红门根因核实。
+>
+> **G0 结论修订（G-1）**：冻结 tag `crest/7.1.0-crest.1`（`f3119749`）自身测试套件为
+> **已知红**——`SnapshotTests.GeneratedSources_MatchCommittedSnapshots` 失败，22 个 `.snap`
+> 的版本行仍为 `7.1.0` 而生成物为 `7.1.0-crest.1`。该红仅影响测试基线版本串，**不影响冻结包
+> payload**（三包 nuspec `repository commit` 均为 `f3119749`，见下方离线断言）。冻结 tag 不可变，
+> 不重冻结；修复提交为 fork P1 分支首提交 `0eebacd1`（SnapshotTests 2/2 通过，见 P1 证据
+> PR #204）。原「资格已闭合」表述据此撤回。
 
 执行日期 2026-12-03，linux-x64。原始可复跑工作区（钉版 SDK、包缓存、生成包、本机原生 ELF，
 约 4.8G）位于 `/tmp/crest-197-p0.cYM6Dr` 临时目录，不随仓库提交；消费者/夹具源码、锁文件、
@@ -15,12 +22,22 @@
 
 | ADR §8 项 | 结果 | 证据 |
 | --- | --- | --- |
-| 1. fork 冻结正式候选提交 | 提交 `f3119749`（3 文件 +12/-2）、annotated tag `crest/7.1.0-crest.1`（对象 `217b03c2`）、分支 `crest/freeze-7.1.0-crest.1`；fork `main` 仍 `6360a997`；三包 7.1.0-crest.1 打包 + SHA256/SHA512 + SPDX 2.2 SBOM | [冻结元数据](freeze-metadata.txt) · [远端 refs](logs/fork-g0-ls-remote.txt) · [diff](logs/freeze-diff-g0.patch) · [包检查](logs/candidate-g0-package-contents.log) · [SBOM](sbom/manifest.spdx.json) |
+| 1. fork 冻结正式候选提交 | 提交 `f3119749`（3 文件 +12/-2）、annotated tag `crest/7.1.0-crest.1`（对象 `217b03c2`）、分支 `crest/freeze-7.1.0-crest.1`；fork `main` 仍 `6360a997`；三包 7.1.0-crest.1 打包 + SHA256/SHA512 + SPDX 2.2 SBOM。**已知红（G-1）：冻结 tag 自身 `SnapshotTests` 1/2 失败（22 个 .snap 版本串 7.1.0 vs 7.1.0-crest.1），仅测试基线、产品包不受影响；修复见 fork P1 首提交 `0eebacd1`，不重冻结** | [冻结元数据](freeze-metadata.txt) · [远端 refs](logs/fork-g0-ls-remote.txt) · [diff](logs/freeze-diff-g0.patch) · [包检查](logs/candidate-g0-package-contents.log) · [SBOM](sbom/manifest.spdx.json) |
 | 2a. net11 组合 Trim/Native | composition-g0：net11 契约（`f999b048` 构建产物）+ 两套生成器 + 冻结包，trim 与 NativeAOT publish/link/run 均通过，双 sentinel：`P0_CREST_NET11_CONTRACT_AND_GENERATOR_OK` + `P0_PACKAGE_POSTGRESQL_OK` | [Trim 发布](logs/composition-g0-trim-publish.log) · [Trim 执行](logs/composition-g0-trim.log) · [原生发布](logs/composition-g0-native-publish.log) · [原生执行](logs/composition-g0-native.log) · [ELF](logs/composition-g0-native-file.log) |
 | 2b. 独立包消费资格 | candidate-consumer-g0：包内容 3/3 断言、JIT 运行、`--locked-mode` 锁定还原、`PalORMTargetDialects` buildTransitive 导入、NativeAOT publish/link/run 通过 | [包内容](logs/candidate-g0-package-contents.log) · [JIT](logs/candidate-g0-jit.log) · [锁定还原](logs/candidate-g0-locked-restore.log) · [targets 导入](logs/candidate-g0-imported-build-items.log) · [原生执行](logs/candidate-g0-native.log) · [ELF](logs/candidate-g0-native-file.log) |
 | 3. P1 RED 探针 net11 复验 | JIT 与原生一致：外部活事务借入拒绝 exit 10 + `P0_RED_EXTERNAL_CONNECTION`；同连接回滚对照 exit 0 + `P0_SAME_SESSION_ROLLBACK_OK`；失效事务连续两次写拒绝 exit 0 + `P0_EXPIRED_TRANSACTION_OK`；未知控制名 exit 2 | [退出码台账](logs/probe-status.tsv) · [JIT RED](logs/probe-jit-external.err) · [原生 RED](logs/probe-native-external.err) · [JIT 回滚](logs/probe-jit-rollback.log) · [原生回滚](logs/probe-native-rollback.log) · [JIT 失效](logs/probe-jit-expired.log) · [原生失效](logs/probe-native-expired.log) |
-| 4. 上游失败门禁根因 | Nightly 唯一红点 = CI Health Check 未注入 `GH_TOKEN`（gh exit 4，确定性工作流缺陷，7 个近期 run 同因）；Performance Gate 唯一红点 = restore NU1109（中央钉 `Microsoft.Bcl.AsyncInterfaces 10.0.14` vs 运行时克隆的 BDN main 要求 `>= 11.0.0`）。均未禁用门禁 | [根因备忘](upstream-ci-failures-g0.md) · [Nightly 失败日志](logs/upstream-nightly-46911906888-failed.log) · [Perf 失败日志](logs/upstream-perfgate-46248910736-failed.log) · [nightly.yml@6360a997](logs/upstream-nightly-6360a997.yml) · [perf-gate.yml@6360a997](logs/upstream-perf-gate-6360a997.yml) |
+| 4. 上游失败门禁根因 | Nightly 唯一红点 = CI Health Check 未注入 `GH_TOKEN`（gh exit 4，确定性工作流缺陷；**已逐一核实 5 个 run，另有 2 个同类观察**）；Performance Gate 唯一红点 = restore NU1109（中央钉 `Microsoft.Bcl.AsyncInterfaces 10.0.14` vs 运行时克隆的 BDN main 要求 `>= 11.0.0`）。均未禁用门禁 | [根因备忘](upstream-ci-failures-g0.md) · [Nightly 失败日志](logs/upstream-nightly-46911906888-failed.log) · [Perf 失败日志](logs/upstream-perfgate-46248910736-failed.log) · [nightly.yml@6360a997](logs/upstream-nightly-6360a997.yml) · [perf-gate.yml@6360a997](logs/upstream-perf-gate-6360a997.yml) |
 | 5. 证据归档 | 本目录（日志 43 文件、脚本、包、SBOM、消费者源码与锁文件）；`verify-g0-evidence.py` 可离线复核 | [校验器](verify-g0-evidence.py) |
+
+### G0-1 补充：冻结 tag 测试套件已知红（G-1 修订，2026-12-05）
+
+| 项 | 记录 |
+| --- | --- |
+| 复现 | 在冻结提交 `f3119749` 上运行 fork `SnapshotTests`：`GeneratedSources_MatchCommittedSnapshots` 失败（2 用例 1 失败）；22 个 `.snap` 中 `GeneratedCode` 版本行为 `7.1.0`，实际生成物为 `7.1.0-crest.1` |
+| 根因 | 冻结提交只改了 `Directory.Build.props`/`.targets` 与 targets 改名（3 文件 +12/-2），未重录生成快照的版本串；失败仅存在于测试基线断言，不涉产品源码 |
+| 影响面 | **仅测试基线版本串**；三个冻结包 payload 不受影响（离线校验器现直接 `unzip` 断言 nuspec `repository commit == f3119749`，G-4） |
+| 修复归属 | fork P1 分支首提交 `0eebacd1`（重录 22 个 .snap 版本行）；修复后 SnapshotTests 2/2 通过、SourceGen 全量 278/278（见 P1 证据 PR #204） |
+| 裁定 | tag 不可变，**不重冻结**；G0 结论修订为「冻结 tag 测试套件已知红（仅测试基线版本串，产品包不受影响）」，产品包可用性不受影响 |
 
 ## sentinel 索引（G0）
 
@@ -35,7 +52,9 @@
 
 ## 复跑
 
-离线复核归档：包 SHA256、sentinel、探针退出码台账、冻结 refs、SBOM 哈希、ELF 记录、上游红因要点。
+离线复核归档：包 SHA256、**nupkg 内 nuspec `repository commit == f3119749`（G-4）**、
+两份 `UpstreamPgSmoke.cs` 一致性哈希（G-5）、sentinel、探针退出码台账、冻结 refs、SBOM 哈希、
+ELF 记录、上游红因要点。
 无需数据库与完整工作区（原生二进制不在归档内，ELF 以 `file` 记录与脚本断言为证）。
 
 ```bash
@@ -64,6 +83,10 @@ python scripts/check-packages-g0.py
 三个脚本均以 `set -euo pipefail` + 本次运行 sentinel + ELF magic（`file` 与 4 字节 magic）三重断言收口，
 任一偏差打印 `QUALIFY_*_G0_FAILED` 并非零退出。
 
+> **G-6 说明**：`qualify-candidate-g0.sh` 中的 `--locked-mode` 还原位于 JIT/native 构建之后，
+> 仅校验 `packages.lock.json` 与 feed 包的一致性，**不构成构建期锁定模式门禁**；完整锁定模式
+> 构建需将 restore 前置（另行跟进，本轮未改动归档脚本的已执行内容）。
+
 ## 诚实边界
 
 - 仅 linux-x64、PostgreSQL 方言、本目录列出的 fixture 场景；不推导其他 RID/ORM/方言。
@@ -75,3 +98,18 @@ python scripts/check-packages-g0.py
   上游仍会红；fork 侧未新增/禁用任何门禁。
 - P1 探针只覆盖受管事务借入拒绝、同连接回滚可见性与失效事务拒绝三个场景；
   不构成并发互斥、崩溃恢复或隔离级别等价声明。
+- **G0 结论修订（G-1）**：G0 的关闭状态是「冻结 tag 测试套件已知红」——产品包资格（内容、
+  离线 payload 绑定、组合 Trim/Native、独立包消费、P1 探针）仍成立，但不宣称 fork 测试
+  套件在冻结 tag 上全绿；修复只存在于 P1 分支（`0eebacd1`），tag 不重冻结。
+
+## 审查修订对照（G-1..G-7）
+
+| 项 | 处置 |
+| --- | --- |
+| G-1 冻结 tag 测试套件为红 | 结论修订为「已知红（仅测试基线版本串，产品包不受影响）」；新增「G0-1 补充」节记录复现/根因/影响面/修复归属（`0eebacd1`）/不重冻结裁定 |
+| G-2 memory.md modify/delete 冲突 | 分支已 rebase 到 master；提交不再改动 `memory.md`（rebase 冲突按 master 删除处置） |
+| G-3 ADR §1/§2 与 G0 不一致 | ADR §1 更新为已关闭（已知红修订）；§2 新增「G0 冻结制品」行，P0 候选制品明确标注为历史基线 |
+| G-4 nupkg 与 f3119749 的离线绑定未证明 | `verify-g0-evidence.py` 直接用 `zipfile` 打开三包，断言 nuspec `repository commit == f3119749` 且版本为 `7.1.0-crest.1` |
+| G-5 两份 UpstreamPgSmoke.cs 漂移风险 | 校验器新增一致性哈希断言（两份 sha256 相等且等于归档记录值 `1fa30a09…`） |
+| G-6 locked restore 晚于构建 | README 复跑节新增说明：该步骤仅校验锁文件一致性，不构成构建期锁定模式门禁 |
+| G-7 「7 个 run 同因」只列 5 个 | 备忘与 README/ADR 措辞统一为「已逐一核实 5 个 run，另有 2 个同类观察」 |

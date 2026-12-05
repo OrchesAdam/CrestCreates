@@ -1,5 +1,7 @@
 import hashlib
 import json
+import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 root = Path(__file__).resolve().parent
@@ -64,6 +66,25 @@ for line in (root / "packages" / "logs-g0-package-sha256.txt").read_text().split
 assert len(hashes) == 3, hashes
 for nupkg in sorted((root / "packages").glob("*.nupkg")):
     assert hashlib.sha256(nupkg.read_bytes()).hexdigest() == hashes[nupkg.name], nupkg.name
+
+# nupkg payload bound to the frozen commit (G-4)
+for nupkg in sorted((root / "packages").glob("*.nupkg")):
+    with zipfile.ZipFile(nupkg) as z:
+        (nuspec_name,) = [n for n in z.namelist() if n.endswith(".nuspec")]
+        nuspec = ET.fromstring(z.read(nuspec_name))
+    ns = nuspec.tag.split("}")[0].lstrip("{")
+    meta = nuspec.find(f"{{{ns}}}metadata")
+    repo = meta.find(f"{{{ns}}}repository")
+    assert repo is not None, nupkg.name
+    assert repo.get("commit") == "f311974924febc56ca31df6a29b11dfe6b6ab76b", nupkg.name
+    assert repo.get("url") == "https://github.com/OrchesAdam/PalORM.git", nupkg.name
+    assert meta.find(f"{{{ns}}}version").text == "7.1.0-crest.1", nupkg.name
+
+# two UpstreamPgSmoke.cs fixtures must be byte-identical (G-5)
+smoke = [root / "consumers" / d / "UpstreamPgSmoke.cs"
+         for d in ("composition-g0", "candidate-consumer-g0")]
+smoke_hashes = {hashlib.sha256(p.read_bytes()).hexdigest() for p in smoke}
+assert smoke_hashes == {"1fa30a096cff6c9cae6a7e7f6f2c1852f12838a7e7c8c9e0c955a431603b02d1"}, smoke_hashes
 
 # fork remote refs: frozen branch, annotated tag, untouched main
 remote = read("fork-g0-ls-remote.txt").splitlines()

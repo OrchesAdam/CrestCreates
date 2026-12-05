@@ -1,4 +1,4 @@
-# G0 冻结身份记录（2026-12-03）
+# G0 冻结身份记录（2026-12-03；G-1 修订 2026-12-05）
 
 fork:           OrchesAdam/PalORM（parent yuebo119/PalORM）
 upstream base:  6360a997b1a8e760eb1684453b8e686c40138697（yuebo119/PalORM main）
@@ -7,6 +7,21 @@ branch:         refs/heads/crest/freeze-7.1.0-crest.1 -> f3119749...
 tag:            refs/tags/crest/7.1.0-crest.1（annotated；tag 对象 217b03c22e62d3f862531a2999683b90d602d81a -> commit f3119749...）
 fork main:      6360a997...（未触碰；tag 用 crest/ 前缀，非 v*，不触发上游 release.yml）
 package version: 7.1.0-crest.1
+
+## 已知红（G-1 修订，2026-12-05）
+
+冻结 tag `crest/7.1.0-crest.1`（`f3119749`）自身测试套件为**已知红**：
+
+- `SnapshotTests.GeneratedSources_MatchCommittedSnapshots` 失败（2 用例 1 失败）：
+  22 个 `.snap` 的 `GeneratedCode` 版本行为 `7.1.0`，实际生成物为 `7.1.0-crest.1`。
+- 根因：冻结提交只含包身份补丁（Directory.Build.props/.targets + SourceGen targets 改名，
+  3 文件 +12/-2），未重录生成快照版本串；该红仅存在于测试基线断言。
+- 影响面：**仅测试基线版本串，产品包 payload 不受影响**——三包 nuspec `repository commit`
+  均为 `f3119749`（离线校验器直接 unzip 断言）。
+- 修复归属：fork P1 分支首提交 `0eebacd1`（22 个 .snap 版本行重录）；修复后 SnapshotTests
+  2/2、SourceGen 278/278（P1 证据 PR #204）。
+- 裁定：tag 不可变，不重冻结；G0 结论为「冻结 tag 测试套件已知红（仅测试基线版本串，
+  产品包不受影响）」，原「资格已闭合」表述撤回。
 
 ## 包哈希（本地 feed-g0）
 

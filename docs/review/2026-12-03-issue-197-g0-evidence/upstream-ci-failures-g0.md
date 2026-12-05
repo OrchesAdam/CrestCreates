@@ -5,9 +5,9 @@
 
 ## 1. Nightly Test Lanes — CI Health Check job
 
-- 证据：run 46911906888（2026-12-02）等 7 个近期 schedule run，每次唯一失败 job 均为 `CI Health Check`；
-  其余 8 个 lane 全部 success。采样：46911906888 / 46608670198 / 46329845903 / 46203473806 / 46093692404
-  （另 46139005365 等 Mutation 类 run 正常）。
+- 证据：已逐一核实 5 个近期 schedule run（46911906888 / 46608670198 / 46329845903 / 46203473806 / 46093692404，
+  2026-11-25 至 12-02 出现），每次唯一失败 job 均为 `CI Health Check`；其余 8 个 lane 全部 success。
+  另有 2 个同类观察未逐一展开（46139005365 等 Mutation 类 run 正常）。
 - 失败点（run 46911906888 日志）：
   `##[error]gh run list 失败（exit 4）：gh: To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable.`
   → `Process completed with exit code 2`。
