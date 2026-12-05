@@ -1,0 +1,15 @@
+  正在确定要还原的项目…
+  已还原 /tmp/crest-197-p0.cYM6Dr/crest-contracts-net11/src/Tooling/CrestCreates.CodeGenerator/CrestCreates.CodeGenerator.csproj (用时 5.63 秒)。
+  已还原 /tmp/crest-197-p0.cYM6Dr/crest-contracts-net11/src/Framework/Modularity/CrestCreates.Modularity/CrestCreates.Modularity.csproj (用时 9.52 秒)。
+  已还原 /tmp/crest-197-p0.cYM6Dr/crest-contracts-net11/src/Core/CrestCreates.Core.Abstractions/CrestCreates.Core.Abstractions.csproj (用时 9.52 秒)。
+  已还原 /tmp/crest-197-p0.cYM6Dr/crest-contracts-net11/src/Framework/Modules/CrestCreates.ModuleDiagnostics/CrestCreates.ModuleDiagnostics.csproj (用时 9.53 秒)。
+  CrestCreates.CodeGenerator -> /tmp/crest-197-p0.cYM6Dr/crest-contracts-net11/src/Tooling/CrestCreates.CodeGenerator/bin/Release/netstandard2.0/CrestCreates.CodeGenerator.dll
+  CrestCreates.Modularity -> /tmp/crest-197-p0.cYM6Dr/crest-contracts-net11/src/Framework/Modularity/CrestCreates.Modularity/bin/Release/net11.0/CrestCreates.Modularity.dll
+  CrestCreates.ModuleDiagnostics -> /tmp/crest-197-p0.cYM6Dr/crest-contracts-net11/src/Framework/Modules/CrestCreates.ModuleDiagnostics/bin/Release/net11.0/CrestCreates.ModuleDiagnostics.dll
+  CrestCreates.Core.Abstractions -> /tmp/crest-197-p0.cYM6Dr/crest-contracts-net11/src/Core/CrestCreates.Core.Abstractions/bin/Release/net11.0/CrestCreates.Core.Abstractions.dll
+
+已成功生成。
+    0 个警告
+    0 个错误
+
+已用时间 00:00:12.61

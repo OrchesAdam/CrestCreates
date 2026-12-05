@@ -1,0 +1,246 @@
+SQLite Benchmark Gate	UNKNOWN STEP	﻿2026-11-29T09:44:56.9125111Z Current runner version: '2.338.2'
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9144444Z ##[group]Runner Image Provisioner
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9145095Z Hosted Compute Agent
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9145498Z Version: 20261111.635
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9145958Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9146501Z Build Date: 2026-11-11T01:49:01Z
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9146999Z Worker ID: {cf7016da-8535-4c56-bf74-55cd7196bbf8}
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9147504Z Region: centralus
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9147888Z Cloud: Azure
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9148278Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9149178Z ##[group]Operating System
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9149602Z Ubuntu
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9149983Z 24.04.5
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9150342Z LTS
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9150701Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9151097Z ##[group]Runner Image
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9151550Z Image: ubuntu-24.04
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9152227Z Version: 20261122.23.1
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9153107Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261122.23/images/ubuntu/Ubuntu2404-Readme.md
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9154245Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261122.23
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9154914Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9155751Z ##[group]GITHUB_TOKEN Permissions
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9157368Z Contents: read
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9157805Z Metadata: read
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9158217Z Packages: read
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9158931Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9160488Z Secret source: Actions
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9161125Z Cache mode: write
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9161933Z Prepare workflow directory
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9405259Z Prepare all required actions
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:56.9443730Z Getting action download info
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.2167461Z Download action repository 'actions/checkout@v7' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.3467119Z Download action repository 'actions/setup-dotnet@v6' (SHA:0f4a354dd5547a28c70b7853dbd95d5b67886e73)
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.7617996Z Download action repository 'actions/upload-artifact@v7' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.9207107Z Complete job name: SQLite Benchmark Gate
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.9803828Z ##[group]Run actions/checkout@v7
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.9804486Z with:
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.9804853Z   repository: yuebo119/PalORM
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.9807474Z   token: ***
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.9807832Z   ssh-strict: true
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.9808215Z   ssh-user: git
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.9808638Z   persist-credentials: true
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.9809034Z   clean: true
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.9809606Z   sparse-checkout-cone-mode: true
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.9810170Z   fetch-depth: 1
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.9810575Z   fetch-tags: false
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.9810955Z   show-progress: true
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.9811315Z   lfs: false
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.9811790Z   submodules: false
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.9812204Z   set-safe-directory: true
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.9812658Z   allow-unsafe-pr-checkout: false
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:57.9813303Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2210197Z Syncing repository: yuebo119/PalORM
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2212199Z ##[group]Getting Git version info
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2213038Z Working directory is '/home/runner/work/PalORM/PalORM'
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2213981Z [command]/usr/bin/git version
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2298997Z git version 2.56.1
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2314684Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2322118Z Temporarily overriding HOME='/home/runner/work/_temp/2e103123-53b8-4e10-bf3a-ae0818f8b0cc' before making global git config changes
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2324266Z Adding repository directory to the temporary git global config as a safe directory
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2326031Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/PalORM/PalORM
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2365723Z Deleting the contents of '/home/runner/work/PalORM/PalORM'
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2368872Z ##[group]Determining repository object format
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2370586Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2372174Z ##[group]Initializing the repository
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2383337Z [command]/usr/bin/git init /home/runner/work/PalORM/PalORM
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2470183Z hint: Using 'master' as the name for the initial branch. This default branch name
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2471396Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2472684Z hint: to use in all of your new repositories, which will suppress this warning,
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2473390Z hint: call:
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2474051Z hint:
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2474763Z hint: 	git config --global init.defaultBranch <name>
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2475680Z hint:
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2476344Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2477246Z hint: 'development'. The just-created branch can be renamed via this command:
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2478285Z hint:
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2478883Z hint: 	git branch -m <name>
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2479512Z hint:
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2480223Z hint: Disable this message with "git config set advice.defaultBranchName false"
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2481187Z Initialized empty Git repository in /home/runner/work/PalORM/PalORM/.git/
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2485012Z [command]/usr/bin/git remote add origin https://github.com/yuebo119/PalORM
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2537270Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2539020Z ##[group]Disabling automatic garbage collection
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2540244Z [command]/usr/bin/git config --local gc.auto 0
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2575766Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2577232Z ##[group]Setting up auth
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2578454Z Removing SSH command configuration
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2579753Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2598103Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2894026Z Removing HTTP extra header
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2896397Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.2923810Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.3081894Z Removing includeIf entries pointing to credentials config files
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.3085764Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.3114140Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.3267090Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-31c58966-0b6c-43b5-81fb-8c93a30a5008.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.3295261Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/PalORM/PalORM/.git.path /home/runner/work/_temp/git-credentials-31c58966-0b6c-43b5-81fb-8c93a30a5008.config
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.3319848Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/PalORM/PalORM/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-31c58966-0b6c-43b5-81fb-8c93a30a5008.config
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.3358726Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-31c58966-0b6c-43b5-81fb-8c93a30a5008.config
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.3385137Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-31c58966-0b6c-43b5-81fb-8c93a30a5008.config
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.3409165Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.3410154Z ##[group]Fetching the repository
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:58.3414968Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +6360a997b1a8e760eb1684453b8e686c40138697:refs/remotes/origin/main
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.6186654Z From https://github.com/yuebo119/PalORM
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.6187990Z  * [new ref]         6360a997b1a8e760eb1684453b8e686c40138697 -> origin/main
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.6196460Z [command]/usr/bin/git branch --list --remote origin/main
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.6227174Z   origin/main
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.6233417Z [command]/usr/bin/git rev-parse refs/remotes/origin/main
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.6255485Z 6360a997b1a8e760eb1684453b8e686c40138697
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.6257482Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.6258246Z ##[group]Determining the checkout info
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.6258974Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.6262848Z [command]/usr/bin/git sparse-checkout disable
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.6319849Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.6347567Z ##[group]Checking out the ref
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.6351227Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.8526750Z Switched to a new branch 'main'
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.8527427Z branch 'main' set up to track 'origin/main'.
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.8542306Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.8583485Z [command]/usr/bin/git log -1 --format=%H
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.8606958Z 6360a997b1a8e760eb1684453b8e686c40138697
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.8798828Z ##[group]Run git clone --depth 1 "$BDN_FORK_URL" bench/BenchmarkDotNet
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.8799387Z ^[[36;1mgit clone --depth 1 "$BDN_FORK_URL" bench/BenchmarkDotNet^[[0m
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.8827860Z shell: /usr/bin/bash -e {0}
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.8828204Z env:
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.8828546Z   BDN_FORK_URL: https://github.com/dotnet/BenchmarkDotNet.git
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.8828903Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:44:59.8898933Z Cloning into 'bench/BenchmarkDotNet'...
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:00.6114990Z ##[group]Run cp -r bench/bdn-overlay/. bench/BenchmarkDotNet/
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:00.6115466Z ^[[36;1mcp -r bench/bdn-overlay/. bench/BenchmarkDotNet/^[[0m
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:00.6143563Z shell: /usr/bin/bash -e {0}
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:00.6143933Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:00.6269341Z ##[group]Run actions/setup-dotnet@v6
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:00.6269733Z with:
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:00.6269984Z   global-json-file: global.json
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:00.6270290Z   skip-lts-prepass: false
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:00.6270548Z   cache: false
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:00.6270774Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:00.7335016Z [command]/home/runner/work/_actions/actions/setup-dotnet/v6/externals/install-dotnet.sh --skip-non-versioned-files --runtime dotnet --channel LTS
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:01.0188037Z dotnet-install: .NET Core Runtime with version '10.0.15' is already installed.
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:01.0210380Z [command]/home/runner/work/_actions/actions/setup-dotnet/v6/externals/install-dotnet.sh --skip-non-versioned-files --version 11.0.100
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:01.2330373Z dotnet-install: .NET Core SDK with version '11.0.100' is already installed.
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:01.2433786Z ##[group]Run dotnet restore bench/PalORM.Benchmarks/PalORM.Benchmarks.csproj -p:WeaverVersionSuffix=-6
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:01.2434473Z ^[[36;1mdotnet restore bench/PalORM.Benchmarks/PalORM.Benchmarks.csproj -p:WeaverVersionSuffix=-6^[[0m
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:01.2435011Z ^[[36;1mdotnet restore tools/PalORM.PerfGate/PalORM.PerfGate.csproj^[[0m
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:01.2462382Z shell: /usr/bin/bash -e {0}
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:01.2462697Z env:
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:01.2462940Z   DOTNET_ROOT: /usr/share/dotnet
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:01.2463273Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:06.1546781Z   Determining projects to restore...
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:09.9975411Z   Restored /home/runner/work/PalORM/PalORM/src/PalORM.Core/PalORM.Core.csproj (in 1.71 sec).
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:10.0003681Z   Restored /home/runner/work/PalORM/PalORM/src/PalORM.PostgreSql/PalORM.PostgreSql.csproj (in 1.71 sec).
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:12.5211424Z   Restored /home/runner/work/PalORM/PalORM/src/PalORM.Sqlite/PalORM.Sqlite.csproj (in 3.19 sec).
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:12.5212902Z   Restored /home/runner/work/PalORM/PalORM/src/PalORM.MySql/PalORM.MySql.csproj (in 1.72 sec).
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:14.3722844Z   Restored /home/runner/work/PalORM/PalORM/src/PalORM.SourceGen/PalORM.SourceGen.csproj (in 4.14 sec).
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:15.3065394Z   Restored /home/runner/work/PalORM/PalORM/bench/BenchmarkDotNet/src/BenchmarkDotNet.Annotations/BenchmarkDotNet.Annotations.csproj (in 891 ms).
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:15.7859997Z   Restored /home/runner/work/PalORM/PalORM/bench/BenchmarkDotNet/src/BenchmarkDotNet.Weaver/BenchmarkDotNet.Weaver.csproj (in 3.02 sec).
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:15.9068316Z /home/runner/work/PalORM/PalORM/bench/PalORM.Benchmarks/PalORM.Benchmarks.csproj : warning NU1603: BenchmarkDotNet.Annotations depends on BenchmarkDotNet.Weaver (>= 0.1.0-dev) but BenchmarkDotNet.Weaver 0.1.0-dev was not found. BenchmarkDotNet.Weaver 0.16.0-develop-6 was resolved instead.
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:15.9071214Z /home/runner/work/PalORM/PalORM/bench/PalORM.Benchmarks/PalORM.Benchmarks.csproj : error NU1109: Detected package downgrade: Microsoft.Bcl.AsyncInterfaces from 11.0.0 to centrally defined 10.0.14. Update the centrally managed package version to a higher version. 
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:15.9073583Z /home/runner/work/PalORM/PalORM/bench/PalORM.Benchmarks/PalORM.Benchmarks.csproj : error NU1109:  PalORM.Benchmarks -> BenchmarkDotNet -> Microsoft.Bcl.AsyncInterfaces (>= 11.0.0) 
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:15.9075469Z /home/runner/work/PalORM/PalORM/bench/PalORM.Benchmarks/PalORM.Benchmarks.csproj : error NU1109:  PalORM.Benchmarks -> Microsoft.Bcl.AsyncInterfaces (>= 10.0.14)
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:15.9465804Z   Restored /home/runner/work/PalORM/PalORM/bench/BenchmarkDotNet/src/BenchmarkDotNet/BenchmarkDotNet.csproj (in 7.81 sec).
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:15.9466918Z   Failed to restore /home/runner/work/PalORM/PalORM/bench/PalORM.Benchmarks/PalORM.Benchmarks.csproj (in 3.14 sec).
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.1853417Z ##[error]Process completed with exit code 1.
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.1912234Z ##[group]Run {
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.1912663Z ^[[36;1m{^[[0m
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.1912925Z ^[[36;1m  echo "## Performance Results"^[[0m
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.1913216Z ^[[36;1m  echo ""^[[0m
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.1913452Z ^[[36;1m  echo '```'^[[0m
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.1913733Z ^[[36;1m  grep -E '^\|' benchmark-output.log | head -80^[[0m
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.1914094Z ^[[36;1m  echo '```'^[[0m
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.1914367Z ^[[36;1m} >> $GITHUB_STEP_SUMMARY^[[0m
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.1939943Z shell: /usr/bin/bash -e {0}
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.1940214Z env:
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.1940521Z   DOTNET_ROOT: /usr/share/dotnet
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.1940829Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.1995504Z grep: benchmark-output.log: No such file or directory
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.2076150Z ##[group]Run actions/upload-artifact@v7
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.2076518Z with:
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.2076761Z   name: benchmark-results
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.2077280Z   path: benchmark-output.log
+SQLite Benchmark Gate	UNKNOWN STEP	stability-output.log
+SQLite Benchmark Gate	UNKNOWN STEP	pool-output.log
+SQLite Benchmark Gate	UNKNOWN STEP	bench/results/benchmarks-*.json
+SQLite Benchmark Gate	UNKNOWN STEP	BenchmarkDotNet.Artifacts/
+SQLite Benchmark Gate	UNKNOWN STEP	
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.2077881Z   retention-days: 30
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.2078140Z   if-no-files-found: warn
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.2078407Z   compression-level: 6
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.2078674Z   overwrite: false
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.2078931Z   include-hidden-files: false
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.2079255Z   archive: true
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.2079516Z env:
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.2079753Z   DOTNET_ROOT: /usr/share/dotnet
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.2080029Z ##[endgroup]
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.4355659Z Multiple search paths detected. Calculating the least common ancestor of all paths
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.4357649Z The least common ancestor is /home/runner/work/PalORM/PalORM. This will be the root directory of the artifact
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.4358585Z With the provided path, there will be 360 files uploaded
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.4359281Z Artifact name is valid!
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.4359617Z Root directory input is valid!
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.7202302Z Uploading artifact: benchmark-results.zip
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:16.7244952Z Beginning upload of artifact content to blob storage
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.2811827Z Uploaded bytes 456057
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.3233580Z Finished uploading artifact content to blob storage!
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.3234473Z SHA256 digest of uploaded artifact is ecc44e5fd73fa92f95a611b0e02d4e2228b73e25355671b95446aeb24a567306
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.3235509Z Finalizing artifact upload
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.6974901Z Artifact benchmark-results successfully finalized. Artifact ID 15304824692
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.6975973Z Artifact benchmark-results has been successfully uploaded! Final size is 456057 bytes. Artifact ID is 15304824692
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.6977055Z Artifact download URL: https://github.com/yuebo119/PalORM/actions/runs/46248910736/artifacts/15304824692
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.7201921Z Post job cleanup.
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.7984455Z [command]/usr/bin/git version
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8033747Z git version 2.56.1
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8077436Z Temporarily overriding HOME='/home/runner/work/_temp/62e35f6c-a88e-441c-8050-3005f2a0e625' before making global git config changes
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8078720Z Adding repository directory to the temporary git global config as a safe directory
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8079852Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/PalORM/PalORM
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8095944Z Removing SSH command configuration
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8101965Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8138773Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8339865Z Removing HTTP extra header
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8345766Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8385087Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8684309Z Removing includeIf entries pointing to credentials config files
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8701258Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8753661Z includeif.gitdir:/home/runner/work/PalORM/PalORM/.git.path
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8755157Z includeif.gitdir:/home/runner/work/PalORM/PalORM/.git/worktrees/*.path
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8759342Z includeif.gitdir:/github/workspace/.git.path
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8760177Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8799223Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/PalORM/PalORM/.git.path
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8802469Z /home/runner/work/_temp/git-credentials-31c58966-0b6c-43b5-81fb-8c93a30a5008.config
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8805044Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/PalORM/PalORM/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-31c58966\-0b6c\-43b5\-81fb\-8c93a30a5008\.config
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8842871Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/PalORM/PalORM/.git/worktrees/*.path
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8876763Z /home/runner/work/_temp/git-credentials-31c58966-0b6c-43b5-81fb-8c93a30a5008.config
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8879754Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/PalORM/PalORM/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-31c58966\-0b6c\-43b5\-81fb\-8c93a30a5008\.config
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8922094Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8946694Z /github/runner_temp/git-credentials-31c58966-0b6c-43b5-81fb-8c93a30a5008.config
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.8956635Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-31c58966\-0b6c\-43b5\-81fb\-8c93a30a5008\.config
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.9015399Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.9036718Z /github/runner_temp/git-credentials-31c58966-0b6c-43b5-81fb-8c93a30a5008.config
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.9050748Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-31c58966\-0b6c\-43b5\-81fb\-8c93a30a5008\.config
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.9103996Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.9398426Z Removing credentials config '/home/runner/work/_temp/git-credentials-31c58966-0b6c-43b5-81fb-8c93a30a5008.config'
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.9563644Z Cleaning up orphan processes
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.9812849Z Terminate orphan process: pid (2339) (MSBuild)
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.9845998Z Terminate orphan process: pid (2365) (MSBuild)
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.9876673Z Terminate orphan process: pid (2366) (MSBuild)
+SQLite Benchmark Gate	UNKNOWN STEP	2026-11-29T09:45:17.9906996Z Terminate orphan process: pid (2367) (MSBuild)

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework Condition="'$(TargetFramework)' == ''">net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PalORMTargetDialects>postgresql</PalORMTargetDialects>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CrestCreates.PalORM.Core" Version="[7.1.0-crest.1]" />
+    <PackageReference Include="CrestCreates.PalORM.PostgreSql" Version="[7.1.0-crest.1]" />
+    <PackageReference Include="CrestCreates.PalORM.SourceGen" Version="[7.1.0-crest.1]" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
