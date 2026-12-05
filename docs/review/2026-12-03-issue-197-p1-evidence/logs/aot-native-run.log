@@ -1,4 +1,19 @@
+# run: aot-native-run
+# head: 9d192a74d3b7f532d9178cc52fa862829ddefd68
+# branch: crest/p1-managed-session
+# start: 2026-12-05T10:20:29+08:00
+# cmd: PALORM_PG_CONNECTION='Host=127.0.0.1;Port=38645;Username=postgres;Database=palorm;Pooling=false' artifacts/aot/postgresql-p1rev3/PalORM.AotTest.Pg（直接运行，stdio 全文重定向）
+env:npgsql=11.0.0.0
+projection:dto-materialization PASSED
+crud:insert-get-update-concurrency PASSED
+json:owned-round-trip PASSED
+bulk:insert-delete-soft-delete PASSED
+migration:source-gen-ddl-idempotent PASSED
+bulk:unnest-update-merge PASSED
+query:pessimistic-locks PASSED
 managed-session:borrow-guards-commit-rollback PASSED
+managed-session:backend-termination in-flight-exception=Npgsql.PostgresException
 managed-session:backend-termination-fail-closed PASSED
 PalORM AOT PG verification PASSED
 EXIT=0
+# end: 2026-12-05T10:20:30+08:00
