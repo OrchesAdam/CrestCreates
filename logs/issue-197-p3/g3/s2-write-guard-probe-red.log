@@ -1,0 +1,8 @@
+  Passed CrestCreates.IntegrationTests.PalOrm.PalOrmWriteGuardSeamProbeTests.Gap_probe_plain_delete_matches_by_primary_key_only [188 ms]
+  Passed CrestCreates.IntegrationTests.PalOrm.PalOrmWriteGuardSeamProbeTests.Registry_probe_reads_seeded_row_through_generated_registration [56 ms]
+  Passed CrestCreates.IntegrationTests.PalOrm.PalOrmWriteGuardSeamProbeTests.Gap_probe_plain_update_matches_by_primary_key_only [35 ms]
+
+Test Run Successful.
+Total tests: 3
+     Passed: 3
+ Total time: 1.2041 Seconds

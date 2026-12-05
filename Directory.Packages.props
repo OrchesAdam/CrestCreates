@@ -40,8 +40,9 @@
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
     <PackageVersion Include="Npgsql" Version="11.0.0" />
     <!-- PalORM fork 冻结包（Issue #197；本地 feed 见 third_party/palorm-feed/README.md） -->
-    <PackageVersion Include="CrestCreates.PalORM.Core" Version="7.1.0-crest.2" />
-    <PackageVersion Include="CrestCreates.PalORM.PostgreSql" Version="7.1.0-crest.2" />
+    <PackageVersion Include="CrestCreates.PalORM.Core" Version="7.1.0-crest.3" />
+    <PackageVersion Include="CrestCreates.PalORM.PostgreSql" Version="7.1.0-crest.3" />
+    <PackageVersion Include="CrestCreates.PalORM.SourceGen" Version="7.1.0-crest.3" />
     <PackageVersion Include="MySql.EntityFrameworkCore" Version="10.0.7" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Tasks" Version="$(RuntimePackageVersion)"/>
     <!-- ORM 提供程序 -->
