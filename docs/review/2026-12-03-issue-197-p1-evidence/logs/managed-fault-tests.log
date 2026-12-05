@@ -1,0 +1,29 @@
+# run: managed-fault-3
+# head: 9d192a74d3b7f532d9178cc52fa862829ddefd68
+# branch: crest/p1-managed-session
+# start: 2026-12-05T10:05:57+08:00
+# cmd: PALORM_PG_CONNECTION='Host=127.0.0.1;Port=38645;Username=postgres;Database=palorm;Pooling=false' PALORM_MYSQL_CONNECTION='Server=127.0.0.1;Port=3306;User=root;Database=palorm' dotnet run --project test/PalORM.Integration.Tests -c Debug --no-build -- --treenode-filter "/*/*/ManagedSessionPostgreSqlFaultTests/*"
+
+████████╗██╗   ██╗███╗   ██╗██╗████████╗
+╚══██╔══╝██║   ██║████╗  ██║██║╚══██╔══╝
+   ██║   ██║   ██║██╔██╗ ██║██║   ██║
+   ██║   ██║   ██║██║╚██╗██║██║   ██║
+   ██║   ╚██████╔╝██║ ╚████║██║   ██║
+   ╚═╝    ╚═════╝ ╚═╝  ╚═══╝╚═╝   ╚═╝
+
+   TUnit v1.87.12.0 | 64-bit | Fedora Linux 45 (Workstation Edition) | linux-x64 | .NET 11.0.0 | Microsoft Testing Platform v2.5.3
+
+   Engine Mode: SourceGenerated
+
+
+  生成的进程内文件项目:
+    - /home/orches/workspace/PalORM/test/PalORM.Integration.Tests/bin/Debug/net11.0/TestResults/PalORM.Integration.Tests-linux-net11.0-report.html
+
+测试运行摘要: 已通过! - /home/orches/workspace/PalORM/test/PalORM.Integration.Tests/bin/Debug/net11.0/PalORM.Integration.Tests.dll (net11.0|x64)
+  总计: 3
+  失败: 0
+  成功: 3
+  已跳过: 0
+  持续时间: 1s 679ms
+# end: 2026-12-05T10:06:00+08:00
+# exit: 0

@@ -1,0 +1,45 @@
+# crest.2 包身份复核（fork crest/p1-managed-session，2026-12-05T09:47:08+08:00）
+# head: 2f27f47f13746fb75b99b20f470d5c6c44b1694d
+# 期望哈希（CrestCreates third_party/palorm-feed/README.md，由 b711b198 原始打包记录）：
+Core       3ee99b47d8bf2413f948ce61f88c9553c432118b4d74256eaa1b7d41e91e34fb
+PostgreSql 16f78d1d2f586116b2bf85979cf19af2cfea322914344a463cfc5a68e0e4dd37
+SourceGen  a569e3767a9f488f719bc6a51eb8148a84cfeff118f4771d8ebd0aa18d997413
+
+## 1) 源码面：b711b198..HEAD 对 src/ 零改动
+   (empty above = src/ untouched)
+
+## 2) HEAD=b711b198 工作树重打 7.1.0-crest.2（tests/docs 未提交改动在场）
+   包内条目逐一与 vendored feed 比对：
+   Core: payload-identical (8/8 entries)
+   PostgreSql: payload-identical (8/8 entries)
+   SourceGen: payload-identical (8/8 entries)
+   外壳哈希（本次重打，zip 时间戳不同故与上表外壳哈希不同）：
+   0d8e95596859d85ad4cce8434c2275c2ca6a763ddcb55e0fc496f82dbbefe7c8  /tmp/palorm-pack-verify-crest2/CrestCreates.PalORM.Core.7.1.0-crest.2.nupkg
+   e0b28303b1ef1ba8a100eb01785e7a903a593b86ad33de494a0c0045fa29f1dc  /tmp/palorm-pack-verify-crest2/CrestCreates.PalORM.PostgreSql.7.1.0-crest.2.nupkg
+   0d5eb3fd2c1930348871bb6fcb46f5f2399d6306f62acb240ff63eb43928aaad  /tmp/palorm-pack-verify-crest2/CrestCreates.PalORM.SourceGen.7.1.0-crest.2.nupkg
+
+## 3) 干净 head=2f27f47f 重打 crest.2：仅提交号嵌入面差异
+   Core 差异条目：
+        482ec43e50f3bc23344b6cc627f159ae2f642f2ffc56d648d3e059026d37142e
+        5f9f4831246b108496528ded71d66701f8a143daba09f4b6ea83198caf8e056e
+        62628be8f08c99a7b4452a331af52976ccbadfff3e87f28b51eb9383fd972094
+        c019a45fa1deddeee8ed345d9ad61c1d011586751514fbd14765c0806bb763a6
+   PostgreSql 差异条目：
+        4855dfbb5ab7353e7df6be5655f876042ded93ff51575c7bd3b48bf7fcd4200b
+        5031e28d71eba1ace3097dd74db65ba11395ddfa1e41ab056ee609046f0fc849
+        b18b56814a26819b2ee790cc9c65a6e17965e6c38b2c02c636923e7a58efea79
+        bd06894352c459ec4caf40ce9087fa21bf5a199635819e5df8604030250ebb61
+   SourceGen 差异条目：
+        11d550726a2cb538021bd893661d53fbffc0f0eb1eaf288c560f719dbd613f12
+        2b91b4efeda584e4e36591a41c195d2b96726956825fc1071a0c4beea793f19a
+        d7674ea2f17f166a16fec65c7ef8f20a94d78f7bb362a52dad16a7c34800bbe4
+        e8a1c98f5a2696b75289d731a7742759275fac41e05efb5cc503c8515eb9d4e5
+   差异原因（Core 包）：
+     nuspec repository commit: vendored=b711b19801600658fdcd3d71041e3b2409467c9e  repacked=2f27f47f13746fb75b99b20f470d5c6c44b1694d
+     DLL InformationalVersion: vendored=7.1.0-crest.2+b711b19801600658fdcd3d71041e3b2409467c9e  repacked=7.1.0-crest.2+2f27f47f13746fb75b99b20f470d5c6c44b1694d
+
+## 结论
+   - b711b198 + 本轮 tests/docs 改动重打：三包 payload 与 feed 逐字节一致（三包各 8/8 条目，共 24/24）
+   - 新 head 重打：src/ 零改动；包差异仅 nuspec repository commit 与 DLL
+     AssemblyInformationalVersion 内嵌提交号（及由其派生的确定性校验面）
+   - feed 中 crest.2 哈希仍是 b711b198 制品标识；PR #1 head 前进不改变产品代码

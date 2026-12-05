@@ -1,0 +1,15 @@
+[0;32mPASS D4 无过期当前计数陈述[0m
+[0;32mPASS D10 [Test] 计数声明一致（3 个声明文件 + sourceMarkers 地板 = 实测 1732；2 个指针文件未写死数字）[0m
+[0;32mPASS D11 生成物工具版本与 OTel 版本 = 包版本（7.1.0-crest.1）[0m
+[0;32mPASS D12 文档表格声明的 41 个调用式 API 均在源码中存在[0m
+[0;32mWARN D12b 源码公开方法未进文档表格 156 个（不阻断，登记待补）：AddInterceptor AnyAsync Append AttachManaged AvgAsync BeginTransactionAsync BulkDeleteAsync BulkInsertAsync BulkInsertReturningAsync BulkMergeAsync BulkUpdateAsync BulkUpdateBatchAsync ...[0m
+[0;32mPASS D12c 文档签名参数个数与源码重载一致[0m
+[0;32mPASS D13 门禁级别三方对账一致（33 处 G 项声明与 gate-check 判定方式对齐）[0m
+[0;33mSKIP D14 .ai/test/prompt.md 缺失（CI 无 .ai 知识层），T 级对账不适用[0m
+[0;32mPASS D15 站内锚点全部可达（2 个）[0m
+[0;32mPASS D16 README 性能表二与 docs/README性能表模板.md 逐值一致（168 个倍数）[0m
+[0;32mPASS D16b README 胜场与 crossbench 批次实测一致（16 组 / 87 格，crossbench-20261122-214255.json）[0m
+[0;32mPASS D16c README 调用形态表与 PerfHub 完整批一致（54 个数值，history-20261122-213611.json）[0m
+[0;32mPASS D17 诊断计数声明一致（47 = 44 分析器 + 3 生成器）[0m
+
+通过: 11  失败: 0  跳过: 1

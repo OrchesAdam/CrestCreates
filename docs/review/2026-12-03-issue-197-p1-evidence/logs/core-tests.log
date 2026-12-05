@@ -1,0 +1,31 @@
+# run: core-full
+# head: 9d192a74d3b7f532d9178cc52fa862829ddefd68
+# branch: crest/p1-managed-session
+# start: 2026-12-05T10:03:20+08:00
+# cmd: dotnet run --project test/PalORM.Core.Tests -c Debug
+
+████████╗██╗   ██╗███╗   ██╗██╗████████╗
+╚══██╔══╝██║   ██║████╗  ██║██║╚══██╔══╝
+   ██║   ██║   ██║██╔██╗ ██║██║   ██║
+   ██║   ██║   ██║██║╚██╗██║██║   ██║
+   ██║   ╚██████╔╝██║ ╚████║██║   ██║
+   ╚═╝    ╚═════╝ ╚═╝  ╚═══╝╚═╝   ╚═╝
+
+   TUnit v1.87.12.0 | 64-bit | Fedora Linux 45 (Workstation Edition) | linux-x64 | .NET 11.0.0 | Microsoft Testing Platform v2.5.3
+
+   Engine Mode: SourceGenerated
+
+正在运行... 761 个已完成， 0 个失败 | 活动: BulkUpdate_ArrayForm_MultiBatchWithShortLastBatch_UpdatesEveryRow
+正在运行... 767 个已完成， 0 个失败 | 活动: BulkMerge_ArrayForm_MultiBatchWithShortLastBatch
+
+  生成的进程内文件项目:
+    - /home/orches/workspace/PalORM/test/PalORM.Core.Tests/bin/Debug/net11.0/TestResults/PalORM.Core.Tests-linux-net11.0-report.html
+
+测试运行摘要: 已通过! - /home/orches/workspace/PalORM/test/PalORM.Core.Tests/bin/Debug/net11.0/PalORM.Core.Tests.dll (net11.0|x64)
+  总计: 825
+  失败: 0
+  成功: 825
+  已跳过: 0
+  持续时间: 1m 23s 077ms
+# end: 2026-12-05T10:05:09+08:00
+# exit: 0

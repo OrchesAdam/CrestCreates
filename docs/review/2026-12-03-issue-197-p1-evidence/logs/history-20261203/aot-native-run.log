@@ -1,0 +1,4 @@
+managed-session:borrow-guards-commit-rollback PASSED
+managed-session:backend-termination-fail-closed PASSED
+PalORM AOT PG verification PASSED
+EXIT=0
