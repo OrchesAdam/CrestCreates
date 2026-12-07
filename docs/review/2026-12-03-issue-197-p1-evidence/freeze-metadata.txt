@@ -32,6 +32,12 @@ CrestCreates third_party/palorm-feed 的 CrestCreates.PalORM.* 7.1.0-crest.2 由
 仅 nuspec repository commit 与 DLL AssemblyInformationalVersion 内嵌提交号不同）。
 后续提交仅测试/文档/地板：未重打包、未改版本、未新建 tag。G0 冻结基线 f3119749（crest.1）不变。
 
+打包命令（fork clone @ b711b198；目录默认版本仍为 crest.1，`-p:Version` 覆盖为 crest.2）：
+dotnet pack src/PalORM.Core -c Release -o <feed> -p:Version=7.1.0-crest.2
+dotnet pack src/PalORM.PostgreSql -c Release -o <feed> -p:Version=7.1.0-crest.2
+dotnet pack src/PalORM.SourceGen -c Release -o <feed> -p:Version=7.1.0-crest.2
+哈希清单与打包命令另见 third_party/palorm-feed/README.md（crest.2 段），校验器交叉核对。
+
 ## 工具链与环境
 SDK               11.0.100（~/.dotnet）
 global.json 原文：

@@ -30,7 +30,7 @@ P1 契约（spec §3.2）五项：①借入（绑定调用方连接 + 已开启�
 | 地板与计数 | `assert-test-counts`：Integration passed=**743** / externalDatabase=**267**；Core passed=**825**；SourceGen passed=**278**；族门禁全过（>= 语义）；`sourceMarkers=1735` 与三处文档声明同步（D10） | [地板-Integration](logs/floor-assert-integration.log) · [地板-Core/SourceGen](logs/floor-assert-core-sourcegen.log) |
 | 文档与计数一致性 | `doc-consistency-check` 通过 **11** / 失败 **0** / 跳过 1（D14 `.ai` 缺失跳过）；D10 实测 1735 | [一致性检查](logs/doc-consistency-check.log) |
 | 原生 publish/link/run | AotTest.Pg **10 场景逐项 PASSED**（stdio 全文归档）+ 驱动版本 `env:npgsql=11.0.0.0` + 终止后在途异常实际类型 `Npgsql.PostgresException` + 总 sentinel + **EXIT=0**；ELF pie x86-64（BuildID `15c5f145…`） | [发布](logs/aot-publish.log) · [原生运行](logs/aot-native-run.log) · [ELF](logs/aot-native-file.log) |
-| 包身份复核 | vendored `7.1.0-crest.2` 三包 payload 与 `b711b198` 工作树重打逐字节一致（各 8/8 条目）；新 head 重打仅 nuspec `repository commit` 与 DLL `AssemblyInformationalVersion` 内嵌提交号不同（复核于 `2f27f47f`；`9d192a74` 仅 docs/json，无影响） | [pack 复核日志](logs/pack-identity-recheck.log) |
+| 包身份复核 | vendored `7.1.0-crest.2` 三包 payload 与 `b711b198` 工作树重打逐字节一致（各 8/8 条目）；新 head 重打仅 nuspec `repository commit` 与 DLL `AssemblyInformationalVersion` 内嵌提交号不同（复核于 `2f27f47f`；`9d192a74` 仅 docs/json，无影响）。校验器交叉读取 `third_party/palorm-feed/README.md` 的 crest.2 哈希与打包命令（`-p:Version=7.1.0-crest.2`，见 [freeze-metadata](freeze-metadata.txt)） | [pack 复核日志](logs/pack-identity-recheck.log) |
 
 P1 提交（fork `crest/p1-managed-session`，基线 `f3119749`）：
 
@@ -122,8 +122,8 @@ PostgreSQL 16.16（`cc-197-pg`，38645）与 MySQL（`cc-197-mysql`，3306）。
 4. 地板：`dotnet run scripts/assert-test-counts.cs <project> <report.json>`（精确 passed）
    与 `--families`（>= 语义）；文档：`dotnet run scripts/doc-consistency-check.cs`。
 
-注：`--no-build` 运行的测试二进制构建自 `2f27f47f`；`9d192a74` 仅 docs/json 地板改动，
-`src/` 与 `test/` 代码与 `2f27f47f` 相同。
+注：r2–r4 的 `--no-build` 测试二进制由 r1 在 `9d192a74` 上构建；`9d192a74` 与 `2f27f47f`
+的 `src/`、`test/` 代码等同（差异仅 docs/json 地板与声明口径）。
 
 ## 审查修订对照（E-1..E-8）
 
@@ -135,7 +135,7 @@ PostgreSQL 16.16（`cc-197-pg`，38645）与 MySQL（`cc-197-mysql`，3306）。
 | E-4 基线快照红未披露 | 证据表新增「冻结基线 SourceGen 277/278（红）→ `0eebacd1` 修复 → 278/278」一行，并链接 #203 的「已知红」冻结结论修订 |
 | E-5 校验器断言过宽 | `verify-p1-evidence.py` 改为精确行匹配：`passed=743 skipped=0 externalDb=267`、`passed=825`、`passed=278`、`通过: 11  失败: 0  跳过: 1`、D10 实测 1735 |
 | E-6 rollForward 误写 | freeze-metadata 更正为 `"disable"` 并附 `global.json` 原文 |
-| E-7 强制要求红日志 | 校验改为「红存在 + 绿存在 + 归因文本核对」（r1/r3 红、r2/r4 绿），不再要求任一特定日志必须含失败 |
+| E-7 强制要求红日志 | 校验改为精确断言「2 红 r1/r3（各失败 1，soak）+ 2 绿 r2/r4」并与 README「2 红 2 绿」口径一致；红运行均核对 soak 用例名与非零退出 |
 | E-8 原生日志无场景枚举 | 原生程序逐项打印 PASSED（10 场景），`aot-native-run.log` 归档 stdio 全文（含驱动版本、在途异常实际类型、EXIT=0） |
 
 ## 诚实边界

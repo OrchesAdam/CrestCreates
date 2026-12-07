@@ -87,6 +87,10 @@ def check_freeze() -> None:
     )
     expect("7.1.0-crest.2" in text, "freeze-metadata 缺少包身份 7.1.0-crest.2")
     expect(
+        "-p:Version=7.1.0-crest.2" in text,
+        "freeze-metadata 缺少 crest.2 打包命令（-p:Version 覆盖）",
+    )
+    expect(
         '"rollForward": "disable"' in text,
         "freeze-metadata rollForward 未记为 disable（E-6）",
     )
@@ -121,10 +125,13 @@ def check_integration_runs() -> None:
         results[name] = (total, failed, found.get("exit", ""))
     reds = [n for n, (_, f, _) in results.items() if f > 0]
     greens = [n for n, (_, f, _) in results.items() if f == 0]
-    expect(len(reds) >= 1, "集成运行缺失红日志（E-7 需红存在）")
-    expect(len(greens) >= 1, "集成运行缺失绿日志（E-7 需绿存在）")
+    expect(set(reds) == {"integration-r1.log", "integration-r3.log"},
+           f"红运行应为 r1/r3，实际 {sorted(reds)}（E-7 精确 2 红）")
+    expect(set(greens) == {"integration-r2.log", "integration-r4.log"},
+           f"绿运行应为 r2/r4，实际 {sorted(greens)}（E-7 精确 2 绿）")
     for name in reds:
         text = read_log(name)
+        expect(results[name][1] == 1, f"{name} 红运行失败数 {results[name][1]}，期望 1（742/743）")
         expect(
             "Soak_ThreeConsecutiveRounds_ZeroInvariantViolations" in text,
             f"{name} 红运行未见 soak 用例名（非既有抖动）",
@@ -133,11 +140,7 @@ def check_integration_runs() -> None:
     for name in greens:
         expect(results[name][2] == "0", f"{name} 绿运行退出码应为 0")
     print(
-        "PASS integration 代表性运行 4 次（元数据完整；红="
-        + ",".join(reds)
-        + "；绿="
-        + ",".join(greens)
-        + "）"
+        "PASS integration 代表性运行 4 次（精确 2 红 r1/r3 + 2 绿 r2/r4；红均 soak 且失败数 1）"
     )
 
 
@@ -248,15 +251,25 @@ def check_pack_identity() -> None:
             f"{package}: payload-identical (8/8 entries)" in text,
             f"pack 复核日志缺少 {package} 8/8 条目一致结论",
         )
+    feed = read_any(
+        HERE.parents[2] / "third_party" / "palorm-feed" / "README.md",
+        "third_party/palorm-feed/README.md",
+    )
+    expect(
+        re.search(r"^\| `CrestCreates\.PalORM\.Core` \| 7\.1\.0-crest\.2 \|", feed, re.MULTILINE)
+        is not None,
+        "feed README 缺少 crest.2 Core 行（交叉核对）",
+    )
     for sha in (
         "3ee99b47d8bf2413f948ce61f88c9553c432118b4d74256eaa1b7d41e91e34fb",
         "16f78d1d2f586116b2bf85979cf19af2cfea322914344a463cfc5a68e0e4dd37",
         "a569e3767a9f488f719bc6a51eb8148a84cfeff118f4771d8ebd0aa18d997413",
     ):
         expect(sha in text, f"pack 复核日志缺少 vendored 哈希 {sha[:8]}…")
+        expect(sha in feed, f"feed README 缺少哈希 {sha[:8]}…（交叉核对）")
     expect("三包各 8/8 条目" in text, "pack 复核日志缺少 24/24 结论")
     expect("InformationalVersion" in text, "pack 复核日志缺少提交号嵌入面差异说明")
-    print("PASS pack 身份复核（payload 24/24 一致；差异仅提交号嵌入面）")
+    print("PASS pack 身份复核（payload 24/24 一致；feed README 哈希交叉一致；差异仅提交号嵌入面）")
 
 
 def check_readme_disclosures() -> None:
