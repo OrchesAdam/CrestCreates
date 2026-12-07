@@ -1,0 +1,15 @@
+# run: aot-publish
+# head: 9d192a74d3b7f532d9178cc52fa862829ddefd68
+# branch: crest/p1-managed-session
+# start: 2026-12-05T10:20:10+08:00
+# cmd: dotnet publish test/PalORM.AotTest.Pg -c Release -r linux-x64 --self-contained true -p:PublishAot=true -p:PublishTrimmed=true -p:JsonSerializerIsReflectionEnabledByDefault=false -o artifacts/aot/postgresql-p1rev3（完整重链接：ILC 缓存移出后）
+  正在确定要还原的项目…
+  所有项目均是最新的，无法还原。
+  PalORM.Core -> /home/orches/workspace/PalORM/src/PalORM.Core/bin/Release/net11.0/PalORM.Core.dll
+  PalORM.PostgreSql -> /home/orches/workspace/PalORM/src/PalORM.PostgreSql/bin/Release/net11.0/PalORM.PostgreSql.dll
+  PalORM.SourceGen -> /home/orches/workspace/PalORM/src/PalORM.SourceGen/bin/Release/netstandard2.0/PalORM.SourceGen.dll
+  PalORM.AotTest.Pg -> /home/orches/workspace/PalORM/test/PalORM.AotTest.Pg/bin/Release/net11.0/linux-x64/PalORM.AotTest.Pg.dll
+  Generating native code
+  PalORM.AotTest.Pg -> /home/orches/workspace/PalORM/artifacts/aot/postgresql-p1rev3/
+# end: 2026-12-05T10:20:25+08:00
+# exit: 0

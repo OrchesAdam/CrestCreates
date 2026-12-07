@@ -1,0 +1,29 @@
+# run: sourcegen-full
+# head: 9d192a74d3b7f532d9178cc52fa862829ddefd68
+# branch: crest/p1-managed-session
+# start: 2026-12-05T10:05:11+08:00
+# cmd: dotnet run --project test/PalORM.SourceGen.Tests -c Debug
+
+████████╗██╗   ██╗███╗   ██╗██╗████████╗
+╚══██╔══╝██║   ██║████╗  ██║██║╚══██╔══╝
+   ██║   ██║   ██║██╔██╗ ██║██║   ██║
+   ██║   ██║   ██║██║╚██╗██║██║   ██║
+   ██║   ╚██████╔╝██║ ╚████║██║   ██║
+   ╚═╝    ╚═════╝ ╚═╝  ╚═══╝╚═╝   ╚═╝
+
+   TUnit v1.87.12.0 | 64-bit | Fedora Linux 45 (Workstation Edition) | linux-x64 | .NET 11.0.0 | Microsoft Testing Platform v2.5.3
+
+   Engine Mode: SourceGenerated
+
+
+  生成的进程内文件项目:
+    - /home/orches/workspace/PalORM/test/PalORM.SourceGen.Tests/bin/Debug/net11.0/TestResults/PalORM.SourceGen.Tests-linux-net11.0-report.html
+
+测试运行摘要: 已通过! - /home/orches/workspace/PalORM/test/PalORM.SourceGen.Tests/bin/Debug/net11.0/PalORM.SourceGen.Tests.dll (net11.0|x64)
+  总计: 278
+  失败: 0
+  成功: 278
+  已跳过: 0
+  持续时间: 30s 411ms
+# end: 2026-12-05T10:05:47+08:00
+# exit: 0

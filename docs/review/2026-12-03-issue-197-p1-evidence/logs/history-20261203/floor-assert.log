@@ -1,0 +1,10 @@
+== Integration 精确 ==
+PalORM.Integration.Tests: passed=741 skipped=0 externalDb=265
+== Integration families ==
+PalORM.Integration.Tests 族 concurrency: 70（地板 29）
+PalORM.Integration.Tests 族 dialect: 136（地板 132）
+PalORM.Integration.Tests 族 faultInjection: 36（地板 29）
+== Core 精确 ==
+PalORM.Core.Tests: passed=824 skipped=0
+== SourceGen 精确 ==
+PalORM.SourceGen.Tests: passed=278 skipped=0

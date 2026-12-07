@@ -1,0 +1,8 @@
+# run: floor-assert-core-sourcegen
+# head: 9d192a74d3b7f532d9178cc52fa862829ddefd68
+# start: 2026-12-05T10:11:11+08:00
+# cmd: dotnet run scripts/assert-test-counts.cs PalORM.Core.Tests <core report>
+PalORM.Core.Tests: passed=825 skipped=0
+# cmd: dotnet run scripts/assert-test-counts.cs PalORM.SourceGen.Tests <sourcegen report>
+PalORM.SourceGen.Tests: passed=278 skipped=0
+# exit: 0 / 0

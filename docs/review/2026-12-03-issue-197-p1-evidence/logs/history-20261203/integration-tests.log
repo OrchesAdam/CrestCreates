@@ -1,0 +1,31 @@
+
+████████╗██╗   ██╗███╗   ██╗██╗████████╗
+╚══██╔══╝██║   ██║████╗  ██║██║╚══██╔══╝
+   ██║   ██║   ██║██╔██╗ ██║██║   ██║
+   ██║   ██║   ██║██║╚██╗██║██║   ██║
+   ██║   ╚██████╔╝██║ ╚████║██║   ██║
+   ╚═╝    ╚═════╝ ╚═╝  ╚═══╝╚═╝   ╚═╝
+
+   TUnit v1.87.12.0 | 64-bit | Fedora Linux 45 (Workstation Edition) | linux-x64 | .NET 11.0.0 | Microsoft Testing Platform v2.5.3
+
+   Engine Mode: SourceGenerated
+
+失败 Soak_ThreeConsecutiveRounds_ZeroInvariantViolations (1s 262ms)
+  TUnit.Engine.Exceptions.TestFailedException: [Test Failure] AssertionException: Expected to be empty
+  but received "[第 2 轮] 归还后 IdleCount=3，期望容量上界 4
+  [第 3 轮] 归还后 IdleCount=3，期望容量上界 4"
+  
+  at Assert.That(string.Join("\n", violations.Take(10))).IsEmpty()
+    在 PalORM.Integration.Tests.Conformance.ConcurrencySoakTests.Soak_ThreeConsecutiveRounds_ZeroInvariantViolations() 位于 /home/orches/workspace/PalORM/test/PalORM.Integration.Tests/Conformance/ConcurrencySoakTests.cs:63
+       --- TUnit internals omitted (run with --detailed-stacktrace for full trace) ---
+正在运行... 608 个已完成， 1 个失败 | 活动: MySql_GetByKeyMany_MultiBatch_CrossesParameterLimit
+
+  生成的进程内文件项目:
+    - /home/orches/workspace/PalORM/test/PalORM.Integration.Tests/bin/Debug/net11.0/TestResults/PalORM.Integration.Tests-linux-net11.0-report.html
+
+测试运行摘要: 失败! - /home/orches/workspace/PalORM/test/PalORM.Integration.Tests/bin/Debug/net11.0/PalORM.Integration.Tests.dll (net11.0|x64)
+  总计: 741
+  失败: 1
+  成功: 740
+  已跳过: 0
+  持续时间: 2m 25s 139ms

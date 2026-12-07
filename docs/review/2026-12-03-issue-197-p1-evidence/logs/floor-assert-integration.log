@@ -1,0 +1,12 @@
+# run: floor-assert-integration
+# head: 9d192a74d3b7f532d9178cc52fa862829ddefd68
+# start: 2026-12-05T10:11:06+08:00
+# report: integration-r2.tunit-report.json（对应 integration-r2.log，总计 743 成功 743）
+# cmd: dotnet run scripts/assert-test-counts.cs PalORM.Integration.Tests <report>
+PalORM.Integration.Tests: passed=743 skipped=0 externalDb=267
+# exit: 0
+# families-cmd: dotnet run scripts/assert-test-counts.cs --families PalORM.Integration.Tests <report>
+PalORM.Integration.Tests 族 concurrency: 70（地板 29）
+PalORM.Integration.Tests 族 dialect: 136（地板 132）
+PalORM.Integration.Tests 族 faultInjection: 36（地板 29）
+# families-exit: 0
