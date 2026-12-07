@@ -148,6 +148,14 @@ public sealed class PalOrmGeneratedCrudNativePipelineTests
 
         File.Exists(Path.Combine(fixture.OutputDirectory, "CrestCreates.GeneratedCrud.PalOrmFixture.dll"))
             .Should().BeFalse("the entry assembly must not remain a managed IL assembly");
+
+        // The entry checks above cannot distinguish NativeAOT from a single-file self-contained IL
+        // publish; the CoreCLR host libraries must be absent for the runtime itself to be native.
+        foreach (var hostLibrary in new[] { "libcoreclr.so", "libhostfxr.so", "libhostpolicy.so" })
+        {
+            File.Exists(Path.Combine(fixture.OutputDirectory, hostLibrary)).Should().BeFalse(
+                $"a native AOT publish must not ship the CoreCLR host library '{hostLibrary}'");
+        }
     }
 
     private static async Task<ProcessOutcome> RunGateAsync(string executable, string? mutation)
@@ -155,6 +163,9 @@ public sealed class PalOrmGeneratedCrudNativePipelineTests
         var environment = new Dictionary<string, string>
         {
             ["CREST_PALORM_TEST_PG_CONNECTION"] = Postgres.Value,
+            // The child inherits the caller's environment: clear a pre-set mutation knob so an
+            // ambient variable cannot silently turn the green run into the negative control.
+            [PalOrmNativeGate.MutationVariable] = string.Empty,
         };
         if (mutation is not null)
         {

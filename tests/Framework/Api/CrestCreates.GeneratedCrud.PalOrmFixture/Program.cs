@@ -28,7 +28,8 @@ using SecondFeatureActivation = CrestCreates.Generated.CrestCreates_GeneratedCru
 // #197 P4 S7 host: the real Web Host over the two generated PalORM Features, backed by PostgreSQL 16.
 // Every CRUD wire contract member comes from the Features' toolchain output; this Program only
 // composes the framework runtime, the fixture DI seams and the PalORM unit of work. The Features are
-// woven (Rougamo.Fody), so the generated [UnitOfWorkMo] write methods own their transactions.
+// woven (Rougamo.Fody), so the generated [UnitOfWorkMo] methods — writes and PalORM reads — own
+// their transactions.
 
 var builder = WebApplication.CreateBuilder(args);
 

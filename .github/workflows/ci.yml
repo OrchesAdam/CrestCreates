@@ -299,6 +299,7 @@ jobs:
         run: dotnet test tests/Framework/Api/CrestCreates.GeneratedCrud.AotFixture.Tests --no-build --filter "Category=NativeAotGate"
 
       - name: Test — GeneratedCrud PalORM native gate (NativeAOT publish/link/run)
+        timeout-minutes: 45
         run: dotnet test tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture.Tests --no-build --filter "Category=NativeAotGate"
 
       - name: Test — Ticket formal HTTP projection native gate (NativeAOT publish/link/run)

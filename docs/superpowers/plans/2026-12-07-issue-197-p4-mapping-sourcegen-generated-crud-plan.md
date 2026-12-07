@@ -381,3 +381,23 @@ JIT 集成（`CREST_PALORM_TEST_PG_CONNECTION`）与 PalORM native 门禁（nati
   - 保留项（有意）：analyzer 包维持 `SuppressDependenciesWhenPacking=true`（离线
     feed 消费者需要无外部依赖图）；`git rm --cached` 未删除磁盘日志，不触发
     AGENTS.md 的 99_RecycleBin 规则（该规则约束磁盘删除）。
+
+- **S12 第二轮复核整改（PR #208 round 2，2026-12-07）**：
+  - N1（必须修）读写 UoW 口径统一：PalORM 分支生成的 `GetByIdAsync`/`GetListAsync`
+    补 `[UnitOfWorkMo]`（事务帧，与写方法一致），EF 分支/golden 不动；文档 §6.3 改为
+    “读写都带帧”，并登记非事务性环境作用域会因 `IsTransactional` 不匹配被拒；
+    JIT 覆盖新增 `Generated_palorm_reads_open_their_own_unit_of_work`（无环境作用域
+    直读，模拟 HTTP GET）；native gate 的 `get-by-id` 场景改为不带手动读作用域；
+    发射器单测断言两个读方法前一行必须是 `[UnitOfWorkMo]`。
+  - N2：唯一版本 nonce 改为 `Guid` 8 hex；`JsonContracts.Build` 打包改 `-o` 临时
+    feed（不再落 `bin/Debug`）；`DisposeAsync` 精确删除本 run 版本在全局包缓存的
+    `crestcreates.jsoncontracts.build` / `crestcreates.codegenerator` 目录。
+  - N3：init-only 拒绝的注释与 PR 表述收窄为“过滤/排序映射列”。
+  - N4：双源校验 XML 注释登记边界（仅实体类型上的直接 `[Entity]`；继承与
+    `[GenerateRepository]` 不参与），文档 §6 同步。
+  - N5：native 产物断言新增 `libcoreclr.so`/`libhostfxr.so`/`libhostpolicy.so` 缺失检查。
+  - N6：`CrestCreates.PalORM.SourceGen` 版本单独读取，与 Core 不一致即抛错（防未来分版
+    时静默失真）。
+  - N7：§4 “CRUD NativeAOT 门禁是内存 fixture”旧表述改为 EF/PalORM 两种形态。
+  - N8：native 门禁绿跑显式清空 `CREST_PALORM_GATE_MUTATION`（子进程继承环境）。
+  - CI：PalORM native 步骤加 `timeout-minutes: 45`。

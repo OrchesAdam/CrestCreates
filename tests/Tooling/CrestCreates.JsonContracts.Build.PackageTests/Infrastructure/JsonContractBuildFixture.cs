@@ -38,8 +38,16 @@ public sealed class JsonContractBuildFixture : IAsyncLifetime
     public async Task InitializeAsync()
     {
         RepositoryRoot = FindRepositoryRoot();
-        ToolchainPackageVersion = $"1.0.0-p4-{DateTime.UtcNow:yyyyMMddHHmmss}-{Random.Shared.Next(1000, 9999)}";
+        ToolchainPackageVersion = $"1.0.0-p4-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..8]}";
         PalOrmVersion = ReadCentralPackageVersion("CrestCreates.PalORM.Core");
+        var palOrmSourceGenVersion = ReadCentralPackageVersion("CrestCreates.PalORM.SourceGen");
+        if (!string.Equals(palOrmSourceGenVersion, PalOrmVersion, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Directory.Packages.props pins CrestCreates.PalORM.Core {PalOrmVersion} and "
+                + $"CrestCreates.PalORM.SourceGen {palOrmSourceGenVersion}; the fixture consumes them "
+                + "as one pair and refuses a split pin.");
+        }
         FixtureRoot = Path.Combine(Path.GetTempPath(), $"JsonContract_{Guid.NewGuid():N}");
         FeedDirectory = Path.Combine(FixtureRoot, "feed");
         PackagesDirectory = Path.Combine(FixtureRoot, "packages");
@@ -104,19 +112,17 @@ public sealed class JsonContractBuildFixture : IAsyncLifetime
             var taskProjectDir = Path.Combine(RepositoryRoot, "src", "Tooling", "CrestCreates.JsonContracts.BuildTasks");
             var result = await DotNetProcess.RunAsync(
                 taskProjectDir,
-                $"pack --configuration Debug --disable-build-servers -p:PackageVersion={ToolchainPackageVersion}",
+                $"pack --configuration Debug --disable-build-servers -p:PackageVersion={ToolchainPackageVersion} -o \"{FeedDirectory}\"",
                 timeout: TimeSpan.FromMinutes(3));
             if (result.ExitCode != 0)
                 throw new InvalidOperationException($"Failed to pack: {result.StandardError}");
 
             var nupkg = Path.Combine(
-                taskProjectDir, "bin", "Debug", $"CrestCreates.JsonContracts.Build.{ToolchainPackageVersion}.nupkg");
+                FeedDirectory, $"CrestCreates.JsonContracts.Build.{ToolchainPackageVersion}.nupkg");
             if (!File.Exists(nupkg))
                 throw new InvalidOperationException($"Package not found at {nupkg}");
 
-            var destNupkg = Path.Combine(FeedDirectory, Path.GetFileName(nupkg));
-            File.Copy(nupkg, destNupkg, overwrite: true);
-            PackagePath = destNupkg;
+            PackagePath = nupkg;
         }
 
         if (!File.Exists(CodeGeneratorPackagePath))
@@ -146,7 +152,43 @@ public sealed class JsonContractBuildFixture : IAsyncLifetime
         catch
         {
         }
+
+        DeleteRunLocalGlobalPackages();
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// The per-run unique version forces a cache miss, but NuGet still installs the packed toolchain
+    /// into the machine-wide global packages folder; leaving one ~44MB build package per run there
+    /// would grow a developer machine without bound. Only this run's exact versions are removed.
+    /// </summary>
+    private void DeleteRunLocalGlobalPackages()
+    {
+        if (ToolchainPackageVersion.Length == 0)
+        {
+            return;
+        }
+
+        var root = Environment.GetEnvironmentVariable("NUGET_PACKAGES");
+        if (string.IsNullOrWhiteSpace(root))
+        {
+            root = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
+        }
+
+        foreach (var packageId in new[] { "crestcreates.jsoncontracts.build", "crestcreates.codegenerator" })
+        {
+            var versionedDirectory = Path.Combine(
+                root, packageId, ToolchainPackageVersion.ToLowerInvariant());
+            try
+            {
+                if (Directory.Exists(versionedDirectory))
+                    Directory.Delete(versionedDirectory, true);
+            }
+            catch
+            {
+            }
+        }
     }
 
     private static async Task BuildProjectAsync(string projectDir, string configuration)

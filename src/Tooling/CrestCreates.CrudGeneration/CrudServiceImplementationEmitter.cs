@@ -132,6 +132,13 @@ internal static class CrudServiceImplementationEmitter
             + (isPalOrm
                 ? " through the PalORM typed query carrying the repository's enforced predicates.</summary>"
                 : " through the data-permission filtered query.</summary>"));
+        if (isPalOrm)
+        {
+            // The typed seam resolves through the repository's active session, so an un-scoped GET
+            // would fail instead of reading; the read owns its frame exactly like the writes do.
+            Line(builder, NestedIndent + "[UnitOfWorkMo]");
+        }
+
         Line(builder, NestedIndent + "public virtual async Task<" + readDto + "?> GetByIdAsync("
             + idType + " id, CancellationToken cancellationToken = default)");
         Line(builder, NestedIndent + "{");
@@ -160,6 +167,11 @@ internal static class CrudServiceImplementationEmitter
         // GetList
         Line(builder, string.Empty);
         Line(builder, NestedIndent + "/// <summary>Reads a bounded page of " + entityName + " contracts.</summary>");
+        if (isPalOrm)
+        {
+            Line(builder, NestedIndent + "[UnitOfWorkMo]");
+        }
+
         Line(builder, NestedIndent + "public virtual async Task<" + pagedReadDto + "> GetListAsync("
             + listRequest + " input, CancellationToken cancellationToken = default)");
         Line(builder, NestedIndent + "{");

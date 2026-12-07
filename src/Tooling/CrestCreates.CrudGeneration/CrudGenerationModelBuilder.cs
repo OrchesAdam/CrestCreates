@@ -740,8 +740,9 @@ public static class CrudGenerationModelBuilder
                 continue;
             }
 
-            // The generated repository requires a non-init public setter for every mapped column;
-            // a get-only filter field would otherwise pass here and fail later at column resolution.
+            // The generated repository requires a non-init public setter for every mapped
+            // filter/sort column; a get-only field would otherwise pass here and fail later at
+            // column resolution.
             if (property.SetMethod is null || property.SetMethod.IsInitOnly)
             {
                 issues.Add(new CrudGenerationDiagnostic(
@@ -876,7 +877,9 @@ public static class CrudGenerationModelBuilder
     /// <summary>
     /// The effective repository provider of the entity: an explicit <c>OrmProvider</c> named argument
     /// or the entity-attribute default (<c>EfCore</c>). No Crest Entity attribute means the entity
-    /// declares no repository source of its own, so there is nothing to cross-check.
+    /// declares no repository source of its own, so there is nothing to cross-check. Only the
+    /// attribute declared directly on the entity type participates; inherited attributes and the
+    /// <c>GenerateRepository</c> surface are outside this check.
     /// </summary>
     private static string? FindCrestEntityOrmProvider(INamedTypeSymbol entityType)
     {

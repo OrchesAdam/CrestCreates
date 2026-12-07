@@ -268,6 +268,17 @@ public class CrudTypedQueryAdapterPalOrmTests
     private static string EmitArtifact(CrudGenerationModel model, string hintName) =>
         CrudArtifactEmitter.Emit(model).Single(artifact => artifact.HintName == hintName).Source;
 
+    private static void AssertPrecededByUnitOfWorkFrame(string source, string methodSignatureFragment)
+    {
+        var index = source.IndexOf(methodSignatureFragment, StringComparison.Ordinal);
+        index.Should().BeGreaterThan(-1, $"'{methodSignatureFragment}' must be emitted");
+        var declarationStart = source.LastIndexOf('\n', index) + 1;
+        var attributeEnd = declarationStart - 1;
+        var attributeStart = attributeEnd > 0 ? source.LastIndexOf('\n', attributeEnd - 1) + 1 : 0;
+        source[attributeStart..attributeEnd].Trim().Should().Be("[UnitOfWorkMo]",
+            $"the PalORM read '{methodSignatureFragment}' must open its own unit-of-work frame");
+    }
+
     [Fact]
     public void EfCore_emitter_output_must_match_the_checked_in_byte_baselines()
     {
@@ -394,6 +405,11 @@ public class CrudTypedQueryAdapterPalOrmTests
         service.Should().NotContain("query = await ApplyDataPermissionFilterAsync(query);");
         service.Should().Contain("ApplyDataPermissionFilterAsync",
             "the protected helper stays emitted as extension surface even though the fork never calls it");
+
+        // The typed seam resolves through the repository's active session: both reads must own
+        // their [UnitOfWorkMo] frame so an un-scoped GET never depends on the host opening one.
+        AssertPrecededByUnitOfWorkFrame(service, "GetByIdAsync(");
+        AssertPrecededByUnitOfWorkFrame(service, "GetListAsync(");
 
         // The write path, audit stamps, ownership checks and the UoW frame are untouched.
         service.Should().Contain("[UnitOfWorkMo]");

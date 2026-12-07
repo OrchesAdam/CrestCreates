@@ -476,6 +476,50 @@ public sealed class PalOrmGeneratedCrudContractTests : IAsyncLifetime
 
     #endregion
 
+    #region 读路径自带 UoW 帧
+
+    /// <summary>
+    /// PR #208 round 2 (N1): the generated PalORM read methods carry their own [UnitOfWorkMo] frame.
+    /// Called without an ambient unit of work — the shape of an HTTP GET — the read opens its own
+    /// scope instead of failing the repository's active-session requirement.
+    /// </summary>
+    [Fact]
+    public async Task Generated_palorm_reads_open_their_own_unit_of_work()
+    {
+        UseUser(UserOne, TenantA, DataScope.Tenant);
+
+        PalItemDto created;
+        await using (var scope = _provider.CreateAsyncScope())
+        {
+            created = await scope.ServiceProvider.GetRequiredService<PalItemAppService>().CreateAsync(new CreatePalItemDto
+            {
+                Name = "no-ambient-read",
+                Description = null,
+                Price = 1.25m,
+                Stock = 2,
+                IsActive = true,
+                OwnerId = null,
+                Status = PalItemStatus.Draft,
+                OrganizationId = null
+            });
+        }
+
+        await using (var scope = _provider.CreateAsyncScope())
+        {
+            var service = scope.ServiceProvider.GetRequiredService<PalItemAppService>();
+
+            // No manager.BeginScope: the woven read frame must supply the session by itself.
+            var fetched = await service.GetByIdAsync(created.Id);
+            Assert.NotNull(fetched);
+            Assert.Equal("no-ambient-read", fetched!.Name);
+
+            var page = await service.GetListAsync(new PalItemListRequestDto { PageIndex = 0, PageSize = 10 });
+            Assert.Equal(1, page.TotalCount);
+        }
+    }
+
+    #endregion
+
     #region 装配与读作用域
 
     private ServiceProvider BuildProvider(bool registerPalOrmRepositories = true)
@@ -539,8 +583,9 @@ public sealed class PalOrmGeneratedCrudContractTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// 读作用域：Start/调用/Complete/释放在同一调用帧内完成（B3 帧化约束——PalORM typed seam
-    /// 要求活动会话，读方法不织入 UoW）。
+    /// 读作用域：Start/调用/Complete/释放在同一调用帧内完成（B3 帧化约束）。生成读方法本身也带
+    /// [UnitOfWorkMo]（PalORM 分支），此包装覆盖「读方法加入外层事务作用域」的组合语义；无环境
+    /// 作用域的直读由 Generated_palorm_reads_open_their_own_unit_of_work 覆盖。
     /// </summary>
     private async Task<T> InReadScopeAsync<T>(Func<IServiceProvider, Task<T>> body)
     {

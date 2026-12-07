@@ -180,7 +180,9 @@ public static class PalOrmNativeGate
 
     private static async Task GetByIdAsync(GateContext context)
     {
-        var fetched = await RunInReadScopeAsync(context, serviceProvider =>
+        // No ambient unit of work here: the generated PalORM read carries its own [UnitOfWorkMo]
+        // frame, so a missing weave would surface as the repository's no-session refusal.
+        var fetched = await RunInScopeAsync(context, serviceProvider =>
             serviceProvider.GetRequiredService<PalItemAppService>().GetByIdAsync(context.CreatedId));
         Check(fetched is not null, "the created row must be readable through the typed seam");
         Check(fetched!.Name == context.CreatedName, "the read must return the created row");
