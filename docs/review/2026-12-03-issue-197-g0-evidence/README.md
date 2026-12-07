@@ -27,13 +27,13 @@
 | 2b. 独立包消费资格 | candidate-consumer-g0：包内容 3/3 断言、JIT 运行、`--locked-mode` 锁定还原、`PalORMTargetDialects` buildTransitive 导入、NativeAOT publish/link/run 通过 | [包内容](logs/candidate-g0-package-contents.log) · [JIT](logs/candidate-g0-jit.log) · [锁定还原](logs/candidate-g0-locked-restore.log) · [targets 导入](logs/candidate-g0-imported-build-items.log) · [原生执行](logs/candidate-g0-native.log) · [ELF](logs/candidate-g0-native-file.log) |
 | 3. P1 RED 探针 net11 复验 | JIT 与原生一致：外部活事务借入拒绝 exit 10 + `P0_RED_EXTERNAL_CONNECTION`；同连接回滚对照 exit 0 + `P0_SAME_SESSION_ROLLBACK_OK`；失效事务连续两次写拒绝 exit 0 + `P0_EXPIRED_TRANSACTION_OK`；未知控制名 exit 2 | [退出码台账](logs/probe-status.tsv) · [JIT RED](logs/probe-jit-external.err) · [原生 RED](logs/probe-native-external.err) · [JIT 回滚](logs/probe-jit-rollback.log) · [原生回滚](logs/probe-native-rollback.log) · [JIT 失效](logs/probe-jit-expired.log) · [原生失效](logs/probe-native-expired.log) |
 | 4. 上游失败门禁根因 | Nightly 唯一红点 = CI Health Check 未注入 `GH_TOKEN`（gh exit 4，确定性工作流缺陷；**已逐一核实 5 个 run，另有 2 个同类观察**）；Performance Gate 唯一红点 = restore NU1109（中央钉 `Microsoft.Bcl.AsyncInterfaces 10.0.14` vs 运行时克隆的 BDN main 要求 `>= 11.0.0`）。均未禁用门禁 | [根因备忘](upstream-ci-failures-g0.md) · [Nightly 失败日志](logs/upstream-nightly-46911906888-failed.log) · [Perf 失败日志](logs/upstream-perfgate-46248910736-failed.log) · [nightly.yml@6360a997](logs/upstream-nightly-6360a997.yml) · [perf-gate.yml@6360a997](logs/upstream-perf-gate-6360a997.yml) |
-| 5. 证据归档 | 本目录（日志 43 文件、脚本、包、SBOM、消费者源码与锁文件）；`verify-g0-evidence.py` 可离线复核 | [校验器](verify-g0-evidence.py) |
+| 5. 证据归档 | 本目录（日志 44 文件、脚本、包、SBOM、消费者源码与锁文件）；`verify-g0-evidence.py` 可离线复核 | [校验器](verify-g0-evidence.py) |
 
 ### G0-1 补充：冻结 tag 测试套件已知红（G-1 修订，2026-12-05）
 
 | 项 | 记录 |
 | --- | --- |
-| 复现 | 在冻结提交 `f3119749` 上运行 fork `SnapshotTests`：`GeneratedSources_MatchCommittedSnapshots` 失败（2 用例 1 失败）；22 个 `.snap` 中 `GeneratedCode` 版本行为 `7.1.0`，实际生成物为 `7.1.0-crest.1`。2026-12-07 复跑原始红线日志已归档：[snapshot-tests-f3119749.log](logs/snapshot-tests-f3119749.log)（278 总计 / 失败 1 / 成功 277 / exit 2；22 条版本串偏离），校验器钉住该结论 |
+| 复现 | 在冻结提交 `f3119749` 上运行 fork SourceGen 全量：`SnapshotTests` 类 2 用例中 `GeneratedSources_MatchCommittedSnapshots` 失败 1 例，同次全量 278 总计 / 失败 1 / 成功 277；22 个 `.snap` 中 `GeneratedCode` 版本行为 `7.1.0`，实际生成物为 `7.1.0-crest.1`。2026-12-07 复跑原始红线日志已归档：[snapshot-tests-f3119749.log](logs/snapshot-tests-f3119749.log)（同口径 278/1/277、exit 2、22 条版本串偏离），校验器钉住该结论（含 head/cmd/branch/start/end 元数据） |
 | 根因 | 冻结提交只改了 `Directory.Build.props`/`.targets` 与 targets 改名（3 文件 +12/-2），未重录生成快照的版本串；失败仅存在于测试基线断言，不涉产品源码 |
 | 影响面 | **仅测试基线版本串**；三个冻结包 payload 不受影响（离线校验器现直接 `unzip` 断言 nuspec `repository commit == f3119749`，G-4） |
 | 修复归属 | fork P1 分支首提交 `0eebacd1`（重录 22 个 .snap 版本行）；修复后 SnapshotTests 2/2 通过、SourceGen 全量 278/278（见 P1 证据 PR #204） |
