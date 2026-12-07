@@ -8,8 +8,11 @@
 用法：python verify-p1-evidence.py
 失败打印 VERIFY_P1_EVIDENCE_FAILED 并以非零退出。
 """
+import hashlib
 import re
 import sys
+import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -86,10 +89,18 @@ def check_freeze() -> None:
         "freeze-metadata diffstat 与 P1 提交不符",
     )
     expect("7.1.0-crest.2" in text, "freeze-metadata 缺少包身份 7.1.0-crest.2")
-    expect(
-        "-p:Version=7.1.0-crest.2" in text,
-        "freeze-metadata 缺少 crest.2 打包命令（-p:Version 覆盖）",
-    )
+    positions = []
+    for project in ("Core", "PostgreSql", "SourceGen"):
+        line = f"dotnet pack src/PalORM.{project} -c Release -o <feed> -p:Version=7.1.0-crest.2"
+        expect(line in text, f"freeze-metadata 缺少完整打包命令（{project}）")
+        positions.append(text.index(line))
+    expect(positions == sorted(positions), "freeze-metadata 打包命令顺序应为 Core/PostgreSql/SourceGen")
+    for manifest in (
+        "0435c4f35610d41d6fd60dcbbde2957b294e9983297aed2fbf136f2f1d922459",
+        "87b4b2829167838b6a8054700167122678b7ef4708700dc3ee6c81a65768601c",
+        "261805ce182e155af80a2ba06689b0aa9c30294d2dbaef242a1750794c9bda81",
+    ):
+        expect(manifest in text, f"freeze-metadata 缺少 payload 条目清单哈希 {manifest[:8]}…")
     expect(
         '"rollForward": "disable"' in text,
         "freeze-metadata rollForward 未记为 disable（E-6）",
@@ -251,25 +262,63 @@ def check_pack_identity() -> None:
             f"{package}: payload-identical (8/8 entries)" in text,
             f"pack 复核日志缺少 {package} 8/8 条目一致结论",
         )
-    feed = read_any(
-        HERE.parents[2] / "third_party" / "palorm-feed" / "README.md",
-        "third_party/palorm-feed/README.md",
-    )
+    feed_dir = HERE.parents[2] / "third_party" / "palorm-feed"
+    feed = read_any(feed_dir / "README.md", "third_party/palorm-feed/README.md")
     expect(
         re.search(r"^\| `CrestCreates\.PalORM\.Core` \| 7\.1\.0-crest\.2 \|", feed, re.MULTILINE)
         is not None,
         "feed README 缺少 crest.2 Core 行（交叉核对）",
     )
-    for sha in (
-        "3ee99b47d8bf2413f948ce61f88c9553c432118b4d74256eaa1b7d41e91e34fb",
-        "16f78d1d2f586116b2bf85979cf19af2cfea322914344a463cfc5a68e0e4dd37",
-        "a569e3767a9f488f719bc6a51eb8148a84cfeff118f4771d8ebd0aa18d997413",
+    nuspec_commit = "b711b19801600658fdcd3d71041e3b2409467c9e"
+    for package, sha, manifest_sha in (
+        (
+            "Core",
+            "3ee99b47d8bf2413f948ce61f88c9553c432118b4d74256eaa1b7d41e91e34fb",
+            "0435c4f35610d41d6fd60dcbbde2957b294e9983297aed2fbf136f2f1d922459",
+        ),
+        (
+            "PostgreSql",
+            "16f78d1d2f586116b2bf85979cf19af2cfea322914344a463cfc5a68e0e4dd37",
+            "87b4b2829167838b6a8054700167122678b7ef4708700dc3ee6c81a65768601c",
+        ),
+        (
+            "SourceGen",
+            "a569e3767a9f488f719bc6a51eb8148a84cfeff118f4771d8ebd0aa18d997413",
+            "261805ce182e155af80a2ba06689b0aa9c30294d2dbaef242a1750794c9bda81",
+        ),
     ):
         expect(sha in text, f"pack 复核日志缺少 vendored 哈希 {sha[:8]}…")
         expect(sha in feed, f"feed README 缺少哈希 {sha[:8]}…（交叉核对）")
+        nupkg = feed_dir / f"CrestCreates.PalORM.{package}.7.1.0-crest.2.nupkg"
+        expect(nupkg.exists(), f"feed 缺少 {nupkg.name}")
+        if not nupkg.exists():
+            continue
+        expect(
+            hashlib.sha256(nupkg.read_bytes()).hexdigest() == sha,
+            f"{nupkg.name} 壳体哈希与 feed README 不符",
+        )
+        with zipfile.ZipFile(nupkg) as z:
+            names = sorted(z.namelist())
+            lines = [f"{hashlib.sha256(z.read(n)).hexdigest()}  {n}" for n in names]
+            (nuspec_name,) = [n for n in names if n.endswith(".nuspec")]
+            nuspec = ET.fromstring(z.read(nuspec_name))
+        expect(len(names) == 8, f"{nupkg.name} 条目数 {len(names)}，期望 8")
+        expect(
+            hashlib.sha256(("\n".join(lines) + "\n").encode()).hexdigest() == manifest_sha,
+            f"{nupkg.name} payload 条目清单哈希与 freeze-metadata 不符",
+        )
+        ns = nuspec.tag.split("}")[0].lstrip("{")
+        meta = nuspec.find(f"{{{ns}}}metadata")
+        expect(
+            meta.find(f"{{{ns}}}version").text == "7.1.0-crest.2",
+            f"{nupkg.name} nuspec 版本非 7.1.0-crest.2",
+        )
+        repo = meta.find(f"{{{ns}}}repository")
+        expect(repo is not None and repo.get("commit") == nuspec_commit,
+               f"{nupkg.name} nuspec repository commit 非 {nuspec_commit[:8]}…")
     expect("三包各 8/8 条目" in text, "pack 复核日志缺少 24/24 结论")
     expect("InformationalVersion" in text, "pack 复核日志缺少提交号嵌入面差异说明")
-    print("PASS pack 身份复核（payload 24/24 一致；feed README 哈希交叉一致；差异仅提交号嵌入面）")
+    print("PASS pack 身份复核（feed nupkg 直接解包：壳体哈希/8 条目清单/nuspec b711b198；日志 24/24）")
 
 
 def check_readme_disclosures() -> None:

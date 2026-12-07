@@ -38,6 +38,12 @@ dotnet pack src/PalORM.PostgreSql -c Release -o <feed> -p:Version=7.1.0-crest.2
 dotnet pack src/PalORM.SourceGen -c Release -o <feed> -p:Version=7.1.0-crest.2
 哈希清单与打包命令另见 third_party/palorm-feed/README.md（crest.2 段），校验器交叉核对。
 
+payload 条目清单哈希（feed crest.2，校验器直接 unzip 逐条目复核；8 条目/包）：
+清单定义 = 按路径排序的「sha256  路径」逐行拼接（末尾换行）后的 sha256。
+Core       0435c4f35610d41d6fd60dcbbde2957b294e9983297aed2fbf136f2f1d922459
+PostgreSql 87b4b2829167838b6a8054700167122678b7ef4708700dc3ee6c81a65768601c
+SourceGen  261805ce182e155af80a2ba06689b0aa9c30294d2dbaef242a1750794c9bda81
+
 ## 工具链与环境
 SDK               11.0.100（~/.dotnet）
 global.json 原文：
