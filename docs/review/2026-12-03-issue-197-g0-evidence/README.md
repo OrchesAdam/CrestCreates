@@ -33,7 +33,7 @@
 
 | 项 | 记录 |
 | --- | --- |
-| 复现 | 在冻结提交 `f3119749` 上运行 fork `SnapshotTests`：`GeneratedSources_MatchCommittedSnapshots` 失败（2 用例 1 失败）；22 个 `.snap` 中 `GeneratedCode` 版本行为 `7.1.0`，实际生成物为 `7.1.0-crest.1` |
+| 复现 | 在冻结提交 `f3119749` 上运行 fork `SnapshotTests`：`GeneratedSources_MatchCommittedSnapshots` 失败（2 用例 1 失败）；22 个 `.snap` 中 `GeneratedCode` 版本行为 `7.1.0`，实际生成物为 `7.1.0-crest.1`。2026-12-07 复跑原始红线日志已归档：[snapshot-tests-f3119749.log](logs/snapshot-tests-f3119749.log)（278 总计 / 失败 1 / 成功 277 / exit 2；22 条版本串偏离），校验器钉住该结论 |
 | 根因 | 冻结提交只改了 `Directory.Build.props`/`.targets` 与 targets 改名（3 文件 +12/-2），未重录生成快照的版本串；失败仅存在于测试基线断言，不涉产品源码 |
 | 影响面 | **仅测试基线版本串**；三个冻结包 payload 不受影响（离线校验器现直接 `unzip` 断言 nuspec `repository commit == f3119749`，G-4） |
 | 修复归属 | fork P1 分支首提交 `0eebacd1`（重录 22 个 .snap 版本行）；修复后 SnapshotTests 2/2 通过、SourceGen 全量 278/278（见 P1 证据 PR #204） |
@@ -54,7 +54,7 @@
 
 离线复核归档：包 SHA256、**nupkg 内 nuspec `repository commit == f3119749`（G-4）**、
 两份 `UpstreamPgSmoke.cs` 一致性哈希（G-5）、sentinel、探针退出码台账、冻结 refs、SBOM 哈希、
-ELF 记录、上游红因要点。
+ELF 记录、上游红因要点、**G0-1 冻结 tag 红线日志（22 条快照版本串、278/1/277、exit 2）**。
 无需数据库与完整工作区（原生二进制不在归档内，ELF 以 `file` 记录与脚本断言为证）。
 
 ```bash
@@ -106,7 +106,7 @@ python scripts/check-packages-g0.py
 
 | 项 | 处置 |
 | --- | --- |
-| G-1 冻结 tag 测试套件为红 | 结论修订为「已知红（仅测试基线版本串，产品包不受影响）」；新增「G0-1 补充」节记录复现/根因/影响面/修复归属（`0eebacd1`）/不重冻结裁定 |
+| G-1 冻结 tag 测试套件为红 | 结论修订为「已知红（仅测试基线版本串，产品包不受影响）」；新增「G0-1 补充」节记录复现/根因/影响面/修复归属（`0eebacd1`）/不重冻结裁定；二轮复核补齐原始红线日志 [snapshot-tests-f3119749.log](logs/snapshot-tests-f3119749.log)（22 条版本串、278/1/277、exit 2）并纳入校验器断言 |
 | G-2 memory.md modify/delete 冲突 | 分支已 rebase 到 master；提交不再改动 `memory.md`（rebase 冲突按 master 删除处置） |
 | G-3 ADR §1/§2 与 G0 不一致 | ADR §1 更新为已关闭（已知红修订）；§2 新增「G0 冻结制品」行，P0 候选制品明确标注为历史基线 |
 | G-4 nupkg 与 f3119749 的离线绑定未证明 | `verify-g0-evidence.py` 直接用 `zipfile` 打开三包，断言 nuspec `repository commit == f3119749` 且版本为 `7.1.0-crest.1` |

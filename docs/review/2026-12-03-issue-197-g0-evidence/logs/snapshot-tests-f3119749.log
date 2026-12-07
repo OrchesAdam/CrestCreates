@@ -1,0 +1,57 @@
+# run: snapshot-tests-f3119749
+# head: f311974924febc56ca31df6a29b11dfe6b6ab76b
+# branch: detached@crest/7.1.0-crest.1
+# start: 2026-12-07T10:30:44+08:00
+# cmd: DOTNET_USE_POLLING_FILE_WATCHER=1 dotnet run --project test/PalORM.SourceGen.Tests -c Debug
+
+████████╗██╗   ██╗███╗   ██╗██╗████████╗
+╚══██╔══╝██║   ██║████╗  ██║██║╚══██╔══╝
+   ██║   ██║   ██║██╔██╗ ██║██║   ██║
+   ██║   ██║   ██║██║╚██╗██║██║   ██║
+   ██║   ╚██████╔╝██║ ╚████║██║   ██║
+   ╚═╝    ╚═════╝ ╚═╝  ╚═══╝╚═╝   ╚═╝
+
+   TUnit v1.87.12.0 | 64-bit | Fedora Linux 45 (Workstation Edition) | linux-x64 | .NET 11.0.0 | Microsoft Testing Platform v2.5.3
+
+   Engine Mode: SourceGenerated
+
+失败 GeneratedSources_MatchCommittedSnapshots (4s 279ms)
+  TUnit.Engine.Exceptions.TestFailedException: [Test Failure] AssertionException: Expected to be empty
+  but received "生成物偏离基线: CommandFactory_global__AllTypesEntity_7f6c8145.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: CommandFactory_global__EnumStorageEntity_425d6d2b.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: CommandFactory_global__FkChildEntity_9e8ce632.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: CommandFactory_global__FkParentEntity_9c81ae12.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: CommandFactory_global__FullFeatureEntity_4964faa8.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: CommandFactory_global__InheritedEntity_3f5411cb.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: CommandFactory_global__ReservedWordEntity_c143a9c9.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: Migration_global__AllTypesEntity_7f6c8145.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: Migration_global__EnumStorageEntity_425d6d2b.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: Migration_global__FkChildEntity_9e8ce632.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: Migration_global__FkParentEntity_9c81ae12.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: Migration_global__FullFeatureEntity_4964faa8.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: Migration_global__InheritedEntity_3f5411cb.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: Migration_global__ReservedWordEntity_c143a9c9.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: PalORM_Registry.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: RowFactory_global__AllTypesEntity_7f6c8145.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: RowFactory_global__EnumStorageEntity_425d6d2b.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: RowFactory_global__FkChildEntity_9e8ce632.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: RowFactory_global__FkParentEntity_9c81ae12.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: RowFactory_global__FullFeatureEntity_4964faa8.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: RowFactory_global__InheritedEntity_3f5411cb.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）
+  生成物偏离基线: RowFactory_global__ReservedWordEntity_c143a9c9.g.cs（首个差异行 6: 基线「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0")]」实际「[global::System.CodeDom.Compiler.GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")]」）"
+  
+  at Assert.That(string.Join("\n", mismatches)).IsEmpty()
+    在 PalORM.SourceGen.Tests.SnapshotTests.GeneratedSources_MatchCommittedSnapshots() 位于 /tmp/palorm-f3119749/test/PalORM.SourceGen.Tests/SnapshotTests.cs:227
+       --- TUnit internals omitted (run with --detailed-stacktrace for full trace) ---
+
+  生成的进程内文件项目:
+    - /tmp/palorm-f3119749/test/PalORM.SourceGen.Tests/bin/Debug/net11.0/TestResults/PalORM.SourceGen.Tests-linux-net11.0-report.html
+
+测试运行摘要: 失败! - /tmp/palorm-f3119749/test/PalORM.SourceGen.Tests/bin/Debug/net11.0/PalORM.SourceGen.Tests.dll (net11.0|x64)
+  总计: 278
+  失败: 1
+  成功: 277
+  已跳过: 0
+  持续时间: 30s 371ms
+# end: 2026-12-07T10:31:32+08:00
+# exit: 2

@@ -106,4 +106,14 @@ assert manifest["spdxVersion"] == "SPDX-2.2"
 memo = (root / "upstream-ci-failures-g0.md").read_text()
 assert "GH_TOKEN" in memo and "NU1109" in memo
 
+# G0-1 known red on the frozen tag: archived raw log, pinned reproduction
+snap = read("snapshot-tests-f3119749.log")
+assert "# head: f311974924febc56ca31df6a29b11dfe6b6ab76b" in snap
+assert "GeneratedSources_MatchCommittedSnapshots" in snap
+assert "总计: 278" in snap and "失败: 1" in snap and "成功: 277" in snap
+assert "# exit: 2" in snap
+assert snap.count("生成物偏离基线") == 22, snap.count("生成物偏离基线")
+assert snap.count('GeneratedCode("PalORM.SourceGen", "7.1.0-crest.1")') == 22
+assert 'GeneratedCode("PalORM.SourceGen", "7.1.0")' in snap
+
 print("P0_G0_EVIDENCE_OK")
