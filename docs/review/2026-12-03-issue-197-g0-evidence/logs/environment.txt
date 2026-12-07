@@ -1,0 +1,4 @@
+uname: Linux fedora 7.3.4-300.fc45.x86_64 #1 SMP PREEMPT_DYNAMIC Wed Nov 11 00:15:32 UTC 2026 x86_64 GNU/Linux
+dotnet: 11.0.100
+podman: podman version 6.2.1
+date: 2026-12-03T12:51:43Z

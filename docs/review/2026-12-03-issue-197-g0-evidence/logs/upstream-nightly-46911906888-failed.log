@@ -1,0 +1,174 @@
+CI Health Check	UNKNOWN STEP	﻿2026-12-02T15:13:21.1224840Z Current runner version: '2.338.2'
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1244995Z ##[group]Runner Image Provisioner
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1246094Z Hosted Compute Agent
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1246569Z Version: 20261111.635
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1247013Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1247566Z Build Date: 2026-11-11T01:49:01Z
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1248042Z Worker ID: {741df13b-fd98-4b01-a7e5-948fd0036077}
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1248544Z Region: us-east-1
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1248956Z Cloud: AWS
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1249366Z ##[endgroup]
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1250875Z ##[group]Operating System
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1251348Z Ubuntu
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1251696Z 24.04.5
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1252072Z LTS
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1252429Z ##[endgroup]
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1252823Z ##[group]Runner Image
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1253241Z Image: ubuntu-24.04
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1253634Z Version: 20261122.23.1
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1254557Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261122.23/images/ubuntu/Ubuntu2404-Readme.md
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1255907Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261122.23
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1256624Z ##[endgroup]
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1257470Z ##[group]GITHUB_TOKEN Permissions
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1259329Z Actions: read
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1259788Z Contents: read
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1260192Z Metadata: read
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1260602Z ##[endgroup]
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1262358Z Secret source: Actions
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1263011Z Cache mode: write
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1263596Z Prepare workflow directory
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1503051Z Prepare all required actions
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.1541583Z Getting action download info
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:21.4020327Z Download action repository 'actions/checkout@v7' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:22.9207189Z Download action repository 'actions/setup-dotnet@v6' (SHA:0f4a354dd5547a28c70b7853dbd95d5b67886e73)
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:23.1422386Z Complete job name: CI Health Check
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:23.2076731Z ##[group]Run actions/checkout@v7
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:23.2077450Z with:
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:23.2077921Z   repository: yuebo119/PalORM
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:23.2081531Z   token: ***
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:23.2081973Z   ssh-strict: true
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:23.2082428Z   ssh-user: git
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:23.2082851Z   persist-credentials: true
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:23.2083303Z   clean: true
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:23.2083737Z   sparse-checkout-cone-mode: true
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:23.2084231Z   fetch-depth: 1
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:23.2084679Z   fetch-tags: false
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:23.2085093Z   show-progress: true
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:23.2085770Z   lfs: false
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:23.2086198Z   submodules: false
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:23.2086640Z   set-safe-directory: true
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:23.2087115Z   allow-unsafe-pr-checkout: false
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:23.2087813Z ##[endgroup]
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.3810025Z Syncing repository: yuebo119/PalORM
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.3811467Z ##[group]Getting Git version info
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.3811968Z Working directory is '/home/runner/work/PalORM/PalORM'
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.3813070Z [command]/usr/bin/git version
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.7526409Z git version 2.56.1
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.7539303Z ##[endgroup]
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.7547118Z Temporarily overriding HOME='/home/runner/work/_temp/6e247e00-ee83-451f-b3e6-abab5c46cb20' before making global git config changes
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.7547967Z Adding repository directory to the temporary git global config as a safe directory
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.7551327Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/PalORM/PalORM
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.7917272Z Deleting the contents of '/home/runner/work/PalORM/PalORM'
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.7919976Z ##[group]Determining repository object format
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.7921104Z ##[endgroup]
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.7921571Z ##[group]Initializing the repository
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.7924831Z [command]/usr/bin/git init /home/runner/work/PalORM/PalORM
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8083665Z hint: Using 'master' as the name for the initial branch. This default branch name
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8084669Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8085396Z hint: to use in all of your new repositories, which will suppress this warning,
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8085766Z hint: call:
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8085964Z hint:
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8086363Z hint: 	git config --global init.defaultBranch <name>
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8086672Z hint:
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8086981Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8087395Z hint: 'development'. The just-created branch can be renamed via this command:
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8087714Z hint:
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8088002Z hint: 	git branch -m <name>
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8088235Z hint:
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8088527Z hint: Disable this message with "git config set advice.defaultBranchName false"
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8092451Z Initialized empty Git repository in /home/runner/work/PalORM/PalORM/.git/
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8100769Z [command]/usr/bin/git remote add origin https://github.com/yuebo119/PalORM
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8147918Z ##[endgroup]
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8148358Z ##[group]Disabling automatic garbage collection
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8150483Z [command]/usr/bin/git config --local gc.auto 0
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8175917Z ##[endgroup]
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8176298Z ##[group]Setting up auth
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8176620Z Removing SSH command configuration
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8181137Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:26.8211435Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:27.2204326Z Removing HTTP extra header
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:27.2210407Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:27.2238059Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:27.2387987Z Removing includeIf entries pointing to credentials config files
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:27.2392344Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:27.2421118Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:27.2575739Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-a411ba1b-772d-4cf6-884b-c401a73b3c4b.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:27.2607887Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/PalORM/PalORM/.git.path /home/runner/work/_temp/git-credentials-a411ba1b-772d-4cf6-884b-c401a73b3c4b.config
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:27.2634162Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/PalORM/PalORM/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-a411ba1b-772d-4cf6-884b-c401a73b3c4b.config
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:27.2658651Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-a411ba1b-772d-4cf6-884b-c401a73b3c4b.config
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:27.2683632Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-a411ba1b-772d-4cf6-884b-c401a73b3c4b.config
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:27.2707351Z ##[endgroup]
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:27.2707724Z ##[group]Fetching the repository
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:27.2713671Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +6360a997b1a8e760eb1684453b8e686c40138697:refs/remotes/origin/main
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.5007222Z From https://github.com/yuebo119/PalORM
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.5007745Z  * [new ref]         6360a997b1a8e760eb1684453b8e686c40138697 -> origin/main
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.5014630Z [command]/usr/bin/git branch --list --remote origin/main
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.5052334Z   origin/main
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.5058278Z [command]/usr/bin/git rev-parse refs/remotes/origin/main
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.5080444Z 6360a997b1a8e760eb1684453b8e686c40138697
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.5082904Z ##[endgroup]
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.5083294Z ##[group]Determining the checkout info
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.5084045Z ##[endgroup]
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.5088723Z [command]/usr/bin/git sparse-checkout disable
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.5151710Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.5174947Z ##[group]Checking out the ref
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.5178596Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.7298397Z Switched to a new branch 'main'
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.7308093Z branch 'main' set up to track 'origin/main'.
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.7322488Z ##[endgroup]
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.7377650Z [command]/usr/bin/git log -1 --format=%H
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.7402388Z 6360a997b1a8e760eb1684453b8e686c40138697
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.7609086Z ##[group]Run actions/setup-dotnet@v6
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.7609432Z with:
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.7609700Z   global-json-file: global.json
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.7609999Z   skip-lts-prepass: false
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.7610234Z   cache: false
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.7610460Z ##[endgroup]
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:28.8627712Z [command]/home/runner/work/_actions/actions/setup-dotnet/v6/externals/install-dotnet.sh --skip-non-versioned-files --runtime dotnet --channel LTS
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:29.1685112Z dotnet-install: .NET Core Runtime with version '10.0.15' is already installed.
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:29.1703572Z [command]/home/runner/work/_actions/actions/setup-dotnet/v6/externals/install-dotnet.sh --skip-non-versioned-files --version 11.0.100
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:29.3111178Z dotnet-install: .NET Core SDK with version '11.0.100' is already installed.
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:29.3226013Z ##[group]Run dotnet run --file scripts/ci-health-check.cs -- --days 7
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:29.3226545Z ^[[36;1mdotnet run --file scripts/ci-health-check.cs -- --days 7^[[0m
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:29.7059497Z shell: /usr/bin/bash -e {0}
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:29.7059963Z env:
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:29.7060248Z   DOTNET_ROOT: /usr/share/dotnet
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:29.7060497Z ##[endgroup]
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.2941844Z ##[error]gh run list 失败（exit 4）：gh: To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable. Example:
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.2949114Z   env:
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.2949561Z     GH_TOKEN: ${{ github.token }}
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.4020475Z ##[error]Process completed with exit code 2.
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.4128453Z Post job cleanup.
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.4810266Z [command]/usr/bin/git version
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.4836882Z git version 2.56.1
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.4861679Z Temporarily overriding HOME='/home/runner/work/_temp/495b6add-42a3-46c5-ad74-084da5126827' before making global git config changes
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.4862795Z Adding repository directory to the temporary git global config as a safe directory
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.4867202Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/PalORM/PalORM
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.4892709Z Removing SSH command configuration
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.4898743Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.4926130Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5087264Z Removing HTTP extra header
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5092086Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5125095Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5289238Z Removing includeIf entries pointing to credentials config files
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5293793Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5317103Z includeif.gitdir:/home/runner/work/PalORM/PalORM/.git.path
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5317817Z includeif.gitdir:/home/runner/work/PalORM/PalORM/.git/worktrees/*.path
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5318346Z includeif.gitdir:/github/workspace/.git.path
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5318782Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5323352Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/PalORM/PalORM/.git.path
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5340632Z /home/runner/work/_temp/git-credentials-a411ba1b-772d-4cf6-884b-c401a73b3c4b.config
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5347770Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/PalORM/PalORM/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-a411ba1b\-772d\-4cf6\-884b\-c401a73b3c4b\.config
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5372197Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/PalORM/PalORM/.git/worktrees/*.path
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5389575Z /home/runner/work/_temp/git-credentials-a411ba1b-772d-4cf6-884b-c401a73b3c4b.config
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5396856Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/PalORM/PalORM/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-a411ba1b\-772d\-4cf6\-884b\-c401a73b3c4b\.config
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5420995Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5438418Z /github/runner_temp/git-credentials-a411ba1b-772d-4cf6-884b-c401a73b3c4b.config
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5446401Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-a411ba1b\-772d\-4cf6\-884b\-c401a73b3c4b\.config
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5471283Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5506949Z /github/runner_temp/git-credentials-a411ba1b-772d-4cf6-884b-c401a73b3c4b.config
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5510827Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-a411ba1b\-772d\-4cf6\-884b\-c401a73b3c4b\.config
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5533570Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5694836Z Removing credentials config '/home/runner/work/_temp/git-credentials-a411ba1b-772d-4cf6-884b-c401a73b3c4b.config'
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.5816236Z Cleaning up orphan processes
+CI Health Check	UNKNOWN STEP	2026-12-02T15:13:45.6036503Z Terminate orphan process: pid (2379) (VBCSCompiler)

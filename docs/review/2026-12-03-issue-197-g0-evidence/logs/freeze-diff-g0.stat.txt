@@ -1,0 +1,4 @@
+ Directory.Build.props                                            | 5 +++--
+ Directory.Build.targets                                          | 9 +++++++++
+ ...M.SourceGen.targets => CrestCreates.PalORM.SourceGen.targets} | 0
+ 3 files changed, 12 insertions(+), 2 deletions(-)
