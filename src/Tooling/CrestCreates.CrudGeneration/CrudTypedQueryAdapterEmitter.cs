@@ -502,6 +502,7 @@ internal static class CrudTypedQueryAdapterEmitter
         var mappings = Qualified(model.MappingsNamespace + "." + model.MappingClassName);
 
         var builder = StartDocument(model);
+        Line(builder, "#pragma warning disable CS8629");
         OpenNamespace(builder, model.ImplementationNamespace, PalOrmTypedQueryAdapterUsings);
 
         Line(builder, Indent + "/// <summary>");
@@ -521,6 +522,7 @@ internal static class CrudTypedQueryAdapterEmitter
 
         Line(builder, Indent + "}");
         CloseNamespace(builder);
+        Line(builder, "#pragma warning restore CS8629");
         return Artifact(adapter + ".g.cs", builder);
     }
 

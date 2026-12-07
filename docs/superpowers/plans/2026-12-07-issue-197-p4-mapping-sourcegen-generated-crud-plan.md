@@ -245,8 +245,11 @@ public interface IPalOrmQuerySource<TEntity> where TEntity : class
 | NativeAOT（真实 PG） | 新夹具 `tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture(.Domain/.Feature/.Tests)`；门禁 `PalOrmGeneratedCrudNativePipelineTests` | Release publish（NativeAOT）→ link → 原生进程内跑 CRUD 场景矩阵（真实 PG）→ 逐场景 sentinel + 总 sentinel + `EXIT=0`；消费者工程零 IL2026/IL3050；负控 mutation 使门禁失败并回收进程 |
 | 漂移 | 门禁/集成内 `ValidateSchemaAsync` 夹具 | 生成映射描述 vs 真实表列集一致；列漂移产出差异列表 |
 
-串行执行（一次一个套件），证据归档 `logs/issue-197-p4/g4/`（运行日志含元数据头
-`# run/# head/# branch/# start/# cmd/# end/# exit`）。
+串行执行（一次一个套件），证据日志本地归档 `logs/issue-197-p4/g4/`（运行日志含元数据头
+`# run/# head/# branch/# start/# cmd/# end/# exit`；`logs/` 已 gitignore、不入库）。
+可复现信号由 CI 承载：PackageTests（`run-json-contract-contract-gates.sh`）、PalORM
+JIT 集成（`CREST_PALORM_TEST_PG_CONNECTION`）与 PalORM native 门禁（native 区段，
+证据 JSON 进 `tests/artifacts/aot-native-evidence/` artifact）。
 
 ### D10 风险与诚实边界（计划期登记）
 
@@ -353,5 +356,28 @@ public interface IPalOrmQuerySource<TEntity> where TEntity : class
   S7 PalORM Native 门禁 2/2。全程串行、一次一个套件。
 
 - **S10 证据归档**：`logs/issue-197-p4/g4/`（README + 10 条日志，头部含
-  run/head/branch/start/cmd/end/exit 元数据；`git add -f` 入库）。P4 尚无提交授权，
-  提交与 PR（Refs #197，不合并）待用户明确指示。
+  run/head/branch/start/cmd/end/exit 元数据）。提交与 PR（Refs #197，不合并）经用户
+  明确指示后执行（commit `16a9606c`，PR #208）。随后按用户指示将 `logs/` 加入
+  `.gitignore` 并 `git rm -r --cached` 去跟踪（commit `4a0af84d`，磁盘文件保留）；证据
+  改为本地归档，仓库内可复现性由 S11 的 CI 接入承担。
+
+- **S11 评审整改（PR #208 审查 P1/P2）**：
+  - P1-1 缓存隔离：toolchain/analyzer 包版本改为 fixture 每次运行唯一
+    （`ToolchainPackageVersion=1.0.0-p4-<ts>-<nonce>`），Package 消费者断言
+    `project.assets.json` 绑定当次版本，机器缓存不可能再掩盖源码差异。
+  - P1-2 可复现性：CI 增补 `CREST_PALORM_TEST_PG_CONNECTION`（shared PG）与
+    PalORM native 门禁步骤（证据 JSON 随既有 aot-native-evidence artifact 上传）；
+    PackageTests 经 `run-json-contract-contract-gates.sh` 已在 CI 执行。
+  - P2-2 双源一致性：`CrudGenerationModelBuilder` 校验实体 `[Entity(OrmProvider=…)]`
+    与项目级 provider 一致（缺省视为 EfCore），错配报 `CCCRUD009`，不再等到运行时。
+  - P2-3 CS8629：PalORM adapter 生成文件自带 `#pragma warning disable CS8629`；
+    Feature 工程移除项目级 `NoWarn`，消费者测试断言构建输出零 CS8629。
+  - P2-4/P2-6 用户文档：`docs/Feature/OrmProviderSupportMatrix.md` §6 登记 nullable
+    过滤语义、自定义 `IDataPermissionFilter`、读路径 UoW 三条边界。
+  - P2-5 native 门禁：断言发布产物为 ELF、无 `*.runtimeconfig.json`、无托管入口
+    DLL；`delete-with-stamp` 场景自带隐藏断言。
+  - P3：PalORM 版本单一来源（fixture 读 `Directory.Packages.props`）；“standalone”
+    用例更名以准确表述框架项目引用边界；`PublishAot` 注释与实际语义对齐。
+  - 保留项（有意）：analyzer 包维持 `SuppressDependenciesWhenPacking=true`（离线
+    feed 消费者需要无外部依赖图）；`git rm --cached` 未删除磁盘日志，不触发
+    AGENTS.md 的 99_RecycleBin 规则（该规则约束磁盘删除）。

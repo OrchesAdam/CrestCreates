@@ -224,6 +224,23 @@ public static class CrudGenerationModelBuilder
             return null;
         }
 
+        // The entity repository is generated from [Entity(OrmProvider=...)] while the CRUD surface
+        // follows the project-level provider. A mismatch compiles but couples an adapter to the
+        // wrong repository kind, so it is rejected here instead of failing at run time.
+        var entityOrmProvider = FindCrestEntityOrmProvider(entityType);
+        if (entityOrmProvider is not null
+            && !string.Equals(entityOrmProvider, queryProvider, StringComparison.OrdinalIgnoreCase))
+        {
+            diagnostics.Add(new CrudGenerationDiagnostic(
+                CrudDiagnosticIds.QueryProviderUnsupported,
+                $"Entity '{entityType.ToDisplayString()}' declares "
+                + $"[Entity(OrmProvider = \"{entityOrmProvider}\")] but the project CRUD query provider "
+                + $"is '{queryProvider}'; the generated CRUD surface and the entity repository would "
+                + "target different ORMs.",
+                location));
+            return null;
+        }
+
         var excludeProperties = ReadStringArray(attributeData, "ExcludeProperties");
         var allProperties = ReadProperties(entityType);
 
@@ -723,6 +740,18 @@ public static class CrudGenerationModelBuilder
                 continue;
             }
 
+            // The generated repository requires a non-init public setter for every mapped column;
+            // a get-only filter field would otherwise pass here and fail later at column resolution.
+            if (property.SetMethod is null || property.SetMethod.IsInitOnly)
+            {
+                issues.Add(new CrudGenerationDiagnostic(
+                    CrudDiagnosticIds.QueryProviderUnsupported,
+                    $"'{fieldName}' of '{display}' has no non-init public setter; PalORM "
+                    + "materialization cannot map it.",
+                    location));
+                continue;
+            }
+
             var fieldType = property.Type is INamedTypeSymbol
                 { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable
                 ? nullable.TypeArguments[0]
@@ -843,6 +872,28 @@ public static class CrudGenerationModelBuilder
             .Select(data => data.NamedArguments
                 .FirstOrDefault(argument => argument.Key == "TableName").Value.Value as string)
             .FirstOrDefault(name => !string.IsNullOrEmpty(name));
+
+    /// <summary>
+    /// The effective repository provider of the entity: an explicit <c>OrmProvider</c> named argument
+    /// or the entity-attribute default (<c>EfCore</c>). No Crest Entity attribute means the entity
+    /// declares no repository source of its own, so there is nothing to cross-check.
+    /// </summary>
+    private static string? FindCrestEntityOrmProvider(INamedTypeSymbol entityType)
+    {
+        var entityAttribute = entityType.GetAttributes()
+            .FirstOrDefault(data => data.AttributeClass is { } attributeClass
+                && attributeClass.Name is "EntityAttribute" or "Entity"
+                && attributeClass.ContainingNamespace?.ToDisplayString()
+                    == "CrestCreates.Domain.Shared.Attributes");
+        if (entityAttribute is null)
+        {
+            return null;
+        }
+
+        var provider = entityAttribute.NamedArguments
+            .FirstOrDefault(argument => argument.Key == "OrmProvider").Value.Value as string;
+        return string.IsNullOrEmpty(provider) ? CrudQueryProviders.EfCore : provider;
+    }
 
     /// <summary>
     /// Partial-ness is a syntax fact, and the §5.1 contract needs it before emitting a partial

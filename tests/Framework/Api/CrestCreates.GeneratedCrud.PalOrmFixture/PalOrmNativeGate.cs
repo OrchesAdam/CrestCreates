@@ -312,6 +312,19 @@ public static class PalOrmNativeGate
                 .DeleteAsync(context.CreatedId, context.StampAfterUpdate);
             return true;
         });
+
+        var hidden = false;
+        try
+        {
+            await RunInReadScopeAsync(context, serviceProvider =>
+                serviceProvider.GetRequiredService<PalItemAppService>().GetByIdAsync(context.CreatedId));
+        }
+        catch (CrestEntityNotFoundException)
+        {
+            hidden = true;
+        }
+
+        Check(hidden, "the stamped delete must hide the row from the enforced live predicate");
     }
 
     private static async Task PostDeleteGetNotFoundAsync(GateContext context)

@@ -29,7 +29,7 @@ public class JsonContractContractTestBase
         await Fixture.PackAsync();
         var projectDir = await ConsumerProjectBuilder.CreateProjectAsync(
             Fixture.ProjectsDirectory, spec with { Transport = "Package" }, Fixture.RepositoryRoot,
-            feedDirectory: Fixture.FeedDirectory, packageVersion: "1.0.0");
+            feedDirectory: Fixture.FeedDirectory, packageVersion: Fixture.ToolchainPackageVersion);
         return new ProjectLayout(projectDir, Directory.GetFiles(projectDir, "*.csproj").First(), Fixture.RepositoryRoot);
     }
 

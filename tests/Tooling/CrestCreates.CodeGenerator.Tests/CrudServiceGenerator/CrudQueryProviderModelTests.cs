@@ -154,13 +154,13 @@ public class CrudQueryProviderModelTests
         return CrudGenerationModelBuilder.Build(compilation, "Shop.Application", provider);
     }
 
-    private static void AssertRejected(CrudModelBuildResult result, string messageFragment)
+    private static void AssertRejected(CrudModelBuildResult result, string messageFragment, string? because = null)
     {
         result.Models.Should().BeEmpty("a rejected PalORM contract must not produce a partial model");
         result.Diagnostics.Should().Contain(
             diagnostic => diagnostic.Id == CrudDiagnosticIds.QueryProviderUnsupported
                           && diagnostic.Message.Contains(messageFragment, StringComparison.Ordinal),
-            "CCCRUD009 must name the violated contract; got: "
+            (because ?? "CCCRUD009 must name the violated contract") + "; got: "
             + string.Join(" | ", result.Diagnostics.Select(issue => issue.ToDisplayString())));
     }
 
@@ -278,6 +278,20 @@ public class CrudQueryProviderModelTests
     }
 
     [Fact]
+    public void PalOrm_rejects_init_only_mapped_filter_fields()
+    {
+        var source = ValidEntity(extraMembers: """
+                [PalORM.Column("code")]
+                public string Code { get; init; } = "x";
+        """);
+
+        AssertRejected(
+            Build(source, CrudQueryProviders.PalOrm),
+            "has no non-init public setter",
+            "the repository generator requires a writable mapped column");
+    }
+
+    [Fact]
     public void PalOrm_rejects_incompatible_enum_storage_overrides()
     {
         var source = ValidEntity(extraMembers: """
@@ -326,10 +340,46 @@ public class CrudQueryProviderModelTests
     }
 
     [Fact]
+    public void Entity_OrmProvider_must_match_the_project_query_provider()
+    {
+        var efProjectWithPalOrmEntity = ValidEntity(entityAttributes:
+            "[CrestCreates.Domain.Shared.Attributes.Entity(OrmProvider = \"PalOrm\")]\n        [PalORM.Table(\"products\")]");
+        AssertRejected(
+            Build(efProjectWithPalOrmEntity, CrudQueryProviders.EfCore),
+            "declares [Entity(OrmProvider = \"PalOrm\")] but the project CRUD query provider is 'EfCore'");
+
+        var palOrmProjectWithEfEntity = ValidEntity(entityAttributes:
+            "[CrestCreates.Domain.Shared.Attributes.Entity(OrmProvider = \"EfCore\")]\n        [PalORM.Table(\"products\")]");
+        AssertRejected(
+            Build(palOrmProjectWithEfEntity, CrudQueryProviders.PalOrm),
+            "declares [Entity(OrmProvider = \"EfCore\")] but the project CRUD query provider is 'PalOrm'");
+
+        var palOrmProjectWithDefaultedEntity = ValidEntity(entityAttributes:
+            "[CrestCreates.Domain.Shared.Attributes.Entity(GeneratePermissions = false)]\n        [PalORM.Table(\"products\")]");
+        AssertRejected(
+            Build(palOrmProjectWithDefaultedEntity, CrudQueryProviders.PalOrm),
+            "declares [Entity(OrmProvider = \"EfCore\")]",
+            "an absent OrmProvider means the entity-repository default EfCore, not the project provider");
+    }
+
+    [Fact]
+    public void Matching_entity_and_project_providers_build_the_model()
+    {
+        var source = ValidEntity(entityAttributes:
+            "[CrestCreates.Domain.Shared.Attributes.Entity(OrmProvider = \"PalOrm\")]\n        [PalORM.Table(\"products\")]");
+
+        var result = Build(source, CrudQueryProviders.PalOrm);
+
+        result.Diagnostics.Should().BeEmpty(
+            string.Join(" | ", result.Diagnostics.Select(issue => issue.ToDisplayString())));
+        result.Models.Should().ContainSingle().Which.QueryProvider.Should().Be("PalOrm");
+    }
+
+    [Fact]
     public void PalOrm_rejects_table_name_drift_between_entity_and_mapping()
     {
         var source = ValidEntity(entityAttributes:
-            "[CrestCreates.Domain.Shared.Attributes.Entity(TableName = \"product_rows\")]\n        [PalORM.Table(\"products\")]");
+            "[CrestCreates.Domain.Shared.Attributes.Entity(TableName = \"product_rows\", OrmProvider = \"PalOrm\")]\n        [PalORM.Table(\"products\")]");
 
         AssertRejected(
             Build(source, CrudQueryProviders.PalOrm),

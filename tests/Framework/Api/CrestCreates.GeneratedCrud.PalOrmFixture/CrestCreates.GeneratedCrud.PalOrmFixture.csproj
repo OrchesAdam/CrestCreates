@@ -8,8 +8,9 @@
     <!-- #197 P4 S7 fixture contract: like the EF AotFixture host, the JSON surface must close
          through the generated CRUD contexts only (no reflective fallback). -->
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
-    <!-- PublishAot is selected by -p:CrestCreatesPublishMode=aot through Directory.Build.Aot.props;
-         the same NoWarn surface as the EF host keeps framework-subsystem diagnostics visible in the
+    <!-- PublishAot stays enabled so the AOT analyzers run in every build; the publish flavor is
+         selected by -p:CrestCreatesPublishMode=aot through Directory.Build.Aot.props. The same
+         NoWarn surface as the EF host keeps framework-subsystem diagnostics visible in the
          publish log while the gate asserts none are attributed to this fixture's own projects. -->
     <IsAotCompatible>true</IsAotCompatible>
     <PublishAot>true</PublishAot>

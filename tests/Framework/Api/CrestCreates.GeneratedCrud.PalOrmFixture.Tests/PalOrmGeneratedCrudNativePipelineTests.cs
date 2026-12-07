@@ -53,6 +53,7 @@ public sealed class PalOrmGeneratedCrudNativePipelineTests
         {
             fixture.PublishExitCode.Should().Be(0, fixture.PublishLog);
             fixture.PublishTimedOut.Should().BeFalse("the bounded publish budget must not be exhausted");
+            AssertNativeAotArtifacts(fixture);
             FixtureTaggedIlWarnings(fixture.PublishLog).Should().BeEmpty(
                 "the fixture's own projects must not emit AOT/trim warnings");
 
@@ -119,6 +120,34 @@ public sealed class PalOrmGeneratedCrudNativePipelineTests
         {
             evidence.Write(failure is null ? "passed" : "failed", failure);
         }
+    }
+
+    /// <summary>
+    /// The gate must prove the published entry point is a native artifact: a silently downgraded
+    /// self-contained IL publish would satisfy the exit-code assertions while proving nothing.
+    /// </summary>
+    private static void AssertNativeAotArtifacts(PublishedFixture fixture)
+    {
+        File.Exists(fixture.ExecutablePath).Should().BeTrue(
+            "the native AOT publish must produce the entry executable");
+
+        var header = new byte[4];
+        using (var stream = File.OpenRead(fixture.ExecutablePath))
+        {
+            stream.ReadExactly(header);
+        }
+
+        header.Should().Equal(new byte[] { 0x7F, (byte)'E', (byte)'L', (byte)'F' },
+            "the entry point must be a native ELF binary; a managed apphost would still need the CoreCLR");
+
+        // Build tools copied into the output (e.g. CrestCreates.JsonContracts.Tool) keep their
+        // runtimeconfig; only the entry application's absence of one proves a native publish.
+        File.Exists(Path.Combine(
+                fixture.OutputDirectory, "CrestCreates.GeneratedCrud.PalOrmFixture.runtimeconfig.json"))
+            .Should().BeFalse("a native AOT publish must not ship a CoreCLR runtime configuration");
+
+        File.Exists(Path.Combine(fixture.OutputDirectory, "CrestCreates.GeneratedCrud.PalOrmFixture.dll"))
+            .Should().BeFalse("the entry assembly must not remain a managed IL assembly");
     }
 
     private static async Task<ProcessOutcome> RunGateAsync(string executable, string? mutation)

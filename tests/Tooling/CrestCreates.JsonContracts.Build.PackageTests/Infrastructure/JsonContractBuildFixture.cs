@@ -1,7 +1,19 @@
+using System.Xml.Linq;
+
 namespace CrestCreates.JsonContracts.Build.PackageTests.Infrastructure;
 
 public sealed class JsonContractBuildFixture : IAsyncLifetime
 {
+    /// <summary>
+    /// The toolchain/analyzer packages are packed from the working tree on every fixture run, so the
+    /// version must be unique per run: a fixed 1.0.0 would let NuGet resolve a stale copy from the
+    /// machine cache and silently decouple the consumer tests from the source under test.
+    /// </summary>
+    public string ToolchainPackageVersion { get; private set; } = string.Empty;
+
+    /// <summary>Single source of the vendored PalORM fork version (Directory.Packages.props).</summary>
+    public string PalOrmVersion { get; private set; } = string.Empty;
+
     public string RepositoryRoot { get; private set; } = string.Empty;
     public string FixtureRoot { get; private set; } = string.Empty;
     public string FeedDirectory { get; private set; } = string.Empty;
@@ -26,6 +38,8 @@ public sealed class JsonContractBuildFixture : IAsyncLifetime
     public async Task InitializeAsync()
     {
         RepositoryRoot = FindRepositoryRoot();
+        ToolchainPackageVersion = $"1.0.0-p4-{DateTime.UtcNow:yyyyMMddHHmmss}-{Random.Shared.Next(1000, 9999)}";
+        PalOrmVersion = ReadCentralPackageVersion("CrestCreates.PalORM.Core");
         FixtureRoot = Path.Combine(Path.GetTempPath(), $"JsonContract_{Guid.NewGuid():N}");
         FeedDirectory = Path.Combine(FixtureRoot, "feed");
         PackagesDirectory = Path.Combine(FixtureRoot, "packages");
@@ -88,11 +102,15 @@ public sealed class JsonContractBuildFixture : IAsyncLifetime
         if (!File.Exists(PackagePath))
         {
             var taskProjectDir = Path.Combine(RepositoryRoot, "src", "Tooling", "CrestCreates.JsonContracts.BuildTasks");
-            var result = await DotNetProcess.RunAsync(taskProjectDir, "pack --configuration Debug --disable-build-servers", timeout: TimeSpan.FromMinutes(3));
+            var result = await DotNetProcess.RunAsync(
+                taskProjectDir,
+                $"pack --configuration Debug --disable-build-servers -p:PackageVersion={ToolchainPackageVersion}",
+                timeout: TimeSpan.FromMinutes(3));
             if (result.ExitCode != 0)
                 throw new InvalidOperationException($"Failed to pack: {result.StandardError}");
 
-            var nupkg = Path.Combine(taskProjectDir, "bin", "Debug", "CrestCreates.JsonContracts.Build.1.0.0.nupkg");
+            var nupkg = Path.Combine(
+                taskProjectDir, "bin", "Debug", $"CrestCreates.JsonContracts.Build.{ToolchainPackageVersion}.nupkg");
             if (!File.Exists(nupkg))
                 throw new InvalidOperationException($"Package not found at {nupkg}");
 
@@ -106,12 +124,13 @@ public sealed class JsonContractBuildFixture : IAsyncLifetime
             var codeGeneratorProject = Path.Combine(RepositoryRoot, "src", "Tooling", "CrestCreates.CodeGenerator");
             var result = await DotNetProcess.RunAsync(
                 codeGeneratorProject,
-                $"pack --configuration Debug --disable-build-servers -p:PackageVersion=1.0.0 -p:SuppressDependenciesWhenPacking=true -o \"{FeedDirectory}\"",
+                $"pack --configuration Debug --disable-build-servers -p:PackageVersion={ToolchainPackageVersion} -p:SuppressDependenciesWhenPacking=true -o \"{FeedDirectory}\"",
                 timeout: TimeSpan.FromMinutes(3));
             if (result.ExitCode != 0)
                 throw new InvalidOperationException($"Failed to pack CodeGenerator: {result.StandardError}{result.StandardOutput}");
 
-            CodeGeneratorPackagePath = Path.Combine(FeedDirectory, "CrestCreates.CodeGenerator.1.0.0.nupkg");
+            CodeGeneratorPackagePath = Path.Combine(
+                FeedDirectory, $"CrestCreates.CodeGenerator.{ToolchainPackageVersion}.nupkg");
             if (!File.Exists(CodeGeneratorPackagePath))
                 throw new InvalidOperationException($"CodeGenerator package not found at {CodeGeneratorPackagePath}");
         }
@@ -135,6 +154,16 @@ public sealed class JsonContractBuildFixture : IAsyncLifetime
         var result = await DotNetProcess.RunAsync(projectDir, $"build --configuration {configuration} --disable-build-servers", timeout: TimeSpan.FromMinutes(2));
         if (result.ExitCode != 0)
             throw new InvalidOperationException($"Failed to build {projectDir} ({configuration}): {result.StandardError}");
+    }
+
+    private string ReadCentralPackageVersion(string packageId)
+    {
+        var document = XDocument.Load(Path.Combine(RepositoryRoot, "Directory.Packages.props"));
+        return document.Descendants("PackageVersion")
+                   .FirstOrDefault(element => (string?)element.Attribute("Include") == packageId)
+                   ?.Attribute("Version")?.Value
+               ?? throw new InvalidOperationException(
+                   $"Directory.Packages.props has no PackageVersion for '{packageId}'.");
     }
 
     private static string FindRepositoryRoot()

@@ -30,5 +30,6 @@ public sealed record ConsumerSpec(
     string[] ExtraPackageSources = default!,
     bool IncludeCoreAbstractionsPackage = true,
     // CRUD consumers pull full transitive framework graphs; the isolated cache would re-download
-    // them on every fixture, so they restore against the machine cache instead.
+    // them on every fixture. Staleness is instead excluded by the fixture's per-run unique
+    // toolchain package version (ToolchainPackageVersion), which NuGet cannot resolve from cache.
     bool IsolatedPackageCache = true);

@@ -6,12 +6,12 @@ namespace CrestCreates.JsonContracts.Build.PackageTests.Crud;
 /// <summary>
 /// #197 P4 S8: the G4 "real declaration -> diagnostics -> generation" chain is exercised through an
 /// ordinary MSBuild consumer that lives outside the repository. The Repository variant mirrors the
-/// in-repo Feature wiring; the Package variant consumes only the packed toolchain, the packed
-/// analyzer and the vendored PalORM feed.
+/// in-repo Feature wiring; the Package variant receives the toolchain and the analyzer from the
+/// local feed while the CrestCreates framework projects stay repository references (the test proves
+/// the packaged toolchain, not framework distribution).
 /// </summary>
 public sealed class CrudPalOrmConsumerContractTests(JsonContractBuildFixture fixture) : JsonContractContractTestBase(fixture)
 {
-    private const string PalOrmVersion = "7.1.0-crest.3";
     private const string NuGetOrgSource = "https://api.nuget.org/v3/index.json";
 
     private static readonly string[] s_frameworkProjects =
@@ -84,6 +84,18 @@ public sealed class CrudPalOrmConsumerContractTests(JsonContractBuildFixture fix
         s_widgetSources[0].Replace("[Table(\"crud_consumer_widget\")]\n", "", StringComparison.Ordinal),
     ];
 
+    // The provider switch flips only the project-level selection. The entity must not pin its own
+    // [Entity(OrmProvider=...)]: the dual-source consistency check rejects a global provider that
+    // contradicts the entity declaration, which is exercised by the model tests instead.
+    private static readonly string[] s_switchSources =
+    [
+        s_widgetSources[0].Replace(
+            "[Entity(OrmProvider = \"PalOrm\", GenerateAuditing = false, GeneratePermissions = false)]\n",
+            "",
+            StringComparison.Ordinal),
+        s_widgetSources[1],
+    ];
+
     private ConsumerSpec CreateSpec(
         string transport,
         string[] sources,
@@ -99,8 +111,8 @@ public sealed class CrudPalOrmConsumerContractTests(JsonContractBuildFixture fix
             AnalyzerProjectReferences: analyzerProjectReferences ?? Array.Empty<string>(),
             PackageReferences:
             [
-                $"CrestCreates.PalORM.Core@{PalOrmVersion}",
-                $"CrestCreates.PalORM.SourceGen@{PalOrmVersion}",
+                $"CrestCreates.PalORM.Core@{Fixture.PalOrmVersion}",
+                $"CrestCreates.PalORM.SourceGen@{Fixture.PalOrmVersion}",
                 .. extraReferences,
             ],
             FrameworkReferences: ["Microsoft.AspNetCore.App"],
@@ -131,6 +143,8 @@ public sealed class CrudPalOrmConsumerContractTests(JsonContractBuildFixture fix
         var result = await BuildAsync(project);
 
         result.ExitCode.Should().Be(0, result.StandardError + result.StandardOutput);
+        (result.StandardOutput + result.StandardError).Should().NotContain("CS8629",
+            "the generated PalORM adapter must suppress its own nullable-value flow warning");
 
         var bundle = ReadCrudFile(project, "CrestCreates.Crud.g.cs");
         bundle.Should().Contain("IPalOrmTypedQuery<");
@@ -151,17 +165,25 @@ public sealed class CrudPalOrmConsumerContractTests(JsonContractBuildFixture fix
     }
 
     [Fact]
-    public async Task Package_transport_standalone_consumer_gets_the_packed_toolchain_and_analyzer()
+    public async Task Package_transport_consumer_gets_the_packed_toolchain_and_analyzer()
     {
         var spec = CreateSpec(
             "Package",
             s_widgetSources,
-            extraPackageReferences: ["CrestCreates.CodeGenerator@1.0.0"]);
+            extraPackageReferences: [$"CrestCreates.CodeGenerator@{Fixture.ToolchainPackageVersion}"]);
         var project = await CreateConsumerAsync(spec);
 
         var result = await BuildAsync(project);
 
         result.ExitCode.Should().Be(0, result.StandardError + result.StandardOutput);
+        (result.StandardOutput + result.StandardError).Should().NotContain("CS8629",
+            "the generated PalORM adapter must suppress its own nullable-value flow warning");
+
+        // Restore must bind the run-local pack, never a stale copy from the machine cache: the
+        // fixture version is unique per run, so these ids can only come from this fixture's feed.
+        var assets = File.ReadAllText(Path.Combine(project.ProjectDirectory, "obj", "project.assets.json"));
+        assets.Should().Contain($"CrestCreates.CodeGenerator/{Fixture.ToolchainPackageVersion}");
+        assets.Should().Contain($"CrestCreates.JsonContracts.Build/{Fixture.ToolchainPackageVersion}");
 
         var bundle = ReadCrudFile(project, "CrestCreates.Crud.g.cs");
         bundle.Should().Contain("WhereValue(");
@@ -205,7 +227,7 @@ public sealed class CrudPalOrmConsumerContractTests(JsonContractBuildFixture fix
     {
         var spec = CreateSpec(
             "Repository",
-            s_widgetSources,
+            s_switchSources,
             queryProvider: "EfCore",
             analyzerProjectReferences: ["src/Tooling/CrestCreates.CodeGenerator"]);
         var project = await CreateConsumerAsync(spec);

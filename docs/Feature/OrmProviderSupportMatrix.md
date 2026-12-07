@@ -132,3 +132,28 @@
 - **维护约束**：行为契约（删除重载语义、无 stamp 幂等、租户读写归属、审计字段、取消、批次删除拒绝）变更时，两仓储必须在同一变更中同步修改，并由既有 `Issue130*` 套件（本矩阵 §2）作为行为基线；不得只改一侧。
 - **退出条件（何时重新评估）**：任一仓储超过约 1500 行、新增第三个 SDK Provider、或同一缺陷在两份实现中重复出现两次，则改为抽取共享执行内核；届时必须先补齐与现有证据等价的回归套件。
 - **边界**：本决策不改变任何 supported/unsupported 判定，也不推导 trim/NativeAOT 或非 SQLite 证据。
+
+## 6. PalORM generated CRUD 边界（Issue #197 P4，2026-12-07）
+
+项目级 `CrestCreatesCrudQueryProvider=PalOrm` 可生成 PalORM 变体的 CRUD 服务与 typed
+query adapter；实体须携带 PalORM `[Table]`/`[Key]` 授权映射，且 `[Entity(OrmProvider=…)]`
+必须与项目级 provider 一致（实体缺省为 `EfCore`）——错配在生成期报 `CCCRUD009`，
+不再等到运行时才失败。以下为有意保留的 provider 边界，切换前必须确认：
+
+1. **nullable 过滤语义**：可空字段的 `NotEquals`/`NotIn` 在 PalORM 路径走 SQL 三值逻辑
+   （排除 NULL 行），EF 路径走 C# null 补偿（包含 NULL 行）。依赖 `x != value` 命中
+   NULL 行的查询在 PalORM 下结果不同。
+2. **自定义 `IDataPermissionFilter`**：EF CRUD 调用注册的自定义过滤器；PalORM 路径只
+   执行仓储内置的 self/org/org-sub 数据权限规则，自定义实现被忽略。需要自定义过滤器
+   语义时不要切换到 PalORM。
+3. **读路径要求活跃 UoW 会话**：PalORM 仓储 `GetByIdAsync`/`GetListAsync`（经
+   `CreateTypedQuery`）要求在 `IUnitOfWorkManager` 活动中执行。生成的 CRUD 服务方法带
+   `[UnitOfWorkMo]`，由 AOP 帧自动建立作用域；绕过生成服务直接使用仓储的宿主必须
+   自行 `BeginScope`，否则读操作确定性抛出 `InvalidOperationException`。
+4. **条件写 fail-closed**：stamped 更新/删除为 0 行即 `CrestConcurrencyException`；
+   生成服务同样依赖 `[UnitOfWorkMo]` 事务帧。
+
+验证入口：`tests/Framework/Web/CrestCreates.IntegrationTests/PalOrm/PalOrmGeneratedCrudContractTests`
+（真实 PostgreSQL JIT）、`tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture.Tests`
+（NativeAOT publish/link/run 门禁）、`tests/Tooling/CrestCreates.JsonContracts.Build.PackageTests/Crud`
+（独立 MSBuild 消费者）。

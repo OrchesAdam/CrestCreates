@@ -11,10 +11,6 @@
     <!-- D2: the whole CRUD toolchain (manifest task, generator and analyzer) reads this
          compiler-visible property; PalOrm selects the typed PalORM adapter/service branch. -->
     <CrestCreatesCrudQueryProvider>PalOrm</CrestCreatesCrudQueryProvider>
-    <!-- The generated PalORM adapter types nullable-column selector lambdas as (T)entity.X for the
-         typed WhereValue/WhereNull overloads; the cast is translated to SQL and never executed, so
-         the nullable-value flow warning is compile noise from the checked-in precompile bundle. -->
-    <NoWarn>$(NoWarn);CS8629</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
