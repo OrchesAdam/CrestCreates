@@ -1,0 +1,33 @@
+# run: issue-197-p4-g4
+# head: 0f1b1f3de652d4a165d6527abb42f3861163ab1e (worktree dirty: P4 S1-S8 uncommitted)
+# branch: feat/issue-197-p4-generated-crud-typed-adapter-20261207
+# start: n/a (direct host run; see log for host startup)
+# cmd: CREST_PALORM_TEST_PG_CONNECTION='...' CREST_PALORM_GATE_MUTATION=wrong-expectation dotnet run --project tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture -- --palorm-gate (JIT smoke host)
+# end: 2026-12-07T12:23:00
+# exit: 1
+
+info: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[62]
+      User profile is available. Using '/home/orches/.aspnet/DataProtection-Keys' as key repository; keys will not be encrypted at rest.
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://127.0.0.1:45205
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Production
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates
+palorm-gate schema: palormgate_6b2ac10a1470419a82a9b23e0c4dcf5c
+dual-feature-activation:PASS
+create:FAIL InvalidOperationException: the created name must round-trip (expected 'gate-item-d4d2adec-WRONG')
+get-by-id:FAIL CrestEntityNotFoundException: Entity not found.
+search-filter-sort-page:PASS
+search-default-sort:PASS
+update-with-stamp:FAIL CrestEntityNotFoundException: Entity not found.
+stale-stamp-rejected:FAIL CrestEntityNotFoundException: Entity not found.
+delete-with-stamp:FAIL CrestPreconditionRequiredException: Precondition required.
+post-delete-get-not-found:PASS
+tenant-isolation:PASS
+second-feature-typed-seam:PASS
+info: Microsoft.Hosting.Lifetime[0]
+      Application is shutting down...
+palorm-gate failures: create: InvalidOperationException: the created name must round-trip (expected 'gate-item-d4d2adec-WRONG') | get-by-id: CrestEntityNotFoundException: Entity not found. | update-with-stamp: CrestEntityNotFoundException: Entity not found. | stale-stamp-rejected: CrestEntityNotFoundException: Entity not found. | delete-with-stamp: CrestPreconditionRequiredException: Precondition required.

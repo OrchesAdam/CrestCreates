@@ -21,6 +21,9 @@
     <ProjectReference Include="../../../../src/Runtime/Eventing/CrestCreates.Event/CrestCreates.Event.csproj" />
     <ProjectReference Include="../../../../src/Runtime/Eventing/CrestCreates.EventBus.Local/CrestCreates.EventBus.Local.csproj" />
     <ProjectReference Include="../../../Shared/CrestCreates.TestServices/CrestCreates.TestServices.csproj" />
+    <ProjectReference Include="../../Api/CrestCreates.GeneratedCrud.PalOrmFixture.Domain/CrestCreates.GeneratedCrud.PalOrmFixture.Domain.csproj" />
+    <ProjectReference Include="../../Api/CrestCreates.GeneratedCrud.PalOrmFixture.Feature/CrestCreates.GeneratedCrud.PalOrmFixture.Feature.csproj" />
+    <ProjectReference Include="../../Api/CrestCreates.GeneratedCrud.PalOrmFixture.SecondFeature/CrestCreates.GeneratedCrud.PalOrmFixture.SecondFeature.csproj" />
   </ItemGroup>
 
   <ItemGroup>

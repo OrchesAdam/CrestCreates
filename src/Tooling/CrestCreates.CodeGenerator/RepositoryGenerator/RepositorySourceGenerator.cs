@@ -224,6 +224,13 @@ namespace CrestCreates.CodeGenerator.RepositoryGenerator
                             continue;
                         }
 
+                        // PalORM repositories are emitted by EntitySourceGenerator with the provider-generic
+                        // shape; the EF expression-shaped interface is not part of the PalORM surface.
+                        if (ormProvider == "PalOrm")
+                        {
+                            continue;
+                        }
+
                         // 注意：现在同时支持 GenerateRepositoryAttribute 和 GenerateEntityAttribute
                         GenerateRepositoryInterface(context, entityClass);
                         // 不生成Repository实现类，由用户手动创建并继承EntitySourceGenerator生成的基类

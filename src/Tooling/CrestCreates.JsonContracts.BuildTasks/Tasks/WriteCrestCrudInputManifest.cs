@@ -56,6 +56,9 @@ public class WriteCrestCrudInputManifest : ITask
 
     public string ToolAssemblyPath { get; set; } = string.Empty;
 
+    /// <summary>#197 P4: ORM provider the CRUD typed query adapter binds to; part of the fingerprint.</summary>
+    public string QueryProvider { get; set; } = string.Empty;
+
     /// <summary>Diagnostic prefix for path-boundary failures (CCCRUD / CCHTTP).</summary>
     protected virtual string ErrorPrefix => "CCCRUD";
 
@@ -94,6 +97,7 @@ public class WriteCrestCrudInputManifest : ITask
             ModelSchemaVersion,
             ToolSemanticVersion,
             ToolAssemblyPath,
+            QueryProvider,
             DefineConstants,
             SourceFiles.Select(item => item.ItemSpec),
             ReferencePaths.Select(item => item.ItemSpec),

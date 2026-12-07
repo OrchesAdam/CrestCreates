@@ -27,6 +27,7 @@ internal static class CrestInputManifestWriter
         string modelSchemaVersion,
         string toolSemanticVersion,
         string toolAssemblyPath,
+        string queryProvider,
         string defineConstants,
         IEnumerable<string> sources,
         IEnumerable<string> references,
@@ -49,6 +50,10 @@ internal static class CrestInputManifestWriter
             writer.WriteString("modelSchemaVersion", modelSchemaVersion);
             writer.WriteString("toolSemanticVersion", toolSemanticVersion);
             writer.WriteString("toolAssemblyHash", HashFile(toolAssemblyPath));
+            if (!string.IsNullOrEmpty(queryProvider))
+            {
+                writer.WriteString("queryProvider", queryProvider);
+            }
             WriteArray(writer, "defineConstants", defineConstants.Split(';',
                 StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
             WriteFiles(writer, "sources", sources);

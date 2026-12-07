@@ -93,4 +93,15 @@ internal static class CrudServiceDiagnostics
         category: Category,
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
+
+    /// <summary>
+    /// CCCRUD009: The configured CRUD query provider is unknown or the entity does not satisfy its contract.
+    /// </summary>
+    public static readonly DiagnosticDescriptor QueryProviderUnsupported = new(
+        id: CrudServiceDiagnosticCodes.QueryProviderUnsupportedValue,
+        title: "CRUD query provider unsupported",
+        messageFormat: "CRUD query provider or entity contract is unsupported: {0}",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
 }

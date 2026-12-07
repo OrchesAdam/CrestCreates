@@ -135,7 +135,8 @@
         TaskSemanticVersion="$(CrestCreatesJsonContractsTaskSemanticVersion)"
         ToolPath="$(CrestCreatesJsonContractsToolPath)"
         CrudOutputsManifestPath="$(_CrestCrudOutputsManifestFullPath)"
-        AppServiceHttpOutputsManifestPath="$(_CrestAppServiceHttpOutputsManifestFullPath)">
+        AppServiceHttpOutputsManifestPath="$(_CrestAppServiceHttpOutputsManifestFullPath)"
+        QueryProvider="$(CrestCreatesCrudQueryProvider)">
       <Output TaskParameter="GeneratedContextCount" PropertyName="CrestCreatesJsonContractGeneratedContextCount" />
       <Output TaskParameter="GeneratedSurfaceRootCount" PropertyName="CrestCreatesJsonContractGeneratedSurfaceRootCount" />
       <Output TaskParameter="GeneratedExplicitRootCount" PropertyName="CrestCreatesJsonContractGeneratedExplicitRootCount" />

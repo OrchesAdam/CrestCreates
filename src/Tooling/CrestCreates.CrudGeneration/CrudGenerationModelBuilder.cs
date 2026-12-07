@@ -22,6 +22,9 @@ public static class CrudDiagnosticIds
     public const string QueryConfigurationUnsupported = "CCCRUD007";
     public const string LegacyContractMismatch = "CCCRUD008";
 
+    /// <summary>#197 P4: the configured CRUD query provider is unknown or the entity does not satisfy its contract.</summary>
+    public const string QueryProviderUnsupported = "CCCRUD009";
+
     /// <summary>Non-error marker used for informational records only.</summary>
     public const string Info = "CCCRUD000";
 }
@@ -44,6 +47,10 @@ public static class CrudGenerationModelBuilder
 
     /// <summary>The framework tenant marker actually shipped in DataFilter (Domain.Shared has none).</summary>
     private const string MultiTenantInterfaceFullName = "CrestCreates.DataFilter.Entities.IMultiTenant";
+
+    /// <summary>#197 P4: the PalORM tenant marker the repository generator and the adapter contract validate.</summary>
+    private const string PalOrmTenantInterfaceFullName =
+        "CrestCreates.Domain.Shared.Entities.Auditing.IMustHaveTenant";
 
     /// <summary>Members that are never read from Create/Update bodies.</summary>
     private static readonly IReadOnlyList<string> CreateExcludedFields =
@@ -89,14 +96,27 @@ public static class CrudGenerationModelBuilder
         "Microsoft.Extensions.DependencyInjection.IServiceCollection",
     ];
 
-    public static CrudModelBuildResult Build(Compilation compilation, string assemblyName)
+    public static CrudModelBuildResult Build(
+        Compilation compilation,
+        string assemblyName,
+        string queryProvider = CrudQueryProviders.EfCore)
     {
         var models = new List<CrudGenerationModel>();
         var diagnostics = new List<CrudGenerationDiagnostic>();
 
+        if (!CrudQueryProviders.IsKnown(queryProvider))
+        {
+            diagnostics.Add(new CrudGenerationDiagnostic(
+                CrudDiagnosticIds.QueryProviderUnsupported,
+                $"Unsupported CRUD query provider '{queryProvider}'; expected "
+                + $"'{CrudQueryProviders.EfCore}' or '{CrudQueryProviders.PalOrm}'.",
+                null));
+            return new CrudModelBuildResult(models, diagnostics);
+        }
+
         foreach (var declaration in DiscoverDeclarations(compilation))
         {
-            var model = BuildOne(compilation, assemblyName, declaration, diagnostics);
+            var model = BuildOne(compilation, assemblyName, queryProvider, declaration, diagnostics);
             if (model is not null)
             {
                 models.Add(model);
@@ -128,6 +148,7 @@ public static class CrudGenerationModelBuilder
     private static CrudGenerationModel? BuildOne(
         Compilation compilation,
         string assemblyName,
+        string queryProvider,
         INamedTypeSymbol serviceClass,
         List<CrudGenerationDiagnostic> diagnostics)
     {
@@ -251,6 +272,19 @@ public static class CrudGenerationModelBuilder
             ? queryable
             : sortable.Distinct(StringComparer.Ordinal).ToArray();
 
+        // #197 P4: the PalORM adapter emits typed fragments over the authored mapping, so the entity
+        // must satisfy the PalORM contract the same way the generated repository generator requires it.
+        if (queryProvider == CrudQueryProviders.PalOrm)
+        {
+            var palOrmIssues = ValidatePalOrmContract(
+                entityType, filterableFields, sortableFields, location);
+            if (palOrmIssues.Count > 0)
+            {
+                diagnostics.AddRange(palOrmIssues);
+                return null;
+            }
+        }
+
         return new CrudGenerationModel
         {
             OwnerAssemblyName = assemblyName,
@@ -264,6 +298,7 @@ public static class CrudGenerationModelBuilder
             ContractsNamespace = contractsNamespace,
             RoutePrefix = routePrefix,
             CapabilityIdPrefix = capabilityIdPrefix,
+            QueryProvider = queryProvider,
             EntityHasConcurrencyStamp = hasConcurrencyStamp,
             EntityHasTenantId = ImplementsInterface(entityType, MultiTenantInterfaceFullName),
             SupportsPermissionNames = compilation.GetTypeByMetadataName(
@@ -591,6 +626,223 @@ public static class CrudGenerationModelBuilder
     private static bool ImplementsInterface(INamedTypeSymbol type, string fullMetadataName) =>
         type.AllInterfaces.Any(@interface =>
             @interface.OriginalDefinition.ToDisplayString() == fullMetadataName);
+
+    /// <summary>
+    /// #197 P4 D7: the entity contract the PalORM typed query adapter depends on. The adapter emits
+    /// typed fragments over the authored mapping, so the entity must carry [Table]/[Key] through the
+    /// base chain, expose a storeable tenant column, keep filter/sort fields on mapped columns and use
+    /// text-storable enums. Every violation is one CCCRUD009 diagnostic and no model is produced.
+    /// </summary>
+    private static IReadOnlyList<CrudGenerationDiagnostic> ValidatePalOrmContract(
+        INamedTypeSymbol entityType,
+        IReadOnlyList<string> filterableFields,
+        IReadOnlyList<string> sortableFields,
+        CrudSourceLocation location)
+    {
+        var issues = new List<CrudGenerationDiagnostic>();
+        var display = entityType.ToDisplayString();
+
+        var table = FindPalOrmTableAttribute(entityType);
+        var tableName = table is { ConstructorArguments.Length: 1 }
+            ? table.ConstructorArguments[0].Value as string
+            : null;
+        if (table is null || string.IsNullOrEmpty(tableName))
+        {
+            issues.Add(new CrudGenerationDiagnostic(
+                CrudDiagnosticIds.QueryProviderUnsupported,
+                $"Entity '{display}' has no authored PalORM [Table] annotation; the PalORM CRUD "
+                + "adapter only maps authored annotation sets.",
+                location));
+            return issues;
+        }
+
+        var mappedProperties = GetPalOrmMappedProperties(entityType);
+        var keys = mappedProperties
+            .Where(property => FindPalOrmAttribute(property, "Key") is not null)
+            .ToArray();
+        if (keys.Length != 1)
+        {
+            issues.Add(new CrudGenerationDiagnostic(
+                CrudDiagnosticIds.QueryProviderUnsupported,
+                $"Entity '{display}' must declare exactly one PalORM [Key] among its mapped columns; "
+                + $"found {keys.Length}.",
+                location));
+        }
+        else if (keys[0].SetMethod is null || keys[0].SetMethod!.IsInitOnly)
+        {
+            issues.Add(new CrudGenerationDiagnostic(
+                CrudDiagnosticIds.QueryProviderUnsupported,
+                $"The PalORM [Key] property '{keys[0].Name}' of '{display}' must have a non-init "
+                + "public setter.",
+                location));
+        }
+
+        if (ImplementsInterface(entityType, PalOrmTenantInterfaceFullName))
+        {
+            var tenant = mappedProperties.FirstOrDefault(property =>
+                string.Equals(property.Name, "TenantId", StringComparison.Ordinal));
+            if (tenant is null)
+            {
+                issues.Add(new CrudGenerationDiagnostic(
+                    CrudDiagnosticIds.QueryProviderUnsupported,
+                    $"Entity '{display}' implements IMustHaveTenant but has no mapped PalORM "
+                    + "TenantId column.",
+                    location));
+            }
+            else if (IsNullableProperty(tenant))
+            {
+                issues.Add(new CrudGenerationDiagnostic(
+                    CrudDiagnosticIds.QueryProviderUnsupported,
+                    $"The PalORM TenantId column of '{display}' must not be nullable.",
+                    location));
+            }
+        }
+
+        var entityTableName = FindCrestEntityTableName(entityType);
+        if (entityTableName is not null
+            && !string.Equals(entityTableName, tableName, StringComparison.Ordinal))
+        {
+            issues.Add(new CrudGenerationDiagnostic(
+                CrudDiagnosticIds.QueryProviderUnsupported,
+                $"Entity '{display}' declares [Entity(TableName = \"{entityTableName}\")] but its "
+                + $"PalORM [Table] names '{tableName}'; the mapping has one table authority.",
+                location));
+        }
+
+        foreach (var fieldName in filterableFields.Concat(sortableFields).Distinct(StringComparer.Ordinal))
+        {
+            var property = mappedProperties.FirstOrDefault(candidate =>
+                string.Equals(candidate.Name, fieldName, StringComparison.Ordinal));
+            if (property is null)
+            {
+                issues.Add(new CrudGenerationDiagnostic(
+                    CrudDiagnosticIds.QueryProviderUnsupported,
+                    $"'{fieldName}' is not a mapped PalORM column of '{display}'; the typed query "
+                    + "adapter cannot filter or sort on it.",
+                    location));
+                continue;
+            }
+
+            var fieldType = property.Type is INamedTypeSymbol
+                { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable
+                ? nullable.TypeArguments[0]
+                : property.Type;
+            if (fieldType is not INamedTypeSymbol { TypeKind: TypeKind.Enum } enumType)
+            {
+                continue;
+            }
+
+            if (HasIncompatiblePalOrmStoreAs(FindPalOrmAttribute(property, "Column")))
+            {
+                issues.Add(new CrudGenerationDiagnostic(
+                    CrudDiagnosticIds.QueryProviderUnsupported,
+                    $"'{fieldName}' overrides PalORM enum storage; the generated CRUD contract "
+                    + "filters and sorts enums as text.",
+                    location));
+            }
+
+            if (HasAliasedEnumValues(enumType))
+            {
+                issues.Add(new CrudGenerationDiagnostic(
+                    CrudDiagnosticIds.QueryProviderUnsupported,
+                    $"'{fieldName}' uses enum '{enumType.Name}' with aliased member values; PalORM "
+                    + "text storage cannot round-trip aliases.",
+                    location));
+            }
+        }
+
+        return issues;
+    }
+
+    private static AttributeData? FindPalOrmTableAttribute(INamedTypeSymbol entityType)
+    {
+        for (var current = entityType; current is not null; current = current.BaseType)
+        {
+            var table = FindPalOrmAttribute(current, "Table");
+            if (table is not null)
+            {
+                return table;
+            }
+        }
+
+        return null;
+    }
+
+    private static IReadOnlyList<IPropertySymbol> GetPalOrmMappedProperties(INamedTypeSymbol entityType)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var properties = new List<IPropertySymbol>();
+        for (var current = entityType; current is not null; current = current.BaseType)
+        {
+            foreach (var property in current.GetMembers().OfType<IPropertySymbol>())
+            {
+                if (property.DeclaredAccessibility != Accessibility.Public
+                    || property.IsStatic
+                    || property.IsIndexer
+                    || property.GetMethod is null
+                    || !seen.Add(property.Name))
+                {
+                    continue;
+                }
+
+                if (FindPalOrmAttribute(property, "NotMapped") is not null)
+                {
+                    continue;
+                }
+
+                properties.Add(property);
+            }
+        }
+
+        return properties;
+    }
+
+    /// <summary>
+    /// PalORM attributes are recognised by their metadata namespace (namespace <c>PalORM</c>), never by
+    /// a short name, so a same-named test stub or another ORM's attribute can never satisfy the contract.
+    /// </summary>
+    private static AttributeData? FindPalOrmAttribute(ISymbol symbol, string attributeName) =>
+        symbol.GetAttributes().FirstOrDefault(data =>
+            data.AttributeClass is { } attributeClass
+            && attributeClass.Name == attributeName + "Attribute"
+            && attributeClass.ContainingNamespace?.ToDisplayString() == "PalORM");
+
+    private static bool HasIncompatiblePalOrmStoreAs(AttributeData? column)
+    {
+        if (column is null)
+        {
+            return false;
+        }
+
+        var storeAs = column.NamedArguments.FirstOrDefault(argument => argument.Key == "StoreAs").Value;
+        if (storeAs.Value is null || storeAs.Type is not INamedTypeSymbol storeAsType)
+        {
+            return false;
+        }
+
+        var member = storeAsType.GetMembers().OfType<IFieldSymbol>()
+            .FirstOrDefault(field => field.HasConstantValue
+                && Equals(field.ConstantValue, storeAs.Value));
+        return member is not null && member.Name is not ("Default" or "AsString");
+    }
+
+    private static bool HasAliasedEnumValues(INamedTypeSymbol enumType)
+    {
+        var seen = new HashSet<object>();
+        return enumType.GetMembers().OfType<IFieldSymbol>()
+            .Where(field => field.HasConstantValue)
+            .Any(field => !seen.Add(field.ConstantValue!));
+    }
+
+    private static string? FindCrestEntityTableName(INamedTypeSymbol entityType) =>
+        entityType.GetAttributes()
+            .Where(data => data.AttributeClass is { } attributeClass
+                && attributeClass.Name is "EntityAttribute" or "Entity"
+                && attributeClass.ContainingNamespace?.ToDisplayString()
+                    == "CrestCreates.Domain.Shared.Attributes")
+            .Select(data => data.NamedArguments
+                .FirstOrDefault(argument => argument.Key == "TableName").Value.Value as string)
+            .FirstOrDefault(name => !string.IsNullOrEmpty(name));
 
     /// <summary>
     /// Partial-ness is a syntax fact, and the §5.1 contract needs it before emitting a partial

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using CrestCreates.DbContextProvider.Abstract;
@@ -19,7 +20,7 @@ namespace CrestCreates.Data.PalORM.Query;
 /// 确定性 <see cref="NotSupportedException"/>；<see cref="Select{TResult}"/> 按内存投影实现
 /// （JIT-only，PalORM 部分投影不可执行）。</para>
 /// </summary>
-internal sealed class PalOrmQueryableBuilder<TEntity, TProvider> : IQueryableBuilder<TEntity>
+internal sealed class PalOrmQueryableBuilder<TEntity, TProvider> : IQueryableBuilder<TEntity>, IPalOrmTypedQuery<TEntity>
     where TEntity : class, new()
     where TProvider : IDbProvider
 {
@@ -84,6 +85,24 @@ internal sealed class PalOrmQueryableBuilder<TEntity, TProvider> : IQueryableBui
 
     public IQueryableBuilder<TEntity> WhereIf(bool condition, Expression<Func<TEntity, bool>> predicate)
         => condition ? Where(predicate) : this;
+
+    public IPalOrmTypedQuery<TEntity> WhereValue<TKey>(
+        Expression<Func<TEntity, TKey>> selector, PalOrmFilterOperator op, TKey value)
+        => WhereFragment(BuildScalarFragment(ResolveColumn(selector), op, value));
+
+    public IPalOrmTypedQuery<TEntity> WhereValues<TKey>(
+        Expression<Func<TEntity, TKey>> selector, PalOrmFilterOperator op, IReadOnlyList<TKey> values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        string column = ResolveColumn(selector);
+        var arguments = new object?[values.Count];
+        for (int i = 0; i < arguments.Length; i++)
+            arguments[i] = NormalizeValue(values[i]);
+        return WhereFragment(BuildSetFragment(column, op, arguments));
+    }
+
+    public IPalOrmTypedQuery<TEntity> WhereNull<TKey>(Expression<Func<TEntity, TKey>> selector, bool isNull)
+        => WhereFragment(BuildNullFragment(ResolveColumn(selector), isNull));
 
     public IQueryableBuilder<TEntity> OrderBy<TKey>(Expression<Func<TEntity, TKey>> keySelector)
     {
@@ -207,4 +226,96 @@ internal sealed class PalOrmQueryableBuilder<TEntity, TProvider> : IQueryableBui
 
     private static NotSupportedException Unsupported(string member)
         => new($"PalORM repositories do not support '{member}' in the bounded query surface.");
+
+    internal static string ResolveColumn<TKey>(Expression<Func<TEntity, TKey>> selector)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        Expression body = selector.Body;
+        while (body is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } convert)
+            body = convert.Operand;
+        if (body is not MemberExpression member || member.Expression != selector.Parameters[0])
+            throw new NotSupportedException(
+                "PalORM typed queries only filter on entity properties; "
+                + "the selector must be a direct member access on the entity parameter.");
+        return PalOrmExpressionTranslator.ResolveColumn<TEntity, TProvider>(member.Member.Name);
+    }
+
+    internal static PalOrmSqlFragment BuildScalarFragment(string column, PalOrmFilterOperator op, object? value)
+    {
+        switch (op)
+        {
+            case PalOrmFilterOperator.Equals when value is null:
+                return new PalOrmSqlFragment(column + " IS NULL", Array.Empty<object?>());
+            case PalOrmFilterOperator.NotEquals when value is null:
+                return new PalOrmSqlFragment(column + " IS NOT NULL", Array.Empty<object?>());
+            case PalOrmFilterOperator.Equals:
+            case PalOrmFilterOperator.NotEquals:
+            case PalOrmFilterOperator.GreaterThan:
+            case PalOrmFilterOperator.GreaterThanOrEqual:
+            case PalOrmFilterOperator.LessThan:
+            case PalOrmFilterOperator.LessThanOrEqual:
+                if (value is null)
+                    throw new NotSupportedException(
+                        $"PalORM typed queries do not support relational comparison with null ('{op}').");
+                string sqlOperator = op switch
+                {
+                    PalOrmFilterOperator.Equals => " = ",
+                    PalOrmFilterOperator.NotEquals => " <> ",
+                    PalOrmFilterOperator.GreaterThan => " > ",
+                    PalOrmFilterOperator.GreaterThanOrEqual => " >= ",
+                    PalOrmFilterOperator.LessThan => " < ",
+                    _ => " <= ",
+                };
+                return new PalOrmSqlFragment(
+                    column + sqlOperator + "{0}", new object?[] { NormalizeValue(value) });
+            case PalOrmFilterOperator.Contains:
+            case PalOrmFilterOperator.StartsWith:
+            case PalOrmFilterOperator.EndsWith:
+                if (value is not string text)
+                    throw new ArgumentException(
+                        $"Operator '{op}' requires a string value.", nameof(value));
+                string escaped = EscapeLikePattern(text);
+                string pattern = op switch
+                {
+                    PalOrmFilterOperator.Contains => "%" + escaped + "%",
+                    PalOrmFilterOperator.StartsWith => escaped + "%",
+                    _ => "%" + escaped,
+                };
+                return new PalOrmSqlFragment(
+                    column + " LIKE {0} ESCAPE '!'", new object?[] { pattern });
+            default:
+                throw new ArgumentOutOfRangeException(nameof(op), op, "WhereValue does not accept this operator.");
+        }
+    }
+
+    internal static PalOrmSqlFragment BuildSetFragment(string column, PalOrmFilterOperator op, IReadOnlyList<object?> values)
+    {
+        if (op is not (PalOrmFilterOperator.In or PalOrmFilterOperator.NotIn))
+            throw new ArgumentOutOfRangeException(nameof(op), op, "Set filters support only In and NotIn.");
+        if (values.Count == 0)
+            return op == PalOrmFilterOperator.In ? PalOrmSqlFragment.AlwaysFalse : PalOrmSqlFragment.AlwaysTrue;
+
+        var format = new StringBuilder(column);
+        format.Append(op == PalOrmFilterOperator.In ? " IN (" : " NOT IN (");
+        for (int i = 0; i < values.Count; i++)
+        {
+            if (i > 0)
+                format.Append(", ");
+            format.Append('{').Append(i).Append('}');
+        }
+
+        format.Append(')');
+        return new PalOrmSqlFragment(format.ToString(), values);
+    }
+
+    internal static PalOrmSqlFragment BuildNullFragment(string column, bool isNull)
+        => new(column + (isNull ? " IS NULL" : " IS NOT NULL"), Array.Empty<object?>());
+
+    internal static string EscapeLikePattern(string value)
+        => value.Replace("!", "!!", StringComparison.Ordinal)
+            .Replace("%", "!%", StringComparison.Ordinal)
+            .Replace("_", "!_", StringComparison.Ordinal);
+
+    internal static object? NormalizeValue(object? value)
+        => value is not null && value.GetType().IsEnum ? value.ToString() : value;
 }

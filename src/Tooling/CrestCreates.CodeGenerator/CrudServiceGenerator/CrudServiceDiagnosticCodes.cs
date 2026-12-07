@@ -12,4 +12,5 @@ public static class CrudServiceDiagnosticCodes
     public const string PrecompileInputCorruptedValue = "CCCRUD006";
     public const string FilterSortUnsupportedValue = "CCCRUD007";
     public const string LegacySerializationInconsistentValue = "CCCRUD008";
+    public const string QueryProviderUnsupportedValue = "CCCRUD009";
 }

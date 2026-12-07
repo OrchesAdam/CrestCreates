@@ -20,6 +20,8 @@ public sealed class JsonContractBuildFixture : IAsyncLifetime
     public string CoreAbstractionsPath { get; private set; } = string.Empty;
     public string PackagePath { get; private set; } = string.Empty;
     public string CoreAbstractionsPackagePath { get; private set; } = string.Empty;
+    public string CodeGeneratorPackagePath { get; private set; } = string.Empty;
+    public string PalOrmFeedDirectory { get; private set; } = string.Empty;
 
     public async Task InitializeAsync()
     {
@@ -60,36 +62,59 @@ public sealed class JsonContractBuildFixture : IAsyncLifetime
         RepositoryTargetsPath = Path.Combine(buildDir, "CrestCreates.JsonContracts.Build.Repository.targets");
         CommonPropsPath = Path.Combine(buildDir, "CrestCreates.JsonContracts.Build.Common.props");
         CommonTargetsPath = Path.Combine(buildDir, "CrestCreates.JsonContracts.Build.Common.targets");
+
+        PalOrmFeedDirectory = Path.Combine(RepositoryRoot, "third_party", "palorm-feed");
     }
 
     public async Task PackAsync()
     {
-        if (File.Exists(PackagePath)) return;
+        if (File.Exists(CoreAbstractionsPackagePath) && File.Exists(PackagePath) && File.Exists(CodeGeneratorPackagePath)) return;
 
-        var coreAbstractionsProject = Path.Combine(RepositoryRoot, "src", "Core", "CrestCreates.Core.Abstractions");
-        var corePack = await DotNetProcess.RunAsync(
-            coreAbstractionsProject,
-            $"pack --configuration Debug --no-build --disable-build-servers -p:PackageVersion=1.0.0 -p:SuppressDependenciesWhenPacking=true -o \"{FeedDirectory}\"",
-            timeout: TimeSpan.FromMinutes(3));
-        if (corePack.ExitCode != 0)
-            throw new InvalidOperationException($"Failed to pack Core.Abstractions: {corePack.StandardError}{corePack.StandardOutput}");
-
-        CoreAbstractionsPackagePath = Path.Combine(FeedDirectory, "CrestCreates.Core.Abstractions.1.0.0.nupkg");
         if (!File.Exists(CoreAbstractionsPackagePath))
-            throw new InvalidOperationException($"Core.Abstractions package not found at {CoreAbstractionsPackagePath}");
+        {
+            var coreAbstractionsProject = Path.Combine(RepositoryRoot, "src", "Core", "CrestCreates.Core.Abstractions");
+            var corePack = await DotNetProcess.RunAsync(
+                coreAbstractionsProject,
+                $"pack --configuration Debug --no-build --disable-build-servers -p:PackageVersion=1.0.0 -p:SuppressDependenciesWhenPacking=true -o \"{FeedDirectory}\"",
+                timeout: TimeSpan.FromMinutes(3));
+            if (corePack.ExitCode != 0)
+                throw new InvalidOperationException($"Failed to pack Core.Abstractions: {corePack.StandardError}{corePack.StandardOutput}");
 
-        var taskProjectDir = Path.Combine(RepositoryRoot, "src", "Tooling", "CrestCreates.JsonContracts.BuildTasks");
-        var result = await DotNetProcess.RunAsync(taskProjectDir, "pack --configuration Debug --disable-build-servers", timeout: TimeSpan.FromMinutes(3));
-        if (result.ExitCode != 0)
-            throw new InvalidOperationException($"Failed to pack: {result.StandardError}");
+            CoreAbstractionsPackagePath = Path.Combine(FeedDirectory, "CrestCreates.Core.Abstractions.1.0.0.nupkg");
+            if (!File.Exists(CoreAbstractionsPackagePath))
+                throw new InvalidOperationException($"Core.Abstractions package not found at {CoreAbstractionsPackagePath}");
+        }
 
-        var nupkg = Path.Combine(taskProjectDir, "bin", "Debug", "CrestCreates.JsonContracts.Build.1.0.0.nupkg");
-        if (!File.Exists(nupkg))
-            throw new InvalidOperationException($"Package not found at {nupkg}");
+        if (!File.Exists(PackagePath))
+        {
+            var taskProjectDir = Path.Combine(RepositoryRoot, "src", "Tooling", "CrestCreates.JsonContracts.BuildTasks");
+            var result = await DotNetProcess.RunAsync(taskProjectDir, "pack --configuration Debug --disable-build-servers", timeout: TimeSpan.FromMinutes(3));
+            if (result.ExitCode != 0)
+                throw new InvalidOperationException($"Failed to pack: {result.StandardError}");
 
-        var destNupkg = Path.Combine(FeedDirectory, Path.GetFileName(nupkg));
-        File.Copy(nupkg, destNupkg, overwrite: true);
-        PackagePath = destNupkg;
+            var nupkg = Path.Combine(taskProjectDir, "bin", "Debug", "CrestCreates.JsonContracts.Build.1.0.0.nupkg");
+            if (!File.Exists(nupkg))
+                throw new InvalidOperationException($"Package not found at {nupkg}");
+
+            var destNupkg = Path.Combine(FeedDirectory, Path.GetFileName(nupkg));
+            File.Copy(nupkg, destNupkg, overwrite: true);
+            PackagePath = destNupkg;
+        }
+
+        if (!File.Exists(CodeGeneratorPackagePath))
+        {
+            var codeGeneratorProject = Path.Combine(RepositoryRoot, "src", "Tooling", "CrestCreates.CodeGenerator");
+            var result = await DotNetProcess.RunAsync(
+                codeGeneratorProject,
+                $"pack --configuration Debug --disable-build-servers -p:PackageVersion=1.0.0 -p:SuppressDependenciesWhenPacking=true -o \"{FeedDirectory}\"",
+                timeout: TimeSpan.FromMinutes(3));
+            if (result.ExitCode != 0)
+                throw new InvalidOperationException($"Failed to pack CodeGenerator: {result.StandardError}{result.StandardOutput}");
+
+            CodeGeneratorPackagePath = Path.Combine(FeedDirectory, "CrestCreates.CodeGenerator.1.0.0.nupkg");
+            if (!File.Exists(CodeGeneratorPackagePath))
+                throw new InvalidOperationException($"CodeGenerator package not found at {CodeGeneratorPackagePath}");
+        }
     }
 
     public Task DisposeAsync()

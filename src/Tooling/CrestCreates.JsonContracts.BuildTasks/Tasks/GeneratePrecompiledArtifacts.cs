@@ -62,6 +62,9 @@ public abstract class GeneratePrecompiledArtifacts : ITask
     /// <summary>True when CrestCreatesCodeGeneration is off: formal declarations must then fail the build.</summary>
     public bool ValidateOnly { get; set; }
 
+    /// <summary>#197 P4: the ORM provider the CRUD typed query adapter binds to (CRUD front-end only).</summary>
+    public string QueryProvider { get; set; } = string.Empty;
+
     /// <summary>Bounded wait so a stuck isolated producer cannot hang the build node.</summary>
     public int TimeoutMilliseconds { get; set; } = 300_000;
 
@@ -194,6 +197,11 @@ public abstract class GeneratePrecompiledArtifacts : ITask
         writer.WriteString("TargetFramework", TargetFramework);
         writer.WriteString("ExpectedModelSchemaVersion", ExpectedModelSchemaVersion);
         writer.WriteBoolean("ValidateOnly", ValidateOnly);
+        if (!string.IsNullOrEmpty(QueryProvider))
+        {
+            writer.WriteString("QueryProvider", QueryProvider);
+        }
+
         writer.WriteEndObject();
         writer.Flush();
     }

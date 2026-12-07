@@ -27,7 +27,8 @@ public sealed class JsonContractGenerationEngine
         bool allowUnsafeBlocks,
         string manifestAccessibility,
         string? crudOutputsManifestJson = null,
-        string? appServiceHttpOutputsManifestJson = null)
+        string? appServiceHttpOutputsManifestJson = null,
+        string queryProvider = CrestCreates.Tooling.CrudGeneration.CrudQueryProviders.EfCore)
     {
         var compilation = JsonContractCompilationFactory.Create(
             assemblyName,
@@ -50,7 +51,8 @@ public sealed class JsonContractGenerationEngine
         model.Diagnostics.AddRange(integrationEventDiscovery.Diagnostics);
 
         var crudDiscovery = new CrudJsonSurfaceDiscovery();
-        model.CrudRoots.AddRange(crudDiscovery.Discover(compilation, assemblyName, crudOutputsManifestJson));
+        model.CrudRoots.AddRange(
+            crudDiscovery.Discover(compilation, assemblyName, crudOutputsManifestJson, queryProvider));
         model.Diagnostics.AddRange(crudDiscovery.Diagnostics);
 
         var appServiceHttpDiscovery = new AppServiceHttpJsonSurfaceDiscovery();

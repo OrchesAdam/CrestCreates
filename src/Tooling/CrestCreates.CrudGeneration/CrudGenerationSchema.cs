@@ -9,5 +9,5 @@ namespace CrestCreates.Tooling.CrudGeneration;
 /// </summary>
 internal static class CrudGenerationSchema
 {
-    public const string ModelSchemaVersion = "crud-model-v1";
+    public const string ModelSchemaVersion = "crud-model-v2";
 }

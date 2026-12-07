@@ -1,0 +1,38 @@
+# run: issue-197-p4-g4
+# head: 0f1b1f3de652d4a165d6527abb42f3861163ab1e (worktree dirty: P4 S1-S8 uncommitted)
+# branch: feat/issue-197-p4-generated-crud-typed-adapter-20261207
+# start: 2026-12-07T12:35:04 (est from Total time 35.0342 Seconds)
+# cmd: DOTNET_USE_POLLING_FILE_WATCHER=1 dotnet test tests/Tooling/CrestCreates.JsonContracts.Build.PackageTests/... --filter "FullyQualifiedName~Unknown_query_provider_fails|FullyQualifiedName~Missing_table_mapping_fails"
+# end: 2026-12-07T12:35:04
+# exit: 0
+
+  正在确定要还原的项目…
+  所有项目均是最新的，无法还原。
+  CrestCreates.CodeGenerator -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Tooling/CrestCreates.CodeGenerator/bin/Debug/netstandard2.0/CrestCreates.CodeGenerator.dll
+  CrestCreates.Modularity -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Modularity/CrestCreates.Modularity/bin/Debug/net11.0/CrestCreates.Modularity.dll
+  CrestCreates.ModuleDiagnostics -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Modules/CrestCreates.ModuleDiagnostics/bin/Debug/net11.0/CrestCreates.ModuleDiagnostics.dll
+  CrestCreates.JsonContracts.Build.PackageTests -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Tooling/CrestCreates.JsonContracts.Build.PackageTests/bin/Debug/net11.0/CrestCreates.JsonContracts.Build.PackageTests.dll
+/home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Tooling/CrestCreates.JsonContracts.Build.PackageTests/bin/Debug/net11.0/CrestCreates.JsonContracts.Build.PackageTests.dll (.NETCoreApp,Version=v11.0)的测试运行
+A total of 1 test files matched the specified pattern.
+/home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Tooling/CrestCreates.JsonContracts.Build.PackageTests/bin/Debug/net11.0/CrestCreates.JsonContracts.Build.PackageTests.dll
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.5+1b188a7b0a (64-bit .NET 11.0.0)
+[xUnit.net 00:00:00.06]   Discovering: CrestCreates.JsonContracts.Build.PackageTests
+[xUnit.net 00:00:00.09]   Discovered:  CrestCreates.JsonContracts.Build.PackageTests
+[xUnit.net 00:00:00.11]   Starting:    CrestCreates.JsonContracts.Build.PackageTests
+     Warning:
+     The component "Fluent Assertions" is governed by the rules defined in the Xceed License Agreement and
+     the Xceed Fluent Assertions Community License. You may use Fluent Assertions free of charge for
+     non-commercial use only. An active subscription is required to use Fluent Assertions for commercial use.
+     Please contact Xceed Sales mailto:sales@xceed.com to acquire a subscription at a very low cost.
+     A paid commercial license supports the development and continued increasing support of
+     Fluent Assertions users under both commercial and community licenses. Help us
+     keep Fluent Assertions at the forefront of unit testing.
+     For more information, visit https://xceed.com/products/unit-testing/fluent-assertions/
+  Passed CrestCreates.JsonContracts.Build.PackageTests.Crud.CrudPalOrmConsumerContractTests.Missing_table_mapping_fails_with_CCCREPO003 [12 s]
+[xUnit.net 00:00:34.54]   Finished:    CrestCreates.JsonContracts.Build.PackageTests
+  Passed CrestCreates.JsonContracts.Build.PackageTests.Crud.CrudPalOrmConsumerContractTests.Unknown_query_provider_fails_with_CCCRUD009 [9 s]
+
+Test Run Successful.
+Total tests: 2
+     Passed: 2
+ Total time: 35.0342 Seconds

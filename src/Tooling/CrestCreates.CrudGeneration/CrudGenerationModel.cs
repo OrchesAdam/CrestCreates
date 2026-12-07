@@ -49,6 +49,13 @@ public sealed record CrudGenerationModel
 
     public required string CapabilityIdPrefix { get; init; }
 
+    /// <summary>
+    /// #197 P4: ORM provider the generated typed query adapter binds to
+    /// (<see cref="CrudQueryProviders"/>). Part of the model so the adapter, the service
+    /// implementation and the capability surface are emitted from one authority.
+    /// </summary>
+    public required string QueryProvider { get; init; }
+
     public required bool EntityHasConcurrencyStamp { get; init; }
 
     public required bool EntityHasTenantId { get; init; }

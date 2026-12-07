@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <!-- #197 P4 S6: the same consumer-level reflection switch as the AOT fixture, so the JSON
+         surface must close through the source-generated CRUD context only. -->
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <!-- D2: the whole CRUD toolchain (manifest task, generator and analyzer) reads this
+         compiler-visible property; PalOrm selects the typed PalORM adapter/service branch. -->
+    <CrestCreatesCrudQueryProvider>PalOrm</CrestCreatesCrudQueryProvider>
+    <!-- The generated PalORM adapter types nullable-column selector lambdas as (T)entity.X for the
+         typed WhereValue/WhereNull overloads; the cast is translated to SQL and never executed, so
+         the nullable-value flow warning is compile noise from the checked-in precompile bundle. -->
+    <NoWarn>$(NoWarn);CS8629</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Same consumer import set as CrestCreates.GeneratedCrud.AotFixture.Feature plus the PalORM
+         persistence project the emitted adapter/service compiles against. -->
+    <ProjectReference Include="../../../../src/Tooling/CrestCreates.CodeGenerator/CrestCreates.CodeGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../CrestCreates.GeneratedCrud.PalOrmFixture.Domain/CrestCreates.GeneratedCrud.PalOrmFixture.Domain.csproj" />
+    <ProjectReference Include="../../../../src/Framework/Ddd/CrestCreates.Domain.Shared/CrestCreates.Domain.Shared.csproj" />
+    <ProjectReference Include="../../../../src/Framework/Ddd/CrestCreates.Domain/CrestCreates.Domain.csproj" />
+    <ProjectReference Include="../../../../src/Framework/Ddd/CrestCreates.Application.Contracts/CrestCreates.Application.Contracts.csproj" />
+    <ProjectReference Include="../../../../src/Framework/Infrastructure/CrestCreates.Authorization.Abstractions/CrestCreates.Authorization.Abstractions.csproj" />
+    <ProjectReference Include="../../../../src/Framework/Infrastructure/CrestCreates.DataFilter/CrestCreates.DataFilter.csproj" />
+    <ProjectReference Include="../../../../src/Core/CrestCreates.Core.Abstractions/CrestCreates.Core.Abstractions.csproj" />
+    <ProjectReference Include="../../../../src/Framework/Infrastructure/CrestCreates.Aop/CrestCreates.Aop.csproj" />
+    <ProjectReference Include="../../../../src/Framework/Infrastructure/CrestCreates.Validation/CrestCreates.Validation.csproj" />
+    <ProjectReference Include="../../../../src/Framework/Api/CrestCreates.DynamicApi/CrestCreates.DynamicApi.csproj" />
+    <ProjectReference Include="../../../../src/Persistence/CrestCreates.Data.PalORM/CrestCreates.Data.PalORM.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../../../src/Tooling/CrestCreates.JsonContracts.BuildTasks/CrestCreates.JsonContracts.BuildTasks.csproj"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all"
+                      ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The generated [UnitOfWorkMo] write methods are woven exactly like a real application
+         assembly, so CRUD writes run under the unique UnitOfWork kernel (P4 D5/D8). -->
+    <PackageReference Include="Rougamo.Fody" />
+  </ItemGroup>
+
+  <Import Project="../../../../src/Tooling/CrestCreates.JsonContracts.BuildTasks/build/CrestCreates.JsonContracts.Build.Repository.props" />
+  <Import Project="../../../../src/Tooling/CrestCreates.JsonContracts.BuildTasks/build/CrestCreates.JsonContracts.Build.Repository.targets" />
+
+</Project>

@@ -1,0 +1,82 @@
+# run: issue-197-p4-g4
+# head: 0f1b1f3de652d4a165d6527abb42f3861163ab1e (worktree dirty: P4 S1-S8 uncommitted)
+# branch: feat/issue-197-p4-generated-crud-typed-adapter-20261207
+# start: 2026-12-07T12:24:51 (est from Total time 1.5860 Minutes)
+# cmd: CREST_PALORM_TEST_PG_CONNECTION='Host=127.0.0.1;Port=38645;Database=postgres;Username=postgres;Pooling=false' DOTNET_USE_POLLING_FILE_WATCHER=1 dotnet test tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture.Tests/CrestCreates.GeneratedCrud.PalOrmFixture.Tests.csproj --filter "FullyQualifiedName~PalOrmGeneratedCrudNativePipelineTests"
+# end: 2026-12-07T12:24:51
+# exit: 0
+
+  正在确定要还原的项目…
+  所有项目均是最新的，无法还原。
+  CrestCreates.CodeGenerator -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Tooling/CrestCreates.CodeGenerator/bin/Debug/netstandard2.0/CrestCreates.CodeGenerator.dll
+  CrestCreates.Modularity -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Modularity/CrestCreates.Modularity/bin/Debug/net11.0/CrestCreates.Modularity.dll
+  CrestCreates.ModuleDiagnostics -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Modules/CrestCreates.ModuleDiagnostics/bin/Debug/net11.0/CrestCreates.ModuleDiagnostics.dll
+  CrestCreates.MultiTenancy.Abstract -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Infrastructure/CrestCreates.MultiTenancy.Abstract/bin/Debug/net11.0/CrestCreates.MultiTenancy.Abstract.dll
+  CrestCreates.Security.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Infrastructure/CrestCreates.Security.Abstractions/bin/Debug/net11.0/CrestCreates.Security.Abstractions.dll
+  CrestCreates.Core.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Core/CrestCreates.Core.Abstractions/bin/Debug/net11.0/CrestCreates.Core.Abstractions.dll
+  CrestCreates.Snapshot.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Metadata/CrestCreates.Snapshot.Abstractions/bin/Debug/net11.0/CrestCreates.Snapshot.Abstractions.dll
+  CrestCreates.TestServices -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Shared/CrestCreates.TestServices/bin/Debug/net11.0/CrestCreates.TestServices.dll
+  CrestCreates.Domain.Shared -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Ddd/CrestCreates.Domain.Shared/bin/Debug/net11.0/CrestCreates.Domain.Shared.dll
+  CrestCreates.Metadata.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Metadata/CrestCreates.Metadata.Abstractions/bin/Debug/net11.0/CrestCreates.Metadata.Abstractions.dll
+  CrestCreates.Schema.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Metadata/CrestCreates.Schema.Abstractions/bin/Debug/net11.0/CrestCreates.Schema.Abstractions.dll
+  CrestCreates.Metadata.AgentTool.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Metadata/CrestCreates.Metadata.AgentTool.Abstractions/bin/Debug/net11.0/CrestCreates.Metadata.AgentTool.Abstractions.dll
+  CrestCreates.Caching.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Infrastructure/CrestCreates.Caching.Abstractions/bin/Debug/net11.0/CrestCreates.Caching.Abstractions.dll
+  CrestCreates.Runtime.Persistence.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Runtime/Persistence/CrestCreates.Runtime.Persistence.Abstractions/bin/Debug/net11.0/CrestCreates.Runtime.Persistence.Abstractions.dll
+  CrestCreates.Aop.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Infrastructure/CrestCreates.Aop.Abstractions/bin/Debug/net11.0/CrestCreates.Aop.Abstractions.dll
+  CrestCreates.DbContextProvider.Abstract -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.DbContextProvider.Abstract/bin/Debug/net11.0/CrestCreates.DbContextProvider.Abstract.dll
+  CrestCreates.Application.Contracts -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Ddd/CrestCreates.Application.Contracts/bin/Debug/net11.0/CrestCreates.Application.Contracts.dll
+  CrestCreates.Authorization.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Infrastructure/CrestCreates.Authorization.Abstractions/bin/Debug/net11.0/CrestCreates.Authorization.Abstractions.dll
+  CrestCreates.Metadata.Mcp.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Metadata/CrestCreates.Metadata.Mcp.Abstractions/bin/Debug/net11.0/CrestCreates.Metadata.Mcp.Abstractions.dll
+  CrestCreates.Runtime.Delivery.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Runtime/Eventing/CrestCreates.Runtime.Delivery.Abstractions/bin/Debug/net11.0/CrestCreates.Runtime.Delivery.Abstractions.dll
+  CrestCreates.Localization -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Infrastructure/CrestCreates.Localization/bin/Debug/net11.0/CrestCreates.Localization.dll
+  CrestCreates.Form.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Modules/CrestCreates.Form.Abstractions/bin/Debug/net11.0/CrestCreates.Form.Abstractions.dll
+  CrestCreates.Event.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Runtime/Eventing/CrestCreates.Event.Abstractions/bin/Debug/net11.0/CrestCreates.Event.Abstractions.dll
+  CrestCreates.JsonContracts.BuildTasks.Core -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Tooling/CrestCreates.JsonContracts.BuildTasks.Core/bin/Debug/net11.0/CrestCreates.JsonContracts.Tool.dll
+  CrestCreates.JsonContracts.BuildTasks -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Tooling/CrestCreates.JsonContracts.BuildTasks/bin/Debug/net11.0/CrestCreates.JsonContracts.BuildTasks.dll
+  CrestCreates.Accountability.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Runtime/Audit/CrestCreates.Accountability.Abstractions/bin/Debug/net11.0/CrestCreates.Accountability.Abstractions.dll
+  CrestCreates.EventBus.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Runtime/Eventing/CrestCreates.EventBus.Abstractions/bin/Debug/net11.0/CrestCreates.EventBus.Abstractions.dll
+  CrestCreates.Domain -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Ddd/CrestCreates.Domain/bin/Debug/net11.0/CrestCreates.Domain.dll
+  CrestCreates.Capability.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Runtime/Capability/CrestCreates.Capability.Abstractions/bin/Debug/net11.0/CrestCreates.Capability.Abstractions.dll
+  CrestCreates.Validation -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Infrastructure/CrestCreates.Validation/bin/Debug/net11.0/CrestCreates.Validation.dll
+  CrestCreates.Data.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.Abstractions/bin/Debug/net11.0/CrestCreates.Data.Abstractions.dll
+  CrestCreates.DataFilter -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Infrastructure/CrestCreates.DataFilter/bin/Debug/net11.0/CrestCreates.DataFilter.dll
+  CrestCreates.DynamicApi.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Api/CrestCreates.DynamicApi.Abstractions/bin/Debug/net11.0/CrestCreates.DynamicApi.Abstractions.dll
+  CrestCreates.Data.PalORM -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Persistence/CrestCreates.Data.PalORM/bin/Debug/net11.0/CrestCreates.Data.PalORM.dll
+  CrestCreates.HumanTask.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Runtime/HumanTask/CrestCreates.HumanTask.Abstractions/bin/Debug/net11.0/CrestCreates.HumanTask.Abstractions.dll
+  CrestCreates.Aop -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Infrastructure/CrestCreates.Aop/bin/Debug/net11.0/CrestCreates.Aop.dll
+  CrestCreates.Workflow.Abstractions -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Runtime/Workflow/CrestCreates.Workflow.Abstractions/bin/Debug/net11.0/CrestCreates.Workflow.Abstractions.dll
+  CrestCreates.Metadata -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Metadata/CrestCreates.Metadata/bin/Debug/net11.0/CrestCreates.Metadata.dll
+  CrestCreates.Event -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Runtime/Eventing/CrestCreates.Event/bin/Debug/net11.0/CrestCreates.Event.dll
+  CrestCreates.DynamicApi -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Framework/Api/CrestCreates.DynamicApi/bin/Debug/net11.0/CrestCreates.DynamicApi.dll
+  CrestCreates.Capability -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Runtime/Capability/CrestCreates.Capability/bin/Debug/net11.0/CrestCreates.Capability.dll
+  CrestCreates.Runtime.Delivery -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Runtime/Eventing/CrestCreates.Runtime.Delivery/bin/Debug/net11.0/CrestCreates.Runtime.Delivery.dll
+  CrestCreates.GeneratedCrud.PalOrmFixture.Domain -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture.Domain/bin/Debug/net11.0/CrestCreates.GeneratedCrud.PalOrmFixture.Domain.dll
+  CrestCreates.Accountability -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/src/Runtime/Audit/CrestCreates.Accountability/bin/Debug/net11.0/CrestCreates.Accountability.dll
+  CrestCreates.GeneratedCrud.PalOrmFixture.Feature -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture.Feature/bin/Debug/net11.0/CrestCreates.GeneratedCrud.PalOrmFixture.Feature.dll
+  CrestCreates.GeneratedCrud.PalOrmFixture.SecondFeature -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture.SecondFeature/bin/Debug/net11.0/CrestCreates.GeneratedCrud.PalOrmFixture.SecondFeature.dll
+  CrestCreates.GeneratedCrud.PalOrmFixture -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture/bin/Debug/net11.0/CrestCreates.GeneratedCrud.PalOrmFixture.dll
+  CrestCreates.GeneratedCrud.PalOrmFixture.Tests -> /home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture.Tests/bin/Debug/net11.0/CrestCreates.GeneratedCrud.PalOrmFixture.Tests.dll
+/home/orches/.qoder-cn/worktrees/app/8ca3a1/CrestCreates/tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture.Tests/bin/Debug/net11.0/CrestCreates.GeneratedCrud.PalOrmFixture.Tests.dll (.NETCoreApp,Version=v11.0)的测试运行
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.5+1b188a7b0a (64-bit .NET 11.0.0)
+[xUnit.net 00:00:00.06]   Discovering: CrestCreates.GeneratedCrud.PalOrmFixture.Tests
+[xUnit.net 00:00:00.10]   Discovered:  CrestCreates.GeneratedCrud.PalOrmFixture.Tests
+[xUnit.net 00:00:00.12]   Starting:    CrestCreates.GeneratedCrud.PalOrmFixture.Tests
+     Warning:
+     The component "Fluent Assertions" is governed by the rules defined in the Xceed License Agreement and
+     the Xceed Fluent Assertions Community License. You may use Fluent Assertions free of charge for
+     non-commercial use only. An active subscription is required to use Fluent Assertions for commercial use.
+     Please contact Xceed Sales mailto:sales@xceed.com to acquire a subscription at a very low cost.
+     A paid commercial license supports the development and continued increasing support of
+     Fluent Assertions users under both commercial and community licenses. Help us
+     keep Fluent Assertions at the forefront of unit testing.
+     For more information, visit https://xceed.com/products/unit-testing/fluent-assertions/
+  Passed CrestCreates.GeneratedCrud.PalOrmFixture.Tests.PalOrmGeneratedCrudNativePipelineTests.Native_gate_fails_and_recycles_the_process_when_an_expectation_is_wrong [1 m 34 s]
+[xUnit.net 00:01:34.64]   Finished:    CrestCreates.GeneratedCrud.PalOrmFixture.Tests
+  Passed CrestCreates.GeneratedCrud.PalOrmFixture.Tests.PalOrmGeneratedCrudNativePipelineTests.Native_gate_runs_the_generated_palorm_crud_matrix_against_the_published_binary [256 ms]
+
+Test Run Successful.
+Total tests: 2
+     Passed: 2
+ Total time: 1.5860 Minutes
+EXIT=0

@@ -36,9 +36,18 @@ namespace CrestCreates.CodeGenerator.CrudServiceGenerator
                 .Select(static (texts, _) => CrudArtifactOwnership.Read(texts))
                 .WithComparer(CrudArtifactOwnership.ContentComparer);
 
+            // 197 P4: the same provider value the precompile producer reads decides the adapter shape;
+            // the analyzer must rebuild the identical model or its diagnostics would disagree.
+            var queryProvider = context.AnalyzerConfigOptionsProvider.Select(static (provider, _) =>
+                provider.GlobalOptions.TryGetValue(
+                    "build_property.CrestCreatesCrudQueryProvider", out var value)
+                && !string.IsNullOrEmpty(value)
+                    ? value
+                    : CrudQueryProviders.EfCore);
+
             var compilationAndClasses = context.CompilationProvider
                 .Combine(entityClasses)
-                .Combine(toolchainAssembled.Combine(ownedArtifacts));
+                .Combine(toolchainAssembled.Combine(ownedArtifacts).Combine(queryProvider));
 
             context.RegisterSourceOutput(compilationAndClasses, ExecuteGeneration);
         }
@@ -120,10 +129,10 @@ namespace CrestCreates.CodeGenerator.CrudServiceGenerator
         /// </summary>
         private void ExecuteGeneration(
             SourceProductionContext context,
-            ((Compilation Compilation, ImmutableArray<(INamedTypeSymbol Symbol, bool GenerateAsBaseClass, bool IsUsingNewAttribute)?> Classes) Combined, (bool ToolchainAssembled, ImmutableSortedSet<string> OwnedArtifacts) State) input)
+            ((Compilation Compilation, ImmutableArray<(INamedTypeSymbol Symbol, bool GenerateAsBaseClass, bool IsUsingNewAttribute)?> Classes) Combined, ((bool ToolchainAssembled, ImmutableSortedSet<string> OwnedArtifacts) State, string QueryProvider) Provider) input)
         {
-            var (combined, state) = input;
-            var (toolchainAssembled, ownedArtifacts) = state;
+            var (combined, providerState) = input;
+            var ((toolchainAssembled, ownedArtifacts), queryProvider) = providerState;
             var (compilation, entityClasses) = combined;
             if (entityClasses.IsDefaultOrEmpty) return;
 
@@ -138,7 +147,8 @@ namespace CrestCreates.CodeGenerator.CrudServiceGenerator
                 .ToImmutableHashSet(SymbolEqualityComparer.Default);
             if (!formalDeclarations.IsEmpty)
             {
-                ReportFormalDeclarationDiagnostics(context, compilation, formalDeclarations.Count, toolchainAssembled, ownedArtifacts);
+                ReportFormalDeclarationDiagnostics(
+                    context, compilation, formalDeclarations.Count, toolchainAssembled, ownedArtifacts, queryProvider);
             }
 
             var processedLegacyDeclarations = new HashSet<string>(StringComparer.Ordinal);
@@ -184,9 +194,11 @@ namespace CrestCreates.CodeGenerator.CrudServiceGenerator
             Compilation compilation,
             int formalDeclarationCount,
             bool toolchainAssembled,
-            ImmutableSortedSet<string> ownedArtifacts)
+            ImmutableSortedSet<string> ownedArtifacts,
+            string queryProvider)
         {
-            var build = CrudGenerationModelBuilder.Build(compilation, compilation.AssemblyName ?? string.Empty);
+            var build = CrudGenerationModelBuilder.Build(
+                compilation, compilation.AssemblyName ?? string.Empty, queryProvider);
             foreach (var issue in build.Diagnostics)
             {
                 context.ReportDiagnostic(Diagnostic.Create(
@@ -220,6 +232,7 @@ namespace CrestCreates.CodeGenerator.CrudServiceGenerator
             CrudDiagnosticIds.PrecompileStateInvalid => CrudServiceDiagnostics.PrecompileInputCorrupted,
             CrudDiagnosticIds.QueryConfigurationUnsupported => CrudServiceDiagnostics.FilterSortUnsupported,
             CrudDiagnosticIds.LegacyContractMismatch => CrudServiceDiagnostics.LegacySerializationInconsistent,
+            CrudDiagnosticIds.QueryProviderUnsupported => CrudServiceDiagnostics.QueryProviderUnsupported,
             _ => CrudServiceDiagnostics.InvalidDeclaration,
         };
     }

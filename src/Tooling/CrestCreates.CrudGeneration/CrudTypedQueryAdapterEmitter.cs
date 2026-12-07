@@ -28,6 +28,11 @@ internal static class CrudTypedQueryAdapterEmitter
 
     internal static CrudArtifact EmitTypedQueryAdapter(CrudGenerationModel model)
     {
+        if (model.QueryProvider == CrudQueryProviders.PalOrm)
+        {
+            return EmitPalOrmTypedQueryAdapter(model);
+        }
+
         var entity = model.EntityQualifiedDisplay;
         var entityName = model.EntityClassName;
         var adapter = model.TypedQueryAdapterName;
@@ -463,5 +468,372 @@ internal static class CrudTypedQueryAdapterEmitter
         CrudFieldKind.Enum => field.EnumTypeDisplay!,
         _ => throw new InvalidOperationException(
             "Field '" + field.Name + "' has no supported array reader (kind " + field.Kind + ")."),
+    };
+
+    private static readonly IReadOnlyList<string> PalOrmTypedQueryAdapterUsings =
+    [
+        "using System;",
+        "using System.Collections.Generic;",
+        "using System.Threading;",
+        "using System.Threading.Tasks;",
+        "using CrestCreates.Application.Contracts.DTOs.Common;",
+        "using CrestCreates.Application.Contracts.Query;",
+        "using CrestCreates.Data.PalORM.Query;",
+        "using CrestCreates.DbContextProvider.Abstract;",
+    ];
+
+    /// <summary>
+    /// #197 P4 D4: the PalORM variant of the adapter. Field names still resolve through static
+    /// switches, but the values go through the value-first typed seam
+    /// (<c>WhereValue/WhereValues/WhereNull</c>) instead of LINQ lambdas: no scalar is captured in an
+    /// expression tree, the PalORM builder turns each call into a parameterized SQL fragment. Nullable
+    /// value-type members are selected through a cast so the seam's static column resolution keeps
+    /// seeing the bare mapped property while the element type stays non-nullable. SQL three-valued
+    /// logic applies, so nullable NotEquals/NotIn skip NULL rows — the bounded-translator semantics;
+    /// EF's C# null compensation is registered as a provider boundary, not silently emulated.
+    /// </summary>
+    private static CrudArtifact EmitPalOrmTypedQueryAdapter(CrudGenerationModel model)
+    {
+        var entity = model.EntityQualifiedDisplay;
+        var entityName = model.EntityClassName;
+        var adapter = model.TypedQueryAdapterName;
+        var listRequest = Qualified(model.ListRequestFullName);
+        var readDto = Qualified(model.ReadDtoFullName);
+        var mappings = Qualified(model.MappingsNamespace + "." + model.MappingClassName);
+
+        var builder = StartDocument(model);
+        OpenNamespace(builder, model.ImplementationNamespace, PalOrmTypedQueryAdapterUsings);
+
+        Line(builder, Indent + "/// <summary>");
+        Line(builder, Indent + "/// §8/#197 P4: the compile-time typed query adapter of the generated " + entityName
+            + " CRUD search over the PalORM bounded seam.");
+        Line(builder, Indent + "/// Field names resolve through static switches, filter values are read with FilterValueReader per");
+        Line(builder, Indent + "/// the field's static CLR kind and enter the query as PalORM parameters — never as expression-tree");
+        Line(builder, Indent + "/// closures. Unknown or non-supported fields, operators or sort directions are rejected with");
+        Line(builder, Indent + "/// QueryPlanException before the query executes.");
+        Line(builder, Indent + "/// </summary>");
+        Line(builder, Indent + "internal static class " + adapter);
+        Line(builder, Indent + "{");
+
+        EmitPalOrmAdapterExecute(builder, entity, listRequest, readDto, mappings);
+        EmitPalOrmAdapterFilters(builder, model, entity, entityName);
+        EmitPalOrmAdapterSorts(builder, model, entity, entityName);
+
+        Line(builder, Indent + "}");
+        CloseNamespace(builder);
+        return Artifact(adapter + ".g.cs", builder);
+    }
+
+    private static void EmitPalOrmAdapterExecute(
+        StringBuilder builder,
+        string entity,
+        string listRequest,
+        string readDto,
+        string mappings)
+    {
+        Line(builder, string.Empty);
+        Line(builder, NestedIndent + "/// <summary>Executes one bounded search: filters, stable ordering, paging and the generated projection.</summary>");
+        Line(builder, NestedIndent + "public static async Task<PagedResultDto<" + readDto + ">> ExecuteAsync(");
+        Line(builder, NestedIndent + "    IPalOrmTypedQuery<" + entity + "> query,");
+        Line(builder, NestedIndent + "    " + listRequest + " input,");
+        Line(builder, NestedIndent + "    CancellationToken cancellationToken = default)");
+        Line(builder, NestedIndent + "{");
+        Line(builder, NestedIndent + "    ArgumentNullException.ThrowIfNull(query);");
+        Line(builder, NestedIndent + "    ArgumentNullException.ThrowIfNull(input);");
+        Line(builder, string.Empty);
+        Line(builder, NestedIndent + "    query = ApplyFilters(query, input.Filters);");
+        Line(builder, NestedIndent + "    var ordered = ApplySorts(query, input.Sorts);");
+        Line(builder, string.Empty);
+        Line(builder, NestedIndent + "    var totalCount = await ordered.CountAsync(cancellationToken);");
+        Line(builder, NestedIndent + "    var entities = await ordered.Skip(input.GetSkipCount()).Take(input.PageSize).ToListAsync(cancellationToken);");
+        Line(builder, string.Empty);
+        Line(builder, NestedIndent + "    var dtos = new List<" + readDto + ">(entities.Count);");
+        Line(builder, NestedIndent + "    foreach (var entity in entities)");
+        Line(builder, NestedIndent + "    {");
+        Line(builder, NestedIndent + "        dtos.Add(" + mappings + ".ToTarget(entity));");
+        Line(builder, NestedIndent + "    }");
+        Line(builder, string.Empty);
+        Line(builder, NestedIndent + "    return new PagedResultDto<" + readDto
+            + ">(dtos, totalCount, input.PageIndex, input.PageSize);");
+        Line(builder, NestedIndent + "}");
+    }
+
+    private static void EmitPalOrmAdapterFilters(
+        StringBuilder builder,
+        CrudGenerationModel model,
+        string entity,
+        string entityName)
+    {
+        var cases = new List<(string Name, CrudFieldModel Field)>();
+        foreach (var name in model.FilterableFields)
+        {
+            var field = model.ReadFields.FirstOrDefault(candidate =>
+                string.Equals(candidate.Name, name, StringComparison.Ordinal));
+            if (field is null || field.Kind == CrudFieldKind.Unsupported || cases.Any(item =>
+                    string.Equals(item.Name, name, StringComparison.Ordinal)))
+            {
+                continue;
+            }
+
+            cases.Add((name, field));
+        }
+
+        Line(builder, string.Empty);
+        Line(builder, NestedIndent + "/// <summary>Applies every request filter through the PalORM typed seam; a field without a supported typed reader is rejected, never ignored.</summary>");
+        Line(builder, NestedIndent + "private static IPalOrmTypedQuery<" + entity + "> ApplyFilters("
+            + "IPalOrmTypedQuery<" + entity + "> query, List<FilterDescriptor>? filters)");
+        Line(builder, NestedIndent + "{");
+        Line(builder, NestedIndent + "    if (filters is null || filters.Count == 0)");
+        Line(builder, NestedIndent + "    {");
+        Line(builder, NestedIndent + "        return query;");
+        Line(builder, NestedIndent + "    }");
+        Line(builder, string.Empty);
+        Line(builder, NestedIndent + "    foreach (var filter in filters)");
+        Line(builder, NestedIndent + "    {");
+        Line(builder, NestedIndent + "        if (filter is null)");
+        Line(builder, NestedIndent + "        {");
+        Line(builder, NestedIndent + "            throw new QueryPlanException(");
+        Line(builder, NestedIndent + "                \"Crest.Crud.InvalidFilterField\",");
+        Line(builder, NestedIndent + "                \"Filter descriptors of " + entityName + " must not be null.\");");
+        Line(builder, NestedIndent + "        }");
+        Line(builder, string.Empty);
+        Line(builder, NestedIndent + "        query = ApplyFilter(query, filter);");
+        Line(builder, NestedIndent + "    }");
+        Line(builder, string.Empty);
+        Line(builder, NestedIndent + "    return query;");
+        Line(builder, NestedIndent + "}");
+
+        Line(builder, string.Empty);
+        Line(builder, NestedIndent + "private static IPalOrmTypedQuery<" + entity + "> ApplyFilter("
+            + "IPalOrmTypedQuery<" + entity + "> query, FilterDescriptor filter)");
+        Line(builder, NestedIndent + "{");
+        Line(builder, NestedIndent + "    switch (filter.Field)");
+        Line(builder, NestedIndent + "    {");
+        foreach (var (name, _) in cases)
+        {
+            Line(builder, TripleIndent + "case \"" + Escape(name) + "\":");
+            Line(builder, TripleIndent + "    return ApplyFilter_" + name + "(query, filter);");
+        }
+
+        Line(builder, TripleIndent + "default:");
+        Line(builder, TripleIndent + "    throw new QueryPlanException(");
+        Line(builder, TripleIndent + "        \"Crest.Crud.InvalidFilterField\",");
+        Line(builder, TripleIndent + "        \"Filter field '\" + filter.Field + \"' is not filterable on "
+            + entityName + " by the generated query adapter.\");");
+        Line(builder, NestedIndent + "    }");
+        Line(builder, NestedIndent + "}");
+
+        foreach (var (_, field) in cases)
+        {
+            EmitPalOrmAdapterFilterField(builder, entity, entityName, field);
+        }
+    }
+
+    private static void EmitPalOrmAdapterFilterField(
+        StringBuilder builder,
+        string entity,
+        string entityName,
+        CrudFieldModel field)
+    {
+        var selector = PalOrmSelector(field);
+        var reader = FilterValueReaderCall(field);
+
+        Line(builder, string.Empty);
+        Line(builder, NestedIndent + "private static IPalOrmTypedQuery<" + entity + "> ApplyFilter_" + field.Name
+            + "(IPalOrmTypedQuery<" + entity + "> query, FilterDescriptor filter)");
+        Line(builder, NestedIndent + "{");
+        Line(builder, NestedIndent + "    switch (filter.Operator)");
+        Line(builder, NestedIndent + "    {");
+
+        switch (field.Kind)
+        {
+            case CrudFieldKind.String:
+                EmitPalOrmEqualityCases(builder, selector, reader);
+                EmitPalOrmStringMatchCases(builder, selector, reader);
+                EmitPalOrmInCases(builder, field, selector, reader);
+                break;
+            case CrudFieldKind.Bool:
+                EmitPalOrmEqualityCases(builder, selector, reader);
+                break;
+            case CrudFieldKind.Guid:
+            case CrudFieldKind.Enum:
+                EmitPalOrmEqualityCases(builder, selector, reader);
+                EmitPalOrmInCases(builder, field, selector, reader);
+                break;
+            default:
+                EmitPalOrmEqualityCases(builder, selector, reader);
+                EmitPalOrmComparisonCases(builder, selector, reader);
+                EmitPalOrmInCases(builder, field, selector, reader);
+                break;
+        }
+
+        if (field.IsNullable)
+        {
+            Line(builder, TripleIndent + "case FilterOperator.IsNull:");
+            Line(builder, TripleIndent + "    return query.WhereNull(" + selector + ", true);");
+            Line(builder, TripleIndent + "case FilterOperator.IsNotNull:");
+            Line(builder, TripleIndent + "    return query.WhereNull(" + selector + ", false);");
+        }
+
+        Line(builder, TripleIndent + "default:");
+        Line(builder, TripleIndent + "    throw new QueryPlanException(");
+        Line(builder, TripleIndent + "        \"Crest.Crud.UnsupportedFilterOperator\",");
+        Line(builder, TripleIndent + "        \"Filter operator '\" + filter.Operator + \"' is not supported for field '\" + "
+            + "filter.Field + \"' of " + entityName + ".\");");
+        Line(builder, NestedIndent + "    }");
+        Line(builder, NestedIndent + "}");
+    }
+
+    private static void EmitPalOrmEqualityCases(StringBuilder builder, string selector, string reader)
+    {
+        foreach (var operatorName in new[] { "Equals", "NotEquals" })
+        {
+            Line(builder, TripleIndent + "case FilterOperator." + operatorName + ":");
+            Line(builder, TripleIndent + "{");
+            Line(builder, QuadIndent + "var value = " + reader + "(filter.Value, filter.Field);");
+            Line(builder, QuadIndent + "return query.WhereValue(" + selector
+                + ", PalOrmFilterOperator." + operatorName + ", value);");
+            Line(builder, TripleIndent + "}");
+        }
+    }
+
+    private static void EmitPalOrmComparisonCases(StringBuilder builder, string selector, string reader)
+    {
+        foreach (var operatorName in new[]
+        {
+            "GreaterThan", "GreaterThanOrEqual", "LessThan", "LessThanOrEqual",
+        })
+        {
+            Line(builder, TripleIndent + "case FilterOperator." + operatorName + ":");
+            Line(builder, TripleIndent + "{");
+            Line(builder, QuadIndent + "var value = " + reader + "(filter.Value, filter.Field);");
+            Line(builder, QuadIndent + "return query.WhereValue(" + selector
+                + ", PalOrmFilterOperator." + operatorName + ", value);");
+            Line(builder, TripleIndent + "}");
+        }
+    }
+
+    private static void EmitPalOrmStringMatchCases(StringBuilder builder, string selector, string reader)
+    {
+        foreach (var operatorName in new[] { "Contains", "StartsWith", "EndsWith" })
+        {
+            Line(builder, TripleIndent + "case FilterOperator." + operatorName + ":");
+            Line(builder, TripleIndent + "{");
+            Line(builder, QuadIndent + "var value = " + reader + "(filter.Value, filter.Field);");
+            Line(builder, QuadIndent + "return query.WhereValue(" + selector
+                + ", PalOrmFilterOperator." + operatorName + ", value);");
+            Line(builder, TripleIndent + "}");
+        }
+    }
+
+    private static void EmitPalOrmInCases(
+        StringBuilder builder,
+        CrudFieldModel field,
+        string selector,
+        string reader)
+    {
+        var elementType = FilterArrayElementType(field);
+        var arrayCall = "FilterValueReader.ReadArray<" + elementType + ">(filter.Value, filter.Field, " + reader + ")";
+
+        foreach (var operatorName in new[] { "In", "NotIn" })
+        {
+            Line(builder, TripleIndent + "case FilterOperator." + operatorName + ":");
+            Line(builder, TripleIndent + "{");
+            Line(builder, QuadIndent + "var values = " + arrayCall + ";");
+            Line(builder, QuadIndent + "return query.WhereValues(" + selector
+                + ", PalOrmFilterOperator." + operatorName + ", values);");
+            Line(builder, TripleIndent + "}");
+        }
+    }
+
+    private static void EmitPalOrmAdapterSorts(
+        StringBuilder builder,
+        CrudGenerationModel model,
+        string entity,
+        string entityName)
+    {
+        var cases = new List<string>();
+        foreach (var name in model.SortableFields)
+        {
+            var field = model.ReadFields.FirstOrDefault(candidate =>
+                string.Equals(candidate.Name, name, StringComparison.Ordinal));
+            if (field is null || field.Kind == CrudFieldKind.Unsupported
+                || cases.Contains(name, StringComparer.Ordinal))
+            {
+                continue;
+            }
+
+            cases.Add(name);
+        }
+
+        var defaultOrdering = model.EntityHasCreationTime
+            ? "query.OrderByDescending(entity => entity.CreationTime).ThenByDescending(entity => entity.Id)"
+            : "query.OrderByDescending(entity => entity.Id)";
+
+        Line(builder, string.Empty);
+        Line(builder, NestedIndent + "/// <summary>Applies the requested sorts, or the stable default ordering when none were requested.</summary>");
+        Line(builder, NestedIndent + "private static IQueryableBuilder<" + entity + "> ApplySorts("
+            + "IQueryableBuilder<" + entity + "> query, List<SortDescriptor>? sorts)");
+        Line(builder, NestedIndent + "{");
+        Line(builder, NestedIndent + "    if (sorts is null || sorts.Count == 0)");
+        Line(builder, NestedIndent + "    {");
+        Line(builder, NestedIndent + "        return " + defaultOrdering + ";");
+        Line(builder, NestedIndent + "    }");
+        Line(builder, string.Empty);
+        Line(builder, NestedIndent + "    foreach (var sort in sorts)");
+        Line(builder, NestedIndent + "    {");
+        Line(builder, NestedIndent + "        if (sort is null)");
+        Line(builder, NestedIndent + "        {");
+        Line(builder, NestedIndent + "            throw new QueryPlanException(");
+        Line(builder, NestedIndent + "                \"Crest.Crud.InvalidSortField\",");
+        Line(builder, NestedIndent + "                \"Sort descriptors of " + entityName + " must not be null.\");");
+        Line(builder, NestedIndent + "        }");
+        Line(builder, string.Empty);
+        Line(builder, NestedIndent + "        query = ApplySort(query, sort);");
+        Line(builder, NestedIndent + "    }");
+        Line(builder, string.Empty);
+        Line(builder, NestedIndent + "    return query;");
+        Line(builder, NestedIndent + "}");
+
+        Line(builder, string.Empty);
+        Line(builder, NestedIndent + "private static IQueryableBuilder<" + entity + "> ApplySort("
+            + "IQueryableBuilder<" + entity + "> query, SortDescriptor sort)");
+        Line(builder, NestedIndent + "{");
+        Line(builder, NestedIndent + "    switch (sort.Field)");
+        Line(builder, NestedIndent + "    {");
+        foreach (var name in cases)
+        {
+            Line(builder, TripleIndent + "case \"" + Escape(name) + "\" when sort.Direction == SortDirection.Ascending:");
+            Line(builder, TripleIndent + "    return query.OrderBy(entity => entity." + name + ");");
+            Line(builder, TripleIndent + "case \"" + Escape(name) + "\" when sort.Direction == SortDirection.Descending:");
+            Line(builder, TripleIndent + "    return query.OrderByDescending(entity => entity." + name + ");");
+        }
+
+        Line(builder, TripleIndent + "default:");
+        Line(builder, TripleIndent + "    throw new QueryPlanException(");
+        Line(builder, TripleIndent + "        \"Crest.Crud.InvalidSortField\",");
+        Line(builder, TripleIndent + "        \"Sort field '\" + sort.Field + \"' with direction '\" + sort.Direction + \"' is not supported by the generated "
+            + entityName + " query adapter.\");");
+        Line(builder, NestedIndent + "    }");
+        Line(builder, NestedIndent + "}");
+    }
+
+    private static string PalOrmSelector(CrudFieldModel field) =>
+        field.IsNullable && field.Kind != CrudFieldKind.String
+            ? "entity => (" + PalOrmNonNullableType(field) + ")entity." + field.Name
+            : "entity => entity." + field.Name;
+
+    private static string PalOrmNonNullableType(CrudFieldModel field) => field.Kind switch
+    {
+        CrudFieldKind.Int32 => "int",
+        CrudFieldKind.Int64 => "long",
+        CrudFieldKind.Decimal => "decimal",
+        CrudFieldKind.Double => "double",
+        CrudFieldKind.Bool => "bool",
+        CrudFieldKind.Guid => "global::System.Guid",
+        CrudFieldKind.DateTime => "global::System.DateTime",
+        CrudFieldKind.Enum => field.EnumTypeDisplay!,
+        _ => throw new InvalidOperationException(
+            "Field '" + field.Name + "' has no non-nullable value form (kind " + field.Kind + ")."),
     };
 }

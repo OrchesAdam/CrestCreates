@@ -29,6 +29,9 @@ internal sealed class CrudPrepareRequest
 
     /// <summary>True when CRUD generation is disabled: formal declarations then become a build error.</summary>
     public bool ValidateOnly { get; set; }
+
+    /// <summary>#197 P4: ORM provider the typed query adapter binds to (EfCore | PalOrm).</summary>
+    public string? QueryProvider { get; set; }
 }
 
 internal sealed class CrudPrepareResponse
