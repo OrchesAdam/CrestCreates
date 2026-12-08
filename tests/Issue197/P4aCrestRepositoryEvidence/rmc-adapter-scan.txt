@@ -1,0 +1,11 @@
+# Crest 适配层 RMC 非运行时依赖扫描（#197 P4a G4a-0）
+# 生成: 2026-12-08T14:28:37+08:00，范围 src/Persistence/CrestCreates.Data.PalORM
+
+## 1. new() 约束出现位置（应仅位于 #if PALORM_RMC 的 #else 分支）
+src/Persistence/CrestCreates.Data.PalORM/Query/PalOrmQueryableBuilder.cs:27:    where TEntity : class, new()
+src/Persistence/CrestCreates.Data.PalORM/Query/PalOrmProjectionQueryableBuilder.cs:22:    where TEntity : class, new()
+src/Persistence/CrestCreates.Data.PalORM/Repositories/PalOrmRepository.cs:44:    where TEntity : class, IEntity<TKey>, new()
+src/Persistence/CrestCreates.Data.PalORM/Repositories/PalOrmRepository.cs:940:    where TEntity : class, IEntity<Guid>, new()
+
+## 2. 运行时实例化（应为空：约束为残留、非运行时依赖）
+(none)

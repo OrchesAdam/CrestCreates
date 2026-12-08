@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>CrestCreates.Issue197.P4aCrestRepositoryEvidence</RootNamespace>
+    <AssemblyName>P4aCrestRepositoryEvidence</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Persistence/CrestCreates.Data.PalORM/CrestCreates.Data.PalORM.csproj" />
+    <ProjectReference Include="../../../samples/AssetManagement/src/CrestCreates.Sample.AssetManagement.Domain/CrestCreates.Sample.AssetManagement.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CrestCreates.PalORM.Core" />
+    <PackageReference Include="CrestCreates.PalORM.PostgreSql" />
+    <PackageReference Include="CrestCreates.PalORM.SourceGen" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 外部映射声明：真实领域聚合 Asset 的映射在消费侧声明，领域程序集零 ORM 依赖 -->
+    <AdditionalFiles Include="asset.palorm-mapping.json" />
+  </ItemGroup>
+
+  <Target Name="P4aRequirePalOrmOverride"
+          BeforeTargets="Restore;CollectPackageReferences;Build"
+          Condition="'$(CrestCreatesPalOrmVersionOverride)' == ''">
+    <Error Text="P4a 证据夹具必须显式传入 -p:CrestCreatesPalOrmVersionOverride=7.1.0-crest.4-spike.1（spike 包来自 fork crest/p4a-external-mapping-spike，见 README.md）。" />
+  </Target>
+
+</Project>

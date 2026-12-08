@@ -11,6 +11,11 @@
     <PackageReference Include="CrestCreates.PalORM.Core" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(CrestCreatesPalOrmVersionOverride)' != ''">
+    <!-- 冻结包升级验证（#197 P4a）：仅在显式传入该属性时覆盖中央版本，默认保持生产中央锁定不变。 -->
+    <PackageReference Update="CrestCreates.PalORM.Core" VersionOverride="$(CrestCreatesPalOrmVersionOverride)" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="CrestCreates.IntegrationTests" />
     <InternalsVisibleTo Include="CrestCreates.OrmProviders.Tests" />
@@ -22,6 +27,13 @@
     <Nullable>enable</Nullable>
     <RootNamespace>CrestCreates.Data.PalORM</RootNamespace>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(CrestCreatesPalOrmVersionOverride)' != ''">
+    <!-- RMC 形状（无 new() 约束）只对已放松约束的 PalORM 包成立，故与版本覆盖同门控。 -->
+    <DefineConstants>$(DefineConstants);PALORM_RMC</DefineConstants>
+    <!-- 覆盖版本必然与已跟踪 lock 文件不一致：把 lock 输出改到 obj/，不改动生产 lock 文件。 -->
+    <NuGetLockFilePath>$(MSBuildThisFileDirectory)obj/evidence.packages.lock.json</NuGetLockFilePath>
   </PropertyGroup>
 
 </Project>
