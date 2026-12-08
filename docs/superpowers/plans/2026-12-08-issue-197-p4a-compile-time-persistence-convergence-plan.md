@@ -362,6 +362,15 @@ internal interface ICrudProviderEmitter
 - **S-A2 单一验证权威**：迁移 `ValidatePalOrmContract` 与映射描述属性枚举；删除重复解析；
   CCCRUD009 行为不变；新增源文件架构扫描测试（持久化注解/属性解析只允许出现在读取器与
   验证器）。
+  - **S-A2 完成（2026-12-08）**：最后一处重复 PalORM 解析 `RepositoryGeneratorDiagnostics`
+    （CCCREPO003–005）迁移到 `EntityModelReader`，诊断代码/消息与 public getter+setter、
+    直接 `[Table]` 存在性、tenant 短名接口检查谓词逐字保持；`EntityPalOrmModel` 新增
+    `HasDirectTableAnnotation` 承载「实体直接携带 `[Table]`」事实。新增
+    `PersistenceModelAuthorityArchitectureTests`（Boundary）：`src/Tooling` 源文件扫描中
+    `"PalORM"`/`FindPalOrmAttribute`/`IsPalOrmAttribute`/属性短名字面量只允许出现在
+    `EntityModelReader.cs`（注释行豁免），并附防真空控制（扫描集必含六个持久化宿主、
+    读取器确含被禁 token）、双宿主共享源链接断言与模型 Roslyn-free 断言。验证：Boundary 新类
+    4/4；`Issue130ProviderDiagnostics` 11/11；CodeGenerator 全量 519/519 零差异。
 - **S-A3 产物所有权与持久化 emitter**：拆出 `EfCorePersistenceEmitter`/
   `PalOrmPersistenceEmitter`/`LegacyMappingEmitter`；所有权表 + `ArtifactOwnershipTests`；
   所有既有产物字节不变。

@@ -183,6 +183,7 @@ public static class EntityModelReader
                     TableName = table.ConstructorArguments.Length == 1
                         ? table.ConstructorArguments[0].Value as string
                         : null,
+                    HasDirectTableAnnotation = directTable is not null,
                     DirectTableName = directTableName,
                     TableDeclaringTypeFullName =
                         current.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),

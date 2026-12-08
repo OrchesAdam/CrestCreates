@@ -103,6 +103,12 @@ public sealed record EntityPalOrmModel
     public required string? TableName { get; init; }
 
     /// <summary>
+    /// True when the entity itself carries a <c>[PalORM.Table]</c> annotation, regardless of whether
+    /// its name argument is usable.
+    /// </summary>
+    public required bool HasDirectTableAnnotation { get; init; }
+
+    /// <summary>
     /// Table name from a <c>[PalORM.Table]</c> declared directly on the entity (the mapping-description
     /// emitter authority, which never looks at base types); null when the entity carries none.
     /// </summary>
