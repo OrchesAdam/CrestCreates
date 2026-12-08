@@ -401,3 +401,13 @@ JIT 集成（`CREST_PALORM_TEST_PG_CONNECTION`）与 PalORM native 门禁（nati
   - N7：§4 “CRUD NativeAOT 门禁是内存 fixture”旧表述改为 EF/PalORM 两种形态。
   - N8：native 门禁绿跑显式清空 `CREST_PALORM_GATE_MUTATION`（子进程继承环境）。
   - CI：PalORM native 步骤加 `timeout-minutes: 45`。
+
+- **S13 第三轮复核 P3 收尾（PR #208 round 3，2026-12-08）**：
+  - 读路径基准（观察项，仅登记）：读帧为真实事务，无环境作用域的每次读都会
+    `BEGIN`/`COMMIT`；读路径性能基准未建立，列为 P4 后续项（文档 §6.3 同步）。
+  - 发版说明：非事务性环境作用域包裹生成读方法会被 `IsTransactional` 不匹配拒绝，
+    文档 §6.3 增加“发版说明（P4）”显式提示调用方处理方式。
+  - N5 判别力局限：single-file self-contained IL 会把 CoreCLR host 库嵌入可执行文件，
+    host 库缺失断言对其无判别力；当前路径未启用 `PublishSingleFile`，注释记录该边界。
+  - `PalOrmFixture/Program.cs` 注释更正：仅主 Feature 织入 Rougamo；SecondFeature
+    有意不织入、其门禁场景自带显式读作用域。

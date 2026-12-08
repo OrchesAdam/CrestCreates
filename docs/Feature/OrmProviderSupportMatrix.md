@@ -153,6 +153,10 @@ query adapter；实体须携带 PalORM `[Table]`/`[Key]` 授权映射，且 `[En
    仓储、或宿主程序集未织入 Rougamo 时，必须自行 `BeginScope`，否则确定性抛出
    `InvalidOperationException`。注意读帧是事务性的：在一个**非事务性**环境作用域内调用
    生成读方法会因 `IsTransactional` 不匹配被拒绝。
+   **发版说明（P4）**：非事务性环境作用域内调用生成读方法会被拒绝，这是 P4 明确的对外
+   行为边界——调用方应把包裹作用域改为事务性，或直接调用生成读方法让其自开事务帧。
+   另注意读帧是真实事务：无环境作用域的每次读都会开启连接并执行 `BEGIN`/`COMMIT`，
+   读路径性能基准列为 P4 后续项（尚无基准数据）。
 4. **条件写 fail-closed**：stamped 更新/删除为 0 行即 `CrestConcurrencyException`；
    生成读写方法共享同一 `[UnitOfWorkMo]` 事务帧内核。
 

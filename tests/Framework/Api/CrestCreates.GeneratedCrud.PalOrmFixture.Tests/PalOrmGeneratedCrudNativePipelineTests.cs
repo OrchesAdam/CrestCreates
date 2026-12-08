@@ -150,7 +150,10 @@ public sealed class PalOrmGeneratedCrudNativePipelineTests
             .Should().BeFalse("the entry assembly must not remain a managed IL assembly");
 
         // The entry checks above cannot distinguish NativeAOT from a single-file self-contained IL
-        // publish; the CoreCLR host libraries must be absent for the runtime itself to be native.
+        // publish (single-file would embed the CoreCLR host libraries inside the executable, hiding
+        // them from this file-presence check). This repository does not enable PublishSingleFile on
+        // this path, so the composite signal — ELF entry, no managed entry assembly/runtimeconfig,
+        // no host libraries — is sufficient here; revisit if single-file publishing is enabled.
         foreach (var hostLibrary in new[] { "libcoreclr.so", "libhostfxr.so", "libhostpolicy.so" })
         {
             File.Exists(Path.Combine(fixture.OutputDirectory, hostLibrary)).Should().BeFalse(
