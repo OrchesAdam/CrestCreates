@@ -1,13 +1,16 @@
 # Issue #197 P4a 实施计划：编译期持久化模型与 Source Generation 收敛
 
-- 状态：计划阶段（设计先行；PR #209 修订版；待维护者评审批准后从 S-A0 起 TDD）
+- 状态：计划修订 R2（2026-12-08 维护者裁定：D-A3 批准；D-A6 `REVISE_BEFORE_IMPLEMENTATION`，
+  路线 B 优先评估；回执后待复审，S-A0 起 TDD；P5 保持锁定）
+- 修订记录：R1 `f9adac15`（插入 P4a，处置 R1–R10）；R2 本提交（D-A3 冻结为框架语义、
+  D-A6 改为路线 B 优先 + S-A0.1 前置 Gate、新增 Repository 物化兼容验收）
 - 上游：master `9faf6f03`（P0 #203、P1 #204/fork#1、P2 #205、P3 #207、P4 #208 已合并；
   PalORM feed crest.3）
-- 设计依据：PR #209 架构评估（2026-12-08）、
+- 设计依据：PR #209 架构评估（2026-12-08）与维护者裁定（2026-12-08，§1.1）、
   `docs/superpowers/specs/2026-12-03-issue-197-palorm-native-persistence-route-design.md`
   §3.7/§5、Issue #197
 - 门禁：G4a = 编译期持久化层结构性重构验收（真实框架基类实体映射、生成职责收敛、
-  EF 契约零回归、CRUD 暴露边界、AOT/多程序集消费）
+  EF 契约零回归、CRUD 暴露边界、Repository 物化兼容、AOT/多程序集消费）
 - 证据目标：`logs/issue-197-p4a/g4a/README.md`（本地归档，`logs/` 已 gitignore，不入库）
 
 ## 1. 评审处置（PR #209 架构评估）
@@ -29,10 +32,28 @@
 | R9 P5 D7 降级后仍可宣称 G5（P1） | 采纳 → 未全绿即不得宣称闭环 | P5 D7 |
 | R10 测试夹具必须使用真实 `Entity<TId>` 基类 | 采纳 → S-A0 RED 证据 + S-A6 验收夹具 | S-A0/S-A6 |
 
-调整项：评审 §4.3 建议的 PalORM fork 直映能力（外部 Mapping Declaration、继承/约定主键、
-显式属性选择、私有 setter 物化、Rehydrate Factory）列入 D-A6 路线 B；本计划以 Crest 侧
-预生成传输为主选（路线 A，fork 保持 crest.3），fork 工作包为可替换的后续优化，需单独授权
-（fork 目录在当前离线环境为只读，不在本计划内修改）。
+### 1.1 维护者裁定（2026-12-08，PR #209）
+
+| 裁定项 | 结果 | 落点 |
+| --- | --- | --- |
+| P4a 插入 P4 与 P5 之间 | 批准 | 维持 |
+| D-A3 `CrudExposure` 默认 `None` | 批准 | D-A3（冻结为框架语义） |
+| D-A6 物化传输 | `REVISE_BEFORE_IMPLEMENTATION` | 路线 B 设为优先目标架构，路线 A 降为可验证替代；A/B Spike 前移至 S-A0.1，Gate 先于模型定稿 |
+| Repository 物化兼容 | 新增独立验收项 | D-A11/RMC（§3.7、S-A0.1、S-A6） |
+| P5 | 继续锁定 | G4a 全绿前不实施 |
+
+裁定要点（逐条落入计划）：
+
+1. 不以 fork 只读这一临时执行环境权限作为长期架构依据；fork 独立工作包获授权（验证
+   crest.4），范围限定为通用 External Mapping Declaration、显式属性选择、继承/约定主键、
+   Static Factory Materialization；禁止 PalORM 反向依赖 CrestCreates；不整体重写
+   PalORM SG 或 Crest SG。
+2. Mapping Declaration 必须经普通源文件、AdditionalFiles 或其他明确编译输入传输；
+   禁止同轮 SG-to-SG 依赖。路线 B 不要求消除 BuildTask，但必须消除中间 Record 和
+   运行时 Mapper。
+3. 允许必要的最小运行时适配（RMC），但不得重新设计已通过验收的 P0–P4 运行时语义。
+4. 路线选择以实际构建、NuGet、多程序集、NativeAOT 及运行时组合证据为依据；证据不足时
+   选择 A 也须满足 D-A6 的附加证明条件。
 
 ## 2. 范围
 
@@ -47,22 +68,28 @@
 3. **持久化 emitter 拆分与产物所有权**：EfCore/PalORM/SqlSugar/FreeSql 映射从
    `EntitySourceGenerator` 迁出为独立 emitter；`RepositorySourceGenerator` 只保留遗留
    `[GenerateRepository]/[GenerateEntity]` 家族与注册；每类产物只有一个责任方。
-4. **CRUD 暴露边界**：`[Entity]` 新增 `CrudExposure`；默认 `None`；`[GenerateCrudService]`
-   要求显式 `Full`；`Full` 需要 CRUD 可写形状（写字段公共/内部非 init setter + 可物化构造）；
-   域聚合声明 `None`，不生成通用写入口。
+4. **CRUD 暴露边界**：`[Entity]` 新增 `CrudExposure`；仅 `None`/`Full` 两个有效值，默认
+   `None`；`[GenerateCrudService]` 要求显式 `Full`；`Full` 需要 CRUD 可写形状（写字段
+   公共/内部非 init setter + 可物化构造）；域聚合声明 `None`，不生成通用写入口。
 5. **CRUD provider emitter 收敛**：服务实现与 typed query adapter 拆为 neutral 骨架 +
    `ICrudProviderEmitter`（EfCore/PalOrm）；业务语义（过滤/排序/分页/所有权/授权/事务帧）
    单源；双 provider 一致性套件。
 6. **领域实体物化契约与传输**：`[EntityMaterializer]`（Domain.Shared，非 ORM 专属）标注
-   静态工厂（如既有 `Asset.Rehydrate`）；按参数名映射持久化属性；传输见 D-A6。
-7. **打包与消费**：CodeGenerator/BuildTasks 包、PackageTests 消费者（真实基类实体 +
+   静态工厂（如既有 `Asset.Rehydrate`）；按参数名映射持久化属性；传输按 D-A6 先验证
+   路线 B（PalORM 原生直映，fork crest.4），路线 A（Crest 预生成 record/mapper）保留为
+   替代实现。
+7. **Repository 物化兼容（RMC）**：显式处理 `PalOrmRepository<TEntity, TKey, TProvider>`
+   的 `new()` 约束及 `TEntity` 承载的租户/审计/并发/数据权限/领域事件语义；允许最小
+   内部适配，冻结 P0–P4 运行时行为（D-A11）。
+8. **打包与消费**：CodeGenerator/BuildTasks 包、PackageTests 消费者（真实基类实体 +
    materializer + PalORM + AOT）、Native fixture 场景。
-8. **契约冻结**：现有 EF/PalORM/SqlSugar/FreeSql 生成产物字节 golden；EF 语义零回归。
+9. **契约冻结**：现有 EF/PalORM/SqlSugar/FreeSql 生成产物字节 golden；EF 语义零回归。
 
 ### 2.2 保留（冻结，不在本轮重设计）
 
 - P0–P4 运行时基础设施与验收证据：ManagedSession、`PalOrmUnitOfWork`、事务 Lease、
-  Repository 执行层、Runtime Persistence、Outbox。
+  Repository 执行层、Runtime Persistence、Outbox。允许为 RMC（D-A11）做最小内部适配，
+  但不得改变外部契约与既有验收语义。
 - Capability、Workflow、Event、HTTP、MCP、JSON Contract 等既有生成链。
 - 遗留 `[GenerateRepository]/[GenerateEntity]` 仓储家族及其 DI 注册。
 - SqlSugar/FreeSql 映射描述按现状冻结（不迁移为全 emitter；仅迁入 Legacy 包装并加 golden）。
@@ -70,10 +97,12 @@
 
 ### 2.3 不做
 
-- 不整体重写 Source Generator；不引入新运行时 Descriptor 家族。
+- 不整体重写 Source Generator；不整体重写 PalORM Source Generator；不引入新运行时
+  Descriptor 家族。
 - 不要求 PalORM 反向依赖 CrestCreates；不改变 PORM-I01。
 - 不建设完整 LINQ Provider、关系映射或第二迁移框架。
-- 不在本计划内修改只读 PalORM fork（路线 B 需单独授权）。
+- fork 修改仅作为独立工作包（crest.4，已获裁定授权），独立分支/提交/审查；不在 Crest
+  仓库提交内混入 fork 源码。
 - 不改变 P0–P4 已发布运行时契约；唯一新增编译期约束是 `CrudExposure` 声明（D-A3）。
 
 ## 3. 目标架构
@@ -128,7 +157,8 @@ build task（`CrestCreates.JsonContracts.BuildTasks.Core.csproj:28`）读取同�
 | 实体 DTO/权限/对象映射/扩展 | `EntitySourceGenerator`（业务发射器） | 与 provider 无关 |
 | EF 仓储接口/实现 | `EfCorePersistenceEmitter` | 现有形状与字节 golden 不变 |
 | PalORM 仓储/映射描述 | `PalOrmPersistenceEmitter` | 迁移自 EntitySourceGenerator |
-| PalORM 持久化 record + mapper（路线 A） | `PalOrmPersistenceEmitter`（预生成传输） | internal 细节，不暴露业务写入口 |
+| PalORM 外部映射声明（路线 B，Crest→fork） | `PalOrmMappingDeclarationEmitter`（预生成） | 普通源/AdditionalFiles 传输；不依赖同轮 SG-to-SG |
+| PalORM 持久化 record + mapper（路线 A，仅 Gate 裁定后） | `PalOrmPersistenceEmitter`（预生成传输） | internal 细节，不暴露业务写入口 |
 | 遗留 `[GenerateRepository]/[GenerateEntity]` 接口与注册 | `RepositorySourceGenerator` | 冻结 |
 | SqlSugar/FreeSql 映射描述 | `LegacyMappingEmitter` | 原样冻结 |
 
@@ -156,23 +186,54 @@ internal interface ICrudProviderEmitter
 业务语义在模型与 neutral emitter；provider 只实现查询执行与事务帧注入。EF 与 PalORM 用
 同一场景模型跑一致性套件，断言相同 wire 结果与拒绝语义（已登记的 nullable 三值差除外）。
 
-### 3.6 领域实体物化与传输（D-A6）
+### 3.6 领域实体物化与传输（D-A6，修订：路线 B 优先）
 
 - 契约：`[EntityMaterializer]`（Domain.Shared，非 ORM 专属）标注静态工厂；模型按参数名
   对齐持久化属性；缺失/多余/类型不符/歧义重载 → 编译期诊断。既有
   `Asset.Rehydrate`（`samples/AssetManagement/src/.../Entities/Asset.cs:43`）即符合形状，
   无需改域代码。
-- 路线 A（主选，fork 保持 crest.3）：预生成 BuildTask 从模型写出
-  `{Entity}.PalOrmPersistence.g.cs`（internal record + 双向 mapper）到 `obj/`，并在编译前
-  以 `<Compile Include>` 加入（与既有 CRUD/JSON 预生成同机制，
-  `CrestCreates.Crud.Build.Common.targets:161`）。PalORM SG 以普通源消费，不依赖同轮
-  SG-to-SG。spike 门槛：增量构建、设计时构建、AOT、跨程序集包消费。
-- 路线 B（评审 §4.3；需单独授权）：fork crest.4 提供外部 Mapping Declaration +
-  Rehydrate 物化 + 继承/约定主键 + 显式属性选择；Crest 侧只替换传输，应用代码与测试不变。
-- 两条路线共同约束：域聚合 `CrudExposure.None`；record/mapper 是内部持久化实现细节，
-  不生成对外业务写入接口。
+- **路线 B（优先目标架构，fork crest.4）**：
+  - fork 在既有 `TableModel → Emitter` 架构上增加通用能力（非 Crest 特判）：
 
-### 3.7 不变量落点
+    ```
+    Attribute-based Mapping ───┐
+                                ├→ TableModel → Materialization Strategy → Existing Emitters
+    External Mapping Declaration ┘
+    ```
+
+    External Mapping Declaration 输入（普通源/AdditionalFiles）、显式属性选择、
+    继承/约定主键、Materialization Strategy（ObjectInitializer/Constructor/StaticFactory）；
+    Analyzer 与新映射模型统一验证；Command/RowFactory/Registry emitter 复用并验证显式列。
+  - Crest 把 `EntityCompilationModel` 转成 PalORM 可识别的映射声明，经普通源文件或
+    AdditionalFiles 传输；PalORM SG 作为常规编译输入消费，无中间 Record、无运行时
+    Mapper，不依赖同轮 SG-to-SG。PalORM 保持对 CrestCreates 零依赖。
+  - 真实 `Asset` 直接作为 `TEntity`：Rehydrate 物化，私有 setter 不被触碰，DomainEvents
+    仍归属领域实体；Repository 泛型边界由 D-A11 处理。
+- **路线 A（替代实现，仅当 S-A0.1 Spike 证明 B 不可行且经 Gate 裁定）**：
+  - 预生成 BuildTask 从模型写出 `{Entity}.PalOrmPersistence.g.cs`（internal record +
+    双向 mapper）到 `obj/`，编译前以 `<Compile Include>` 加入（与既有 CRUD/JSON 预生成
+    同机制，`CrestCreates.Crud.Build.Common.targets:161`）。
+  - 选 A 必须额外证明：Persistence Record 不泄漏公共契约；查询适配、状态回写（审计戳/
+    并发戳）与双实体转换成本可接受；Record 承载与领域实体等价的持久化语义（租户/软删/
+    并发戳/创建者/组织标记），领域事件归属与分派不得由 Record 冒充。
+- 两路线共同约束：域聚合 `CrudExposure.None`；物化实现是内部持久化细节，不生成对外
+  业务写入接口；应用级验收与测试不变。
+
+### 3.7 Repository 物化兼容（D-A11）
+
+- 事实：`src/Persistence/CrestCreates.Data.PalORM/Repositories/PalOrmRepository.cs:41`
+  与 Guid 便捷形态 `:933` 均要求 `where TEntity : class, IEntity<TKey>, new()`；真实
+  `Asset` 为私有构造，不能直接作为泛型实参。租户/软删/并发戳/创建者/组织标记与
+  `TrackDomainEvents`（`:924-928`）全部绑定在 `TEntity` 上。
+- 验收（RMC）：
+  1. `new()` 约束及全部调用链显式检查（仓储构造、DI 注册、CRUD/Store 适配）。
+  2. 允许最小内部适配（如物化委托 seam），但 Tenant、Audit、Concurrency、DataPermission、
+     DomainEvents、UoW、Outbox 语义不得回归；P0–P4 验收证据保持有效。
+  3. 领域实体路径与 CRUD 实体路径分别验证：私有构造聚合经物化工厂创建；领域事件仍由
+     领域实体携带并进入 UoW 跟踪；审计/并发戳回写不回退。
+  4. 适配方案在 S-A0.1 Spike 给出可构建证据，S-A6 正式实施；不得用降级开关绕过。
+
+### 3.8 不变量落点
 
 | 不变量 | 落点 |
 | --- | --- |
@@ -182,9 +243,10 @@ internal interface ICrudProviderEmitter
 | SG-I04 映射不改变领域封装 | Rehydrate 物化，私有 setter 不被生成物触碰（S-A6） |
 | SG-I05 可持久化 ≠ CRUD 可写 | 角色分类 + `CrudExposure`（S-A1/S-A4） |
 | SG-I06 Provider 差异不改业务正确性 | 双 provider 一致性套件（S-A5） |
-| SG-I07 不依赖同轮 SG-to-SG | 预生成传输或 fork 直读（S-A6） |
+| SG-I07 不依赖同轮 SG-to-SG | 普通源/AdditionalFiles 传输或 fork 直读（S-A6） |
 | SG-I08 无反射/动态回退 | 既有边界测试 + fail-closed 诊断（S-A2/S-A4） |
 | SG-I09 EF 契约不回归 | 字节 golden + 显式基线更新纪律（S-A0/S-A3/S-A5） |
+| SG-I10 Repository 物化兼容 | `new()` 约束与 `TEntity` 语义显式验收；最小适配不改运行时契约（S-A0.1/S-A6） |
 
 ## 4. 裁定记录
 
@@ -193,52 +255,97 @@ internal interface ICrudProviderEmitter
   `CrudGenerationModelBuilder` 与持久化 emitter 均消费模型；禁止第三处解析注解。
 - **D-A2 属性角色与默认安全**：角色分类是模型一等字段；`CreateExcludedFields`/
   `UpdateExcludedFields`/`ReadExcludedFields`/`NonWireMembers` 集中到模型规则。
-- **D-A3 CRUD 暴露声明**：`[Entity]` 新增 `CrudExposure`（`None`/`Full`；默认 `None`；
-  `ReadOnly` 预留并在 P4a 明确拒绝）。`[GenerateCrudService]` 要求 `Full`；`Full` 需 CRUD
-  可写形状；域聚合声明 `None`。兼容影响：无已知外部消费者；测试夹具显式声明 `Full`；
-  EF/PalORM 既有生成产物字节不变（声明变化不改变 Full 产物）。
+- **D-A3 CRUD 暴露声明（已批准，冻结为框架语义）**：
+  - 枚举仅 `None = 0`、`Full = 1`，默认 `None`；不发布 `ReadOnly` 预留值。
+  - 双重显式授权：`[Entity(CrudExposure = Full)]` 表达语义资格，
+    `[GenerateCrudService(typeof(T))]` 表达生成请求；缺一不生成 CRUD 服务/端点。
+  - 语义边界：
+
+    | 功能 | None | Full |
+    | --- | --- | --- |
+    | 实体持久化 | 支持 | 支持 |
+    | Repository 生成 | 独立裁定 | 独立裁定 |
+    | 领域实体物化 | 支持 | 支持 |
+    | 显式领域 Capability | 支持 | 支持 |
+    | 显式业务查询 | 支持 | 支持 |
+    | 通用 CRUD 查询/写入 | 禁止 | 允许 |
+    | 自动 CRUD Capability | 禁止 | 允许 |
+    | 自动 CRUD HTTP/MCP | 禁止 | 按各自暴露策略 |
+    | 绕过授权与领域约束 | 禁止 | 禁止 |
+
+  - `None + [GenerateCrudService]`、`Full` 形状不满足、非法枚举值、聚合生成通用写入口
+    均编译期 fail-closed。
+  - 兼容：不保留默认 `Full`；旧 CRUD 夹具显式 `Full`（既有产物字节不变）；原未授权实体
+    变为 `None` 导致 CRUD 产物消失属预期安全语义变化，不计生成器回归。
+  - 测试：跨 EF/PalORM 的 fail-closed 负控 + 生成产物暴露边界；`None` 下意外注册
+    CRUD Capability 由架构测试拒绝。
 - **D-A4 产物所有权**：按 §3.4 表收敛；SqlSugar/FreeSql 仅迁入 Legacy 包装并加 golden，
   不扩展语义。
 - **D-A5 CRUD provider 收敛**：`CrudServiceImplementationEmitter`
   （`CrudServiceImplementationEmitter.cs:135/:208` 分支）与 `CrudTypedQueryAdapterEmitter`
   （`:31` 分支）拆为 neutral 骨架 + provider emitter；wire/DTO/权限/能力产物不变。
-- **D-A6 物化传输**：主选路线 A（Crest 预生成，fork 冻结）；路线 B 为可替换后续（需授权）。
-  S-A6.0 spike 设定时间盒与切换判据；无论路线，应用级验收与测试不变。
+- **D-A6 物化传输（修订裁定：路线 B 优先）**：优先验证 PalORM 原生直映（fork crest.4：
+  通用 External Mapping Declaration、显式属性选择、继承/约定主键、Static Factory
+  Materialization）；路线 A（Crest 预生成 record/mapper）保留为可验证替代。A/B 最小
+  Spike 前移至 S-A0.1，Gate G4a-0 裁定先于 Canonical Model 定稿；裁定证据覆盖构建、
+  NuGet、多程序集、NativeAOT 与运行时组合。若选 A，须满足 §3.6 的附加证明条件。
+  fork 工作包独立提交/审查；PalORM 不反向依赖 CrestCreates。
 - **D-A7 契约冻结**：以 master `9faf6f03` 产物为基线；任何字节差异必须逐项评审批准并在
-  证据 README 记录；禁止「顺手升级」生成风格。
+  证据 README 记录；禁止「顺手升级」生成风格。区分预期安全语义变化与生成器回归：显式
+  `Full` 的旧夹具产物字节必须不变；原未授权实体转 `None` 后的 CRUD 产物消失属预期行为。
 - **D-A8 诊断**：新增暴露边界与物化契约诊断（编号在实施时登记 `AnalyzerReleases.Unshipped.md`），
   全部 fail-closed；未知 provider 沿用 CCCRUD009，不静默回落 EF。
 - **D-A9 包与 AOT**：CodeGenerator/BuildTasks 包升级；PackageTests 覆盖 NuGet 消费者 +
-  多程序集 + AOT；Native fixture 增真实基类实体场景。
+  多程序集 + AOT；Native fixture 增真实基类实体场景；路线 B 同时验证 crest.4 包身份。
 - **D-A10 P5 锁定**：G4a 全绿前 P5 不实施；P5 计划在本 PR 同步修订。
+- **D-A11 Repository 物化兼容（RMC）**：`PalOrmRepository` 的 `new()` 约束与 `TEntity`
+  语义边界为独立验收项；允许最小内部适配，冻结 Tenant/Audit/Concurrency/DataPermission/
+  DomainEvents/UoW/Outbox 语义；S-A0.1 出可构建证据，S-A6 正式实施。
 
 ## 5. 实施步骤（TDD，按序）
 
 - **S-A0 基线冻结与 RED 证据**：捕获 master 现有全部生成产物 golden（EF/PalORM CRUD、
   PalORM 映射描述、EF/SqlSugar/FreeSql 仓储与映射）；新增真实 `Entity<TId>` 基类实体
   PalORM 夹具，复现当前构建失败（PALORM001/不可映射属性）并归档 RED 证据。不改生产代码。
-- **S-A1 模型与读取器**：落地 `EntityCompilationModel` + `EntityModelReader` +
-  `PersistenceModelValidator`；`CrudGenerationModelBuilder`/`EntitySourceGenerator` 改为
-  消费；输出零差异（golden 全绿）。测试：继承身份、角色分类、DomainEvents 排除、
-  冲突诊断（重复 `[Key]`、`[Entity(TableName)]` 与 `[Table]` 冲突）。
+- **S-A0.1 A/B 传输与 RMC 最小 Spike（Gate 前置）**：在真实 `Entity<TId>` 聚合（`Asset`）
+  上并行验证两条最小路径；Spike 代码只进实验分支，不进入正式实现：
+  - B：fork 实验分支提供 External Mapping Declaration + 显式属性选择 + 继承/约定主键 +
+    Static Factory 物化；Crest 以普通源/AdditionalFiles 传输声明；完成映射、Rehydrate
+    物化、DomainEvents round-trip 与 RMC 最小适配（`new()` 约束）。
+  - A：预生成 record/mapper + `<Compile Include>`；记录转换边界、查询适配、审计/并发戳
+    回写与双实体成本。
+  - 两侧均需真实构建、设计时构建、增量构建、多程序集、NativeAOT 与运行时组合证据；
+    产出取舍矩阵与 Gate 报告。
+- **Gate G4a-0 路线裁定**：依据 S-A0.1 证据确认路线 B（默认优先）或路线 A（替代）；
+  裁定后冻结 Canonical Model 字段与 Repository 适配面。未过 Gate 不进入 S-A1。
+- **S-A1 模型与读取器（Gate 后冻结字段）**：落地 `EntityCompilationModel` +
+  `EntityModelReader` + `PersistenceModelValidator`；`CrudGenerationModelBuilder`/
+  `EntitySourceGenerator` 改为消费；输出零差异（golden 全绿）。测试：继承身份、角色分类、
+  DomainEvents 排除、冲突诊断（重复 `[Key]`、`[Entity(TableName)]` 与 `[Table]` 冲突）。
 - **S-A2 单一验证权威**：迁移 `ValidatePalOrmContract` 与映射描述属性枚举；删除重复解析；
   CCCRUD009 行为不变；新增源文件架构扫描测试（持久化注解/属性解析只允许出现在读取器与
   验证器）。
 - **S-A3 产物所有权与持久化 emitter**：拆出 `EfCorePersistenceEmitter`/
   `PalOrmPersistenceEmitter`/`LegacyMappingEmitter`；所有权表 + `ArtifactOwnershipTests`；
   所有既有产物字节不变。
-- **S-A4 CRUD 暴露边界**：`CrudExposure` 属性与默认值；Full 形状校验；None 拒绝生成；
-  夹具显式 Full；负控（私有 setter 声明 Full、未声明 Full 的服务、聚合写入口）全部在
-  编译期拒绝；EF 产物不变。
+- **S-A4 CRUD 暴露边界（D-A3 冻结）**：`CrudExposure` 仅 `None`/`Full`，默认 `None`；
+  双重显式授权（`Full` + `[GenerateCrudService]`）；`None` 只关闭自动 CRUD 表面，不阻止
+  持久化、物化、Repository 与显式 Capability/业务查询；Full 形状校验；夹具显式 Full。
+  负控：未声明默认 None、`None + GenerateCrudService`、`Full` 形状不满足、`Full` 未声明
+  服务不生成、非法枚举值、聚合写入口、`None` 下意外注册 CRUD Capability（架构测试）——
+  全部 fail-closed；EF/PalORM 产物按 D-A7 口径核对。
 - **S-A5 CRUD provider emitter 收敛**：neutral 骨架 + EfCore/PalOrm emitter；一致性套件
   （同场景双 provider 相同 wire 结果/拒绝语义）；golden 不变。
-- **S-A6 领域实体物化**：`[EntityMaterializer]` 契约与校验；S-A6.0 传输 spike（时间盒）；
-  按判据选择路线 A/B 实施；真实基类实体夹具转绿：映射成功、Rehydrate 物化、DomainEvents
-  不入库、私有 setter 不被触碰、聚合 CRUD 暴露为 None。
+- **S-A6 领域实体物化（按 Gate 裁定实施）**：`[EntityMaterializer]` 契约与校验；路线 B：
+  fork crest.4 正式包 + Crest 声明发射 + RMC 适配；路线 A：预生成 record/mapper + RMC
+  适配。真实基类实体夹具转绿：映射成功、Rehydrate 物化、DomainEvents 不入库且仍归属
+  实体、私有 setter 不被触碰、聚合 CRUD 暴露为 None、审计/并发/租户语义不回退。
 - **S-A7 打包与 AOT/多程序集**：PackageTests 消费者（真实基类实体 + materializer +
-  PalORM + AOT）；Native fixture 实跑；产物断言沿用 P4 复合信号。
+  PalORM + AOT）；路线 B 同时验证 crest.4 包身份与 feed 消费；Native fixture 实跑；
+  产物断言沿用 P4 复合信号。
 - **S-A8 文档与偏差**：`OrmProviderSupportMatrix.md` 增补编译期模型/暴露边界/物化契约；
-  计划偏差记录；Issue #197 roadmap 建议（P4a 插入，由维护者同步 Issue）。
+  路线 B 落地时同步路线设计 §3.5/§5 的映射发现机制；计划偏差记录；Issue #197 roadmap
+  建议（P4a 插入，由维护者同步 Issue）。
 - **S-A9 证据收口与独立审查**：`logs/issue-197-p4a/g4a/README.md` + JSON；G4a 对照表；
   PR 窄提交、`Refs #197`、不自动合并；审查轮次循环。
 
@@ -246,12 +353,23 @@ internal interface ICrudProviderEmitter
 
 | Design Case | 期望 | 证据入口 |
 | --- | --- | --- |
+| Gate A/B 传输 Spike | 有真实构建/NuGet/AOT 证据的路线裁定 | S-A0.1 + Gate G4a-0 |
 | Happy 普通 CRUD Entity | 两种 Provider 均可生成 | S-A5 一致性套件 |
 | Happy 真实框架基类实体 | AOT 映射成功 | S-A6/S-A7 |
 | Boundary Protected Id Setter | 正确生成主键映射 | S-A6（真实基类 `Entity<TId>`） |
 | Boundary Private Setter | 不破坏领域封装 | S-A6（Rehydrate 物化） |
-| Boundary DomainEvents | 不进入数据库映射 | S-A1/S-A6 |
+| Boundary DomainEvents | 不进入数据库映射，事件仍归属领域实体 | S-A1/S-A6 |
+| Boundary Repository `new()` 私有构造聚合 | RMC 适配后映射成功、语义不回退 | S-A0.1/S-A6（D-A11） |
+| Boundary 审计/并发戳回写 | 领域实体路径零回归 | S-A5/S-A6 |
 | Boundary 持久化可读但业务不可写 | 不生成通用写入口 | S-A4 |
+| Failure 未声明 `CrudExposure` | 默认 None，不生成 CRUD | S-A4 |
+| Failure `None` + `[GenerateCrudService]` | 编译期拒绝 | S-A4 |
+| Failure `Full` 形状不满足 | 编译期拒绝 | S-A4 |
+| Failure `Full` 未声明生成服务 | 不生成 CRUD 服务/端点 | S-A4 |
+| Happy `None` + 显式 Capability/业务查询 | 正常生成 | S-A4 |
+| Failure 非法 `CrudExposure` 枚举值 | 编译期拒绝 | S-A4 |
+| Failure 聚合经 Mapper 生成通用写入口 | 编译期拒绝 | S-A4 |
+| Failure `None` 下意外注册 CRUD Capability | 架构测试失败 | S-A4 |
 | Failure 重复映射声明 | 编译期拒绝 | S-A1 验证器 |
 | Failure 缺失物化构造契约 | 编译期拒绝 | S-A6 验证器 |
 | Failure 未声明支持的 ORM 映射 | 不静默降级 | CCCRUD009 + S-A2 |
@@ -260,27 +378,29 @@ internal interface ICrudProviderEmitter
 | Composition NuGet + 多程序集 + AOT | 独立消费成功 | S-A7 |
 
 测试落点：`EntityCompilationModelTests`（S-A1）、`PersistenceEmitterContractTests`
-（S-A3/S-A5）、`PersistenceCompositionTests`（S-A6/S-A7）。
+（S-A3/S-A5）、`RepositoryMaterializationCompatibilityTests`（S-A0.1/S-A6）、
+`PersistenceCompositionTests`（S-A6/S-A7）。
 
 ## 7. 风险与诚实边界
 
-1. **预生成传输可行性**：路线 A 依赖 BuildTask 在编译前生成源并加入 Compile；已有
-   CRUD/JSON 预生成同机制先例，但需 spike 验证增量构建、设计时与 AOT；不通过则切路线 B
-   （需 fork 授权），不得以降级开关掩盖。
-2. **默认 `CrudExposure=None` 的兼容影响**：无已知外部消费者；测试夹具需显式 `Full`；
-   EF/PalORM 生成产物字节不变。若评审认为须保持旧默认，则改为默认 Full + 聚合显式 None，
-   但会削弱默认安全（需评审裁定，见 D-A3）。
-3. **golden 字节保真 vs 结构调整**：只允许评审批准的重排；任何语义变化视为回归。
-4. **fork 只读**：路线 B 不在本计划内直接修改 fork；需维护者单独授权并冻结 crest.4。
-5. **范围膨胀**：SqlSugar/FreeSql 只做 Legacy 冻结，不迁移为全 emitter；关系映射、LINQ
-   Provider 明确不在 P4a。
-6. **对 P5 的传导**：P5 保持 blocked，G4a 全绿后才启动 S1；避免在未收敛的生成层上
-   继续堆业务代码。
+1. **路线 B（优先）与 fork 工作包**：fork 修改为独立仓库/独立审查，存在与上游分叉和包
+   发布成本；以通用能力（非 Crest 特判）限定范围，crest.4 冻结包 + 证据门控；S-A0.1
+   Spike 不通过则按 Gate 记录降级到路线 A，不得静默切换。
+2. **路线 A（替代）的转换边界**：双实体表示、Record 泄漏、查询适配与审计/并发戳回写
+   成本必须在选 A 前证明；仅生成双向 Mapper 不足以宣称语义等价（R5 类风险）。
+3. **RMC `new()` 约束**：`PalOrmRepository` 要求公开无参构造，真实聚合不满足；允许最小
+   内部适配，但不得重写 P0–P4 运行时契约；适配证据未出前不得进入 S-A1。
+4. **默认 `CrudExposure=None` 的兼容影响**：已批准为 breaking change；不保留默认 Full；
+   旧 CRUD 夹具显式 Full、既有产物字节不变；未授权实体的 CRUD 产物消失属预期安全语义
+   变化，需与生成器回归分开记账。
+5. **golden 字节保真 vs 结构调整**：只允许评审批准的重排；显式 Full 夹具必须零字节差异。
+6. **范围膨胀**：SqlSugar/FreeSql 只做 Legacy 冻结；关系映射、LINQ Provider、PalORM SG
+   全量重写、Crest SG 全量重写均不在 P4a。
+7. **对 P5 的传导**：P5 保持 blocked，G4a 全绿后才启动 S1；避免在未收敛的生成层上继续
+   堆业务代码。
 
 ## 8. 下一步
 
-- 本计划与修订后的 P5 计划在本 PR（#209）一并评审；批准后从 S-A0 开始，按步骤窄提交、
-  串行验证、证据带 SHA。
-- 若评审要求 fork 直映（路线 B）作为 P4a 阻断项，则先执行 fork 工作包（外部 Mapping
-  Declaration + Rehydrate 物化 + 继承/约定主键 + 显式属性选择），Crest 侧步骤 S-A1–S-A5
-  不变，仅 S-A6 传输与 S-A7 包消费改为 crest.4。
+- 本修订（R2）随 PR #209 提交复审；按裁定，复审通过后从 S-A0 → S-A0.1 开始，Gate G4a-0
+  裁定路线 B/A 后再冻结模型；P5 保持 blocked。
+- fork 工作包（crest.4）与 Crest 实施分仓提交、分别审查；Crest 侧只消费冻结 feed。
