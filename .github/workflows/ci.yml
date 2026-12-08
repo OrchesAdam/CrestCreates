@@ -19,6 +19,7 @@ jobs:
       ASSET_MANAGEMENT_RUNTIME_CONNECTION_STRING: &shared-pg 'Host=127.0.0.1;Port=5432;Database=crest_test;Username=test;Password=test'
       CREST_RUNTIME_PG_CONNECTION: *shared-pg
       CREST_GENERATED_CRUD_TEST_PG_CONNECTION: *shared-pg
+      CREST_PALORM_TEST_PG_CONNECTION: *shared-pg
       CREST_ERP_TEST_PG_CONNECTION: *shared-pg
       CREST_HELPDESK_TEST_PG_CONNECTION: *shared-pg
       CREST_ERP_TEST_AMQP_CONNECTION: 'amqp://test:test@127.0.0.1:5672/'
@@ -296,6 +297,10 @@ jobs:
 
       - name: Test — GeneratedCrud native HTTP gate (NativeAOT publish/link/run)
         run: dotnet test tests/Framework/Api/CrestCreates.GeneratedCrud.AotFixture.Tests --no-build --filter "Category=NativeAotGate"
+
+      - name: Test — GeneratedCrud PalORM native gate (NativeAOT publish/link/run)
+        timeout-minutes: 45
+        run: dotnet test tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture.Tests --no-build --filter "Category=NativeAotGate"
 
       - name: Test — Ticket formal HTTP projection native gate (NativeAOT publish/link/run)
         run: dotnet test tests/Framework/Api/CrestCreates.TicketHttpProjection.AotFixture.Tests --no-build --filter "Category=NativeAotGate"

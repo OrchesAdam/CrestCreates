@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <!-- #197 P4 S7 fixture contract: like the EF AotFixture host, the JSON surface must close
+         through the generated CRUD contexts only (no reflective fallback). -->
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <!-- PublishAot stays enabled so the AOT analyzers run in every build; the publish flavor is
+         selected by -p:CrestCreatesPublishMode=aot through Directory.Build.Aot.props. The same
+         NoWarn surface as the EF host keeps framework-subsystem diagnostics visible in the
+         publish log while the gate asserts none are attributed to this fixture's own projects. -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <PublishAot>true</PublishAot>
+    <NoWarn>$(NoWarn);IL2104;IL3053</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The two generated PalORM Features: the host only consumes their activation entries. -->
+    <ProjectReference Include="../CrestCreates.GeneratedCrud.PalOrmFixture.Feature/CrestCreates.GeneratedCrud.PalOrmFixture.Feature.csproj" />
+    <ProjectReference Include="../CrestCreates.GeneratedCrud.PalOrmFixture.SecondFeature/CrestCreates.GeneratedCrud.PalOrmFixture.SecondFeature.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Runtime dependencies: the same host shape the EF AotFixture host consumes. -->
+    <ProjectReference Include="../../../../src/Framework/Api/CrestCreates.DynamicApi/CrestCreates.DynamicApi.csproj" />
+    <ProjectReference Include="../../../../src/Framework/Api/CrestCreates.DynamicApi.Abstractions/CrestCreates.DynamicApi.Abstractions.csproj" />
+    <ProjectReference Include="../../../../src/Runtime/Audit/CrestCreates.Accountability/CrestCreates.Accountability.csproj" />
+    <ProjectReference Include="../../../../src/Runtime/Capability/CrestCreates.Capability/CrestCreates.Capability.csproj" />
+    <ProjectReference Include="../../../../src/Runtime/Capability/CrestCreates.Capability.Abstractions/CrestCreates.Capability.Abstractions.csproj" />
+    <ProjectReference Include="../../../../src/Metadata/CrestCreates.Metadata/CrestCreates.Metadata.csproj" />
+    <ProjectReference Include="../../../../src/Metadata/CrestCreates.Metadata.Abstractions/CrestCreates.Metadata.Abstractions.csproj" />
+    <!-- The DI seams the generated PalItemAppService injects, plus the PalORM persistence runtime. -->
+    <ProjectReference Include="../../../../src/Framework/Ddd/CrestCreates.Domain/CrestCreates.Domain.csproj" />
+    <ProjectReference Include="../../../../src/Framework/Ddd/CrestCreates.Domain.Shared/CrestCreates.Domain.Shared.csproj" />
+    <ProjectReference Include="../../../../src/Framework/Infrastructure/CrestCreates.Authorization.Abstractions/CrestCreates.Authorization.Abstractions.csproj" />
+    <ProjectReference Include="../../../../src/Framework/Infrastructure/CrestCreates.MultiTenancy.Abstract/CrestCreates.MultiTenancy.Abstract.csproj" />
+    <ProjectReference Include="../../../../src/Framework/Modularity/CrestCreates.Modularity/CrestCreates.Modularity.csproj" />
+    <ProjectReference Include="../../../../src/Persistence/CrestCreates.Data.Abstractions/CrestCreates.Data.Abstractions.csproj" />
+    <ProjectReference Include="../../../../src/Persistence/CrestCreates.Data.PalORM/CrestCreates.Data.PalORM.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The host closes the generated PalItemRepository<PostgreSqlProvider> and provisions its own
+         isolated schema through raw Npgsql before the gate matrix runs. -->
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="CrestCreates.PalORM.PostgreSql" />
+  </ItemGroup>
+
+</Project>

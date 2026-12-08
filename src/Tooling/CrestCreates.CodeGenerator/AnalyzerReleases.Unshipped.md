@@ -28,6 +28,9 @@ CCCLE004 | CrestCreates.EventBus.LocalEvent | Error | ReplayableMissingCodecTool
 CCCLE005 | CrestCreates.EventBus.LocalEvent | Error | UnsealedPayload
 CCCREPO001 | CodeGeneration | Error | NonEfProvider
 CCCREPO002 | CodeGeneration | Error | UnknownProvider
+CCCREPO003 | CodeGeneration | Error | PalOrmMappingMissing
+CCCREPO004 | CodeGeneration | Error | PalOrmKeyInvalid
+CCCREPO005 | CodeGeneration | Error | PalOrmTenantShapeInvalid
 CCCRMQ001 | CrestCreates.EventBus.RabbitMQ | Error | InvalidHandlerSignature
 CCCRMQ002 | CrestCreates.EventBus.RabbitMQ | Error | InaccessibleDeclaration
 CCCRMQ003 | CrestCreates.EventBus.RabbitMQ | Error | DuplicateBinding
@@ -41,6 +44,7 @@ CCCRUD005 | CrudService | Error | MissingRequiredReference
 CCCRUD006 | CrudService | Error | PrecompileInputCorrupted
 CCCRUD007 | CrudService | Error | FilterSortUnsupported
 CCCRUD008 | CrudService | Error | LegacySerializationInconsistent
+CCCRUD009 | CrudService | Error | QueryProviderUnsupported
 CCHTTP001 | CrestCreates.HttpProjection | Error | Formal AppService HTTP projection configuration
 CCHTTP002 | CrestCreates.HttpProjection | Error | NotMaterialized
 CCOCA001 | CrestCreates.Runtime.Delivery.Activation | Error | CCOCA001_NonPartialOrUnsupportedShape

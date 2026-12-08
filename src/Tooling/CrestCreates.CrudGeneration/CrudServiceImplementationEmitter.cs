@@ -38,6 +38,7 @@ internal static class CrudServiceImplementationEmitter
 
     internal static CrudArtifact EmitServiceImplementation(CrudGenerationModel model)
     {
+        var isPalOrm = model.QueryProvider == CrudQueryProviders.PalOrm;
         var entity = model.EntityQualifiedDisplay;
         var idType = model.IdTypeDisplay;
         var entityName = model.EntityClassName;
@@ -52,8 +53,17 @@ internal static class CrudServiceImplementationEmitter
         var pagedReadDto = CrudResponseContract.PagedPayload(model.ReadDtoFullName);
         var queryAdapter = Qualified(model.ImplementationNamespace + "." + model.TypedQueryAdapterName);
 
+        IReadOnlyList<string> usings = ServiceImplementationUsings;
+        if (isPalOrm)
+        {
+            usings = new List<string>(ServiceImplementationUsings)
+            {
+                "using CrestCreates.Data.PalORM.Query;",
+            };
+        }
+
         var builder = StartDocument(model);
-        OpenNamespace(builder, model.ImplementationNamespace, ServiceImplementationUsings);
+        OpenNamespace(builder, model.ImplementationNamespace, usings);
         Line(builder, Indent + "[CrestService]");
         Line(builder, Indent + "public partial class " + service + " : " + contract
             + ", global::CrestCreates.Aop.Abstractions.IServiceProviderAccessor");
@@ -85,6 +95,11 @@ internal static class CrudServiceImplementationEmitter
 
         EmitPermissionCheckHelper(builder);
         EmitDataPermissionHelper(builder, entity);
+        if (isPalOrm)
+        {
+            EmitPalOrmCreateTypedQueryHelper(builder, entity, entityName);
+        }
+
         EmitAuditHelpers(builder, model, entity);
         EmitOwnershipHelper(builder, model);
 
@@ -114,15 +129,34 @@ internal static class CrudServiceImplementationEmitter
         // GetById
         Line(builder, string.Empty);
         Line(builder, NestedIndent + "/// <summary>Reads one " + entityName
-            + " through the data-permission filtered query.</summary>");
+            + (isPalOrm
+                ? " through the PalORM typed query carrying the repository's enforced predicates.</summary>"
+                : " through the data-permission filtered query.</summary>"));
+        if (isPalOrm)
+        {
+            // The typed seam resolves through the repository's active session, so an un-scoped GET
+            // would fail instead of reading; the read owns its frame exactly like the writes do.
+            Line(builder, NestedIndent + "[UnitOfWorkMo]");
+        }
+
         Line(builder, NestedIndent + "public virtual async Task<" + readDto + "?> GetByIdAsync("
             + idType + " id, CancellationToken cancellationToken = default)");
         Line(builder, NestedIndent + "{");
         Line(builder, NestedIndent + "    await CheckPermissionAsync(" + Permission(model, "Get") + ", cancellationToken);");
         Line(builder, string.Empty);
-        Line(builder, NestedIndent + "    var query = Repository.GetQueryable();");
-        Line(builder, NestedIndent + "    query = await ApplyDataPermissionFilterAsync(query);");
-        Line(builder, NestedIndent + "    var entity = query.FirstOrDefault(x => x.Id.Equals(id));");
+        if (isPalOrm)
+        {
+            Line(builder, NestedIndent + "    var query = CreateTypedQuery();");
+            Line(builder, NestedIndent + "    var entity = await query.WhereValue(item => item.Id, PalOrmFilterOperator.Equals, id)"
+                + ".FirstOrDefaultAsync(cancellationToken);");
+        }
+        else
+        {
+            Line(builder, NestedIndent + "    var query = Repository.GetQueryable();");
+            Line(builder, NestedIndent + "    query = await ApplyDataPermissionFilterAsync(query);");
+            Line(builder, NestedIndent + "    var entity = query.FirstOrDefault(x => x.Id.Equals(id));");
+        }
+
         Line(builder, NestedIndent + "    if (entity == null)");
         Line(builder, NestedIndent + "        throw new CrestEntityNotFoundException(\"" + entityName + "\", id);");
         Line(builder, string.Empty);
@@ -133,6 +167,11 @@ internal static class CrudServiceImplementationEmitter
         // GetList
         Line(builder, string.Empty);
         Line(builder, NestedIndent + "/// <summary>Reads a bounded page of " + entityName + " contracts.</summary>");
+        if (isPalOrm)
+        {
+            Line(builder, NestedIndent + "[UnitOfWorkMo]");
+        }
+
         Line(builder, NestedIndent + "public virtual async Task<" + pagedReadDto + "> GetListAsync("
             + listRequest + " input, CancellationToken cancellationToken = default)");
         Line(builder, NestedIndent + "{");
@@ -141,13 +180,26 @@ internal static class CrudServiceImplementationEmitter
         Line(builder, string.Empty);
         Line(builder, NestedIndent + "    await CheckPermissionAsync(" + Permission(model, "Search") + ", cancellationToken);");
         Line(builder, string.Empty);
-        Line(builder, NestedIndent + "    var query = Repository.GetQueryable();");
-        Line(builder, NestedIndent + "    query = await ApplyDataPermissionFilterAsync(query);");
-        Line(builder, NestedIndent + "    query = await ConfigureListQueryAsync(query, input, cancellationToken);");
-        Line(builder, string.Empty);
-        // §8: the generated typed query adapter owns filter/sort planning, the stable default order and
-        // the paging bounds; the reflective QueryExecutor<T> is never part of the formal CRUD search.
-        Line(builder, NestedIndent + "    return " + queryAdapter + ".Execute(query, input);");
+        if (isPalOrm)
+        {
+            Line(builder, NestedIndent + "    // The PalORM typed query already carries the repository's enforced tenant/soft-delete/");
+            Line(builder, NestedIndent + "    // data-permission predicates; applying the data-permission filter again would double-apply.");
+            Line(builder, NestedIndent + "    var query = CreateTypedQuery();");
+            Line(builder, NestedIndent + "    query = await ConfigureListQueryAsync(query, input, cancellationToken);");
+            Line(builder, string.Empty);
+            Line(builder, NestedIndent + "    return await " + queryAdapter + ".ExecuteAsync(query, input, cancellationToken);");
+        }
+        else
+        {
+            Line(builder, NestedIndent + "    var query = Repository.GetQueryable();");
+            Line(builder, NestedIndent + "    query = await ApplyDataPermissionFilterAsync(query);");
+            Line(builder, NestedIndent + "    query = await ConfigureListQueryAsync(query, input, cancellationToken);");
+            Line(builder, string.Empty);
+            // §8: the generated typed query adapter owns filter/sort planning, the stable default order and
+            // the paging bounds; the reflective QueryExecutor<T> is never part of the formal CRUD search.
+            Line(builder, NestedIndent + "    return " + queryAdapter + ".Execute(query, input);");
+        }
+
         Line(builder, NestedIndent + "}");
 
         // Update
@@ -239,9 +291,19 @@ internal static class CrudServiceImplementationEmitter
             + entity + " entity, CancellationToken cancellationToken = default) => Task.CompletedTask;");
         Line(builder, NestedIndent + "protected virtual Task OnDeletedAsync("
             + idType + " id, CancellationToken cancellationToken = default) => Task.CompletedTask;");
-        Line(builder, NestedIndent + "protected virtual Task<IQueryable<" + entity + ">> ConfigureListQueryAsync("
-            + "IQueryable<" + entity + "> query, " + listRequest + " input, CancellationToken cancellationToken = default) "
-            + "=> Task.FromResult(query);");
+        if (isPalOrm)
+        {
+            Line(builder, NestedIndent + "protected virtual Task<IPalOrmTypedQuery<" + entity + ">> ConfigureListQueryAsync("
+                + "IPalOrmTypedQuery<" + entity + "> query, " + listRequest + " input, CancellationToken cancellationToken = default) "
+                + "=> Task.FromResult(query);");
+        }
+        else
+        {
+            Line(builder, NestedIndent + "protected virtual Task<IQueryable<" + entity + ">> ConfigureListQueryAsync("
+                + "IQueryable<" + entity + "> query, " + listRequest + " input, CancellationToken cancellationToken = default) "
+                + "=> Task.FromResult(query);");
+        }
+
         Line(builder, string.Empty);
         Line(builder, NestedIndent + "#endregion");
 
@@ -267,6 +329,25 @@ internal static class CrudServiceImplementationEmitter
             + "IQueryable<" + entity + "> query)");
         Line(builder, NestedIndent + "{");
         Line(builder, NestedIndent + "    return await DataPermissionFilter.ApplyFilterAsync(query);");
+        Line(builder, NestedIndent + "}");
+    }
+
+    /// <summary>
+    /// #197 P4 D5: the PalORM read path resolves its bounded typed query from the injected repository.
+    /// A repository without the seam is a wiring error and fails closed — never an EF fallback.
+    /// </summary>
+    private static void EmitPalOrmCreateTypedQueryHelper(StringBuilder builder, string entity, string entityName)
+    {
+        Line(builder, string.Empty);
+        Line(builder, NestedIndent + "private IPalOrmTypedQuery<" + entity + "> CreateTypedQuery()");
+        Line(builder, NestedIndent + "{");
+        Line(builder, NestedIndent + "    if (Repository is IPalOrmQuerySource<" + entity + "> source)");
+        Line(builder, NestedIndent + "        return source.CreateTypedQuery();");
+        Line(builder, string.Empty);
+        Line(builder, NestedIndent + "    throw new InvalidOperationException(");
+        Line(builder, NestedIndent + "        \"The PalORM CRUD service requires a repository implementing IPalOrmQuerySource<"
+            + entityName + ">; \"");
+        Line(builder, NestedIndent + "        + \"the registered repository does not expose the PalORM typed query seam.\");");
         Line(builder, NestedIndent + "}");
     }
 

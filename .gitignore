@@ -443,3 +443,6 @@ artifacts/test-data/
 # Magic Context
 .cortexkit/
 99_RecycleBin/
+
+# Evidence logs (local only, never tracked)
+logs/

@@ -29,7 +29,8 @@ public sealed class CrudPrecompileEngine
         IEnumerable<string> defineConstants,
         string nullable,
         bool allowUnsafeBlocks,
-        bool validateOnly = false)
+        bool validateOnly = false,
+        string queryProvider = CrudQueryProviders.EfCore)
     {
         var sources = sourceFiles.ToList();
         var diagnostics = new List<CrudToolDiagnostic>();
@@ -55,7 +56,7 @@ public sealed class CrudPrecompileEngine
             nullable,
             allowUnsafeBlocks);
 
-        var build = CrudGenerationModelBuilder.Build(compilation, assemblyName);
+        var build = CrudGenerationModelBuilder.Build(compilation, assemblyName, queryProvider);
         foreach (var issue in build.Diagnostics)
         {
             diagnostics.Add(new CrudToolDiagnostic(

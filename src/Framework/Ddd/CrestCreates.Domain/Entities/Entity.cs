@@ -5,9 +5,11 @@ using CrestCreates.Domain.Shared.Entities;
 
 namespace CrestCreates.Domain.Entities
 {
-    public abstract class Entity<TId> : IEntity<TId>, IHasDomainEvents where TId : IEquatable<TId>
+    public abstract class Entity<TId> : IEntity<TId>, IEntityIdSetter<TId>, IHasDomainEvents where TId : IEquatable<TId>
     {
         public TId Id { get; protected set; } = default!;
+
+        void IEntityIdSetter<TId>.SetId(TId id) => Id = id;
 
         private List<IDomainEvent> _domainEvents = new List<IDomainEvent>();
         public IReadOnlyCollection<IDomainEvent> DomainEvents => _domainEvents.AsReadOnly();

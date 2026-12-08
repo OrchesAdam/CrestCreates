@@ -28,10 +28,11 @@ public sealed class CrudJsonSurfaceDiscovery
     public List<JsonContractRootModel> Discover(
         CSharpCompilation compilation,
         string assemblyName,
-        string? crudOutputsManifestJson)
+        string? crudOutputsManifestJson,
+        string queryProvider = CrudQueryProviders.EfCore)
     {
         var roots = new List<JsonContractRootModel>();
-        var build = CrudGenerationModelBuilder.Build(compilation, assemblyName);
+        var build = CrudGenerationModelBuilder.Build(compilation, assemblyName, queryProvider);
         ReconcileWithPrecompileManifest(build.Models, crudOutputsManifestJson, assemblyName);
 
         // The result-envelope contract types are required only when this compilation actually

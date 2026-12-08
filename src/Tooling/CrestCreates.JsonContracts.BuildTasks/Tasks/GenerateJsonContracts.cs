@@ -45,6 +45,9 @@ public sealed class GenerateJsonContracts : ITask
     /// <summary>#129 S2.2-B: the AppService HTTP projection outputs manifest, reconciled with its root plan.</summary>
     public string? AppServiceHttpOutputsManifestPath { get; set; }
 
+    /// <summary>#197 P4: ORM provider of the CRUD typed query adapter, so root discovery rebuilds the same model.</summary>
+    public string QueryProvider { get; set; } = string.Empty;
+
     [Output]
     public int GeneratedContextCount { get; set; }
 
@@ -229,6 +232,8 @@ public sealed class GenerateJsonContracts : ITask
             writer.WriteString("CrudOutputsManifestJson", File.ReadAllText(CrudOutputsManifestPath));
         if (!string.IsNullOrEmpty(AppServiceHttpOutputsManifestPath) && File.Exists(AppServiceHttpOutputsManifestPath))
             writer.WriteString("AppServiceHttpOutputsManifestJson", File.ReadAllText(AppServiceHttpOutputsManifestPath));
+        if (!string.IsNullOrEmpty(QueryProvider))
+            writer.WriteString("QueryProvider", QueryProvider);
         writer.WriteEndObject();
         writer.Flush();
     }

@@ -56,4 +56,42 @@ public class CrudToolProtocolTests
         }
         finally { Directory.Delete(directory,true); }
     }
+
+    [Fact]
+    public void Prepare_crud_must_transport_the_query_provider_and_fail_closed()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "crud-protocol-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var fixture = typeof(CrudServiceRealDeclarationBaselineTests);
+            var source = (string)fixture.GetField("DeclarationSource", BindingFlags.NonPublic | BindingFlags.Static)!.GetRawConstantValue()!;
+            var references = ((IReadOnlyList<MetadataReference>)fixture.GetMethod("ClosureReferences", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null)!)
+                .Select(reference => reference.Display!).ToArray();
+            var sources = new List<object> { new {Path = "Declaration.cs", Text = source} };
+
+            var unknown = Assert.Throws<InvalidOperationException>(() =>
+                CrudPrecompileProducer.Invoke("prepare-crud", directory, new
+                {
+                    AssemblyName="Shop.Application", Sources=sources, ReferencePaths=references,
+                    LangVersion="latest", Nullable="enable", QueryProvider="Dapper",
+                }));
+            Assert.Contains("CCCRUD009", unknown.Message);
+            // STJ escapes apostrophes (\u0027) in the raw response document this helper surfaces.
+            Assert.Contains("Unsupported CRUD query provider", unknown.Message);
+            Assert.Contains("Dapper", unknown.Message);
+
+            // The EF declaration has no authored PalORM mapping: transporting PalOrm must reject it
+            // instead of silently emitting the EF adapter.
+            var palOrm = Assert.Throws<InvalidOperationException>(() =>
+                CrudPrecompileProducer.Invoke("prepare-crud", directory, new
+                {
+                    AssemblyName="Shop.Application", Sources=sources, ReferencePaths=references,
+                    LangVersion="latest", Nullable="enable", QueryProvider="PalOrm",
+                }));
+            Assert.Contains("CCCRUD009", palOrm.Message);
+            Assert.Contains("PalORM [Table]", palOrm.Message);
+        }
+        finally { Directory.Delete(directory,true); }
+    }
 }

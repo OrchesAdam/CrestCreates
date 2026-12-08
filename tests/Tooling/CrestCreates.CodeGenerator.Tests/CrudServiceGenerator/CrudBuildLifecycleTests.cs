@@ -110,6 +110,28 @@ public class CrudBuildLifecycleTests
     }
 
     [Fact]
+    public async Task Query_provider_must_travel_through_the_manifest_and_fail_closed()
+    {
+        await using var p = await Project.Create();
+        (await p.Build()).Success();
+        p.Read("CrestCreates.Crud.inputs.json").Should().Contain("\"queryProvider\":\"EfCore\"",
+            "the configured provider is part of the precompile fingerprint");
+
+        var unknown = await p.Build("-p:CrestCreatesCrudQueryProvider=Dapper");
+        unknown.ExitCode.Should().NotBe(0);
+        unknown.Output.Should().Contain("CCCRUD009");
+
+        var palOrm = await p.Build("-p:CrestCreatesCrudQueryProvider=PalOrm");
+        palOrm.ExitCode.Should().NotBe(0);
+        palOrm.Output.Should().Contain("CCCRUD009");
+        palOrm.Output.Should().Contain("PalORM [Table]");
+
+        (await p.Build()).Success();
+        p.Read("CrestCreates.Crud.inputs.json").Should().Contain("\"queryProvider\":\"EfCore\"");
+        p.Read("CrestCreates.Crud.g.cs").Should().Contain("ProductDto");
+    }
+
+    [Fact]
     public async Task Ready_marker_without_owned_materialized_surface_must_fail_closed()
     {
         await using var p = await Project.Create();

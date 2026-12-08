@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- #197 P4 S6 fixture: the aggregate roots carry the authored PalORM annotation set
+         ([Table]/[Key]/[Column]) and [Entity(OrmProvider = "PalOrm")], so the entity generator
+         materializes the typed PalORM repository and the compile-time mapping description inside
+         this assembly exactly like any real consumer. The PalORM source generator (compile-time
+         PropertyToColumn registry) is a build-time analyzer only. -->
+    <ProjectReference Include="../../../../src/Tooling/CrestCreates.CodeGenerator/CrestCreates.CodeGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../../../src/Framework/Ddd/CrestCreates.Domain.Shared/CrestCreates.Domain.Shared.csproj" />
+    <ProjectReference Include="../../../../src/Framework/Ddd/CrestCreates.Domain/CrestCreates.Domain.csproj" />
+    <ProjectReference Include="../../../../src/Framework/Infrastructure/CrestCreates.DataFilter/CrestCreates.DataFilter.csproj" />
+    <ProjectReference Include="../../../../src/Persistence/CrestCreates.Data.PalORM/CrestCreates.Data.PalORM.csproj" />
+    <!-- The schema-capability generator (schema descriptors for [Entity] aggregates) registers
+         through CrestCreates.Metadata, exactly like a real Domain project. -->
+    <ProjectReference Include="../../../../src/Metadata/CrestCreates.Metadata/CrestCreates.Metadata.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CrestCreates.PalORM.SourceGen" PrivateAssets="all" />
+    <PackageReference Include="FluentValidation" />
+  </ItemGroup>
+
+</Project>

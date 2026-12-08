@@ -269,6 +269,11 @@
     <Project Path="tests/Framework/Api/CrestCreates.GeneratedCrud.AotFixture.SecondFeature/CrestCreates.GeneratedCrud.AotFixture.SecondFeature.csproj" />
     <Project Path="tests/Framework/Api/CrestCreates.GeneratedCrud.AotFixture/CrestCreates.GeneratedCrud.AotFixture.csproj" />
     <Project Path="tests/Framework/Api/CrestCreates.GeneratedCrud.AotFixture.Tests/CrestCreates.GeneratedCrud.AotFixture.Tests.csproj" />
+    <Project Path="tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture.Domain/CrestCreates.GeneratedCrud.PalOrmFixture.Domain.csproj" />
+    <Project Path="tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture.Feature/CrestCreates.GeneratedCrud.PalOrmFixture.Feature.csproj" />
+    <Project Path="tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture.SecondFeature/CrestCreates.GeneratedCrud.PalOrmFixture.SecondFeature.csproj" />
+    <Project Path="tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture/CrestCreates.GeneratedCrud.PalOrmFixture.csproj" />
+    <Project Path="tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture.Tests/CrestCreates.GeneratedCrud.PalOrmFixture.Tests.csproj" />
     <Project Path="tests/Framework/Api/CrestCreates.TicketHttpProjection.AotFixture/CrestCreates.TicketHttpProjection.AotFixture.csproj" />
     <Project Path="tests/Framework/Api/CrestCreates.TicketHttpProjection.AotFixture.Tests/CrestCreates.TicketHttpProjection.AotFixture.Tests.csproj" />
   </Folder>

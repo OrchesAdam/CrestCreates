@@ -75,7 +75,8 @@ internal static class Program
             request.DefineConstants ?? [],
             request.Nullable ?? "enable",
             request.AllowUnsafeBlocks,
-            request.ValidateOnly);
+            request.ValidateOnly,
+            request.QueryProvider ?? CrestCreates.Tooling.CrudGeneration.CrudQueryProviders.EfCore);
 
         var diagnostics = result.Diagnostics
             .Select(diagnostic => new ToolDiagnosticDto
@@ -237,7 +238,8 @@ internal static class Program
             request.AllowUnsafeBlocks,
             request.ManifestAccessibility ?? "Internal",
             request.CrudOutputsManifestJson,
-            request.AppServiceHttpOutputsManifestJson);
+            request.AppServiceHttpOutputsManifestJson,
+            request.QueryProvider ?? CrestCreates.Tooling.CrudGeneration.CrudQueryProviders.EfCore);
 
         var diagnostics = result.Diagnostics.Select(d => new ToolDiagnosticDto
         {
@@ -285,6 +287,9 @@ internal sealed class GenerateRequest
     public string? Nullable { get; set; }
     public bool AllowUnsafeBlocks { get; set; }
     public string? ManifestAccessibility { get; set; }
+
+    /// <summary>#197 P4: ORM provider of the CRUD typed query adapter used by root discovery.</summary>
+    public string? QueryProvider { get; set; }
 
     /// <summary>CRUD precompile outputs manifest, used to reconcile the root matrix against owners.</summary>
     public string? CrudOutputsManifestJson { get; set; }

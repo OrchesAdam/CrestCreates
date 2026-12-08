@@ -15,7 +15,7 @@
              AssemblyFile="$(CrestCreatesJsonContractsSelectedTaskAssembly)" Runtime="NET" Architecture="*" />
 
   <PropertyGroup>
-    <CrestCreatesCrudModelSchemaVersion Condition="'$(CrestCreatesCrudModelSchemaVersion)' == ''">crud-model-v1</CrestCreatesCrudModelSchemaVersion>
+    <CrestCreatesCrudModelSchemaVersion Condition="'$(CrestCreatesCrudModelSchemaVersion)' == ''">crud-model-v2</CrestCreatesCrudModelSchemaVersion>
   </PropertyGroup>
 
   <Target Name="SetCrestCrudPaths"
@@ -99,7 +99,8 @@
         TaskAssemblyPath="$(CrestCreatesJsonContractsSelectedTaskAssembly)"
         ModelSchemaVersion="$(CrestCreatesCrudModelSchemaVersion)"
         ToolSemanticVersion="$(CrestCreatesJsonContractsTaskSemanticVersion)"
-        ToolAssemblyPath="$(CrestCreatesJsonContractsToolPath)">
+        ToolAssemblyPath="$(CrestCreatesJsonContractsToolPath)"
+        QueryProvider="$(CrestCreatesCrudQueryProvider)">
       <Output TaskParameter="OutputChanged" PropertyName="CrestCrudInputManifestChanged" />
     </CrestCreates.JsonContracts.BuildTasks.Tasks.WriteCrestCrudInputManifest>
   </Target>
@@ -136,6 +137,7 @@
         TargetFramework="$(TargetFramework)"
         ExpectedModelSchemaVersion="$(CrestCreatesCrudModelSchemaVersion)"
         ValidateOnly="$(CrestCreatesCodeGenerationIsDisabled)"
+        QueryProvider="$(CrestCreatesCrudQueryProvider)"
         ToolPath="$(CrestCreatesJsonContractsToolPath)">
       <Output TaskParameter="DeclarationCount" PropertyName="CrestCrudDeclarationCount" />
       <Output TaskParameter="ArtifactCount" PropertyName="CrestCrudArtifactCount" />

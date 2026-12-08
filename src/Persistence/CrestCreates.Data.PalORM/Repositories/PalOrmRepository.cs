@@ -36,7 +36,8 @@ namespace CrestCreates.Data.PalORM.Repositories;
 /// </summary>
 public class PalOrmRepository<TEntity, TKey, TProvider> :
     CrestRepositoryBase<TEntity, TKey>,
-    DataAbstractions.IRepository<TEntity, TKey>
+    DataAbstractions.IRepository<TEntity, TKey>,
+    IPalOrmQuerySource<TEntity>
     where TEntity : class, IEntity<TKey>, new()
     where TKey : IEquatable<TKey>
     where TProvider : IDbProvider
@@ -565,6 +566,9 @@ public class PalOrmRepository<TEntity, TKey, TProvider> :
 
     #region 强制过滤与写 guard
 
+    /// <summary>创建带强制谓词（租户/软删/数据权限）的 typed 有界查询，供 Generated CRUD 消费。</summary>
+    public IPalOrmTypedQuery<TEntity> CreateTypedQuery() => CreateBuilder();
+
     private DataSession<TProvider> RequireSession()
         => _unitOfWork.Session
             ?? throw new InvalidOperationException(
@@ -690,6 +694,12 @@ public class PalOrmRepository<TEntity, TKey, TProvider> :
     /// <summary>Insert 状态（镜像 EF MultiTenancyInterceptor Added + AuditInterceptor Added 分支）。</summary>
     private void ApplyInsertState(TEntity entity)
     {
+        // EF parity：EF Core 的 Guid 主键值生成器在 Added 状态客户端铸键；生成 CRUD 服务
+        // 不预置 Id，空主键必须在插入前补齐，否则零 Guid 会静默入库（P4 S6 差分发现）。
+        // 经 IEntityIdSetter 注入：保持 IEntity.Id 只读契约，且无反射（NativeAOT 安全）。
+        if (entity.Id is Guid key && key == Guid.Empty && entity is IEntityIdSetter<TKey> idSetter)
+            idSetter.SetId((TKey)(object)Guid.NewGuid());
+
         if (HasTenantMarker)
         {
             var mustHaveTenant = (IMustHaveTenant)entity;

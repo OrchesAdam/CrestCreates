@@ -118,7 +118,7 @@
 ## 4. 未验证 / 不承诺
 
 - SQLServer/MySQL 及其他数据库组合；PostgreSQL 的软删除/租户/审计/取消细节（仅 raw Context UoW 4/4 与 generated CRUD **查询** Q01 有 PG 证据；PG 写入/UoW 回滚与 EF 两仓储组合未验证）。
-- ORM 包 trim/NativeAOT；CRUD NativeAOT 门禁是内存 fixture，不是 EF/ORM 原生证据。
+- ORM 包 trim/NativeAOT；CRUD NativeAOT 门禁分两种形态：EF 侧是内存 fixture（GeneratedCrud.AotFixture），PalORM 侧为真实 PostgreSQL 原生门禁（§6 验证入口），不是 EF/ORM 包原生证据。
 - in-flight SQL 取消、跨进程并发、per-handler checkpoint。
 - EF 专用 optional marker 的 host 收紧。
 - 本矩阵不因 SQLite 通过推导其他数据库或其他执行模式。
@@ -132,3 +132,40 @@
 - **维护约束**：行为契约（删除重载语义、无 stamp 幂等、租户读写归属、审计字段、取消、批次删除拒绝）变更时，两仓储必须在同一变更中同步修改，并由既有 `Issue130*` 套件（本矩阵 §2）作为行为基线；不得只改一侧。
 - **退出条件（何时重新评估）**：任一仓储超过约 1500 行、新增第三个 SDK Provider、或同一缺陷在两份实现中重复出现两次，则改为抽取共享执行内核；届时必须先补齐与现有证据等价的回归套件。
 - **边界**：本决策不改变任何 supported/unsupported 判定，也不推导 trim/NativeAOT 或非 SQLite 证据。
+
+## 6. PalORM generated CRUD 边界（Issue #197 P4，2026-12-07）
+
+项目级 `CrestCreatesCrudQueryProvider=PalOrm` 可生成 PalORM 变体的 CRUD 服务与 typed
+query adapter；实体须携带 PalORM `[Table]`/`[Key]` 授权映射，且 `[Entity(OrmProvider=…)]`
+必须与项目级 provider 一致（实体缺省为 `EfCore`）——错配在生成期报 `CCCRUD009`，
+不再等到运行时才失败。以下为有意保留的 provider 边界，切换前必须确认：
+
+1. **nullable 过滤语义**：可空字段的 `NotEquals`/`NotIn` 在 PalORM 路径走 SQL 三值逻辑
+   （排除 NULL 行），EF 路径走 C# null 补偿（包含 NULL 行）。依赖 `x != value` 命中
+   NULL 行的查询在 PalORM 下结果不同。
+2. **自定义 `IDataPermissionFilter`**：EF CRUD 调用注册的自定义过滤器；PalORM 路径只
+   执行仓储内置的 self/org/org-sub 数据权限规则，自定义实现被忽略。需要自定义过滤器
+   语义时不要切换到 PalORM。
+3. **读写路径都要求活跃 UoW 会话**：PalORM 仓储（含经 `CreateTypedQuery` 的
+   `GetByIdAsync`/`GetListAsync`）要求在 `IUnitOfWorkManager` 活动中执行。PalORM 变体
+   生成的 CRUD 服务**读、写方法都带 `[UnitOfWorkMo]`**（事务帧，读写同一口径），HTTP
+   直调无需宿主自行开作用域；EF 变体不改（EF 读不需要作用域）。绕开生成服务直接使用
+   仓储、或宿主程序集未织入 Rougamo 时，必须自行 `BeginScope`，否则确定性抛出
+   `InvalidOperationException`。注意读帧是事务性的：在一个**非事务性**环境作用域内调用
+   生成读方法会因 `IsTransactional` 不匹配被拒绝。
+   **发版说明（P4）**：非事务性环境作用域内调用生成读方法会被拒绝，这是 P4 明确的对外
+   行为边界——调用方应把包裹作用域改为事务性，或直接调用生成读方法让其自开事务帧。
+   另注意读帧是真实事务：无环境作用域的每次读都会开启连接并执行 `BEGIN`/`COMMIT`，
+   读路径性能基准列为 P4 后续项（尚无基准数据）。
+4. **条件写 fail-closed**：stamped 更新/删除为 0 行即 `CrestConcurrencyException`；
+   生成读写方法共享同一 `[UnitOfWorkMo]` 事务帧内核。
+
+**交叉校验边界（有意保留）**：`CCCRUD009` 的双源一致性只检查直接声明在实体类型上的
+`[Entity(OrmProvider=…)]`；继承自基类的属性声明与 `[GenerateRepository]` 驱动的 provider
+不参与该校验。init-only 拒绝只覆盖参与过滤/排序的映射列，不覆盖全部映射列。
+
+验证入口：`tests/Framework/Web/CrestCreates.IntegrationTests/PalOrm/PalOrmGeneratedCrudContractTests`
+（真实 PostgreSQL JIT，含无环境作用域直读用例）、
+`tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture.Tests`
+（NativeAOT publish/link/run 门禁）、`tests/Tooling/CrestCreates.JsonContracts.Build.PackageTests/Crud`
+（独立 MSBuild 消费者）。

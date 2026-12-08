@@ -26,11 +26,16 @@
     <!-- Marker consumed by the AppService compatibility generator: a formal ContractType projection
          without the precompile + JSON toolchain assembled must never be treated as a completed surface. -->
     <CrestCreatesAppServiceHttpJsonToolchain Condition="'$(CrestCreatesAppServiceHttpPrecompileEnabled)' == 'true'">true</CrestCreatesAppServiceHttpJsonToolchain>
+    <!-- #197 P4: ORM provider of the generated CRUD typed query adapter (EfCore | PalOrm). One value
+         travels to the precompile producer, the JSON stage and the analyzer, so an unknown provider
+         is a deterministic CCCRUD009 build error instead of a silent EF fallback. -->
+    <CrestCreatesCrudQueryProvider Condition="'$(CrestCreatesCrudQueryProvider)' == ''">EfCore</CrestCreatesCrudQueryProvider>
   </PropertyGroup>
   <ItemGroup>
     <CompilerVisibleProperty Include="CrestCreatesCrudJsonToolchain" />
     <CompilerVisibleProperty Include="CrestCreatesAppServiceHttpJsonToolchain" />
     <CompilerVisibleProperty Include="CrestCreatesLocalEventJsonContracts" />
     <CompilerVisibleProperty Include="CrestCreatesEventJsonContracts" />
+    <CompilerVisibleProperty Include="CrestCreatesCrudQueryProvider" />
   </ItemGroup>
 </Project>
