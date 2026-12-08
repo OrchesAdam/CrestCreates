@@ -47,7 +47,8 @@ CREST_PALORM_TEST_PG_CONNECTION='Host=127.0.0.1;Port=38645;Database=postgres;Use
 未传 `CrestCreatesPalOrmVersionOverride` 时，`P4aRequirePalOrmOverride` 目标以 `<Error>` 终止
 （夹具只对已放松约束的 spike 包成立，不能对生产中央版本构建）。
 
-最近一次运行输出：`evidence-run.txt`（50/50 通过）。
+最近一次运行输出：`evidence-run.txt`（**48/48 assertions passed + 2 informational measurements**；
+E11b/E11c 为测量项，不计入断言分母）。
 
 ## 3. 最小生产改动（版本覆盖 + RMC 形状同门控）
 
@@ -80,7 +81,7 @@ RMC 非运行时依赖证据：`rmc-adapter-scan.txt`——适配层 `new TEntit
 | 经 Crest Repository 的真实领域实体读写 | E04a–E04h（插入 / 审计盖戳 / 空 Guid 铸键 / 原始 SQL 落库观测）、E05a–E05n（物化往返 / 业务更新 / 创建审计保全 / 落库） |
 | Tenant 语义 | E08a–E08e（跨租户不可见、租户门、内存校验拒绝、伪造租户 guard 0 行、未改动行） |
 | Audit 语义 | E04b–E04d（提交哨兵审计值被仓储覆盖 / 清空）、E05j–E05k（修改审计盖戳、创建审计保全） |
-| Concurrency 语义 | E05g（戳往返）、E05i（仓储轮换）、E07a–E07c（旧戳拒绝、按键错戳拒绝、未改动行）、E12a（正确戳物理删除） |
+| Concurrency 语义 | E05g（戳往返）、E05i0（领域不轮换戳，持久化独占）、E05i（仓储轮换）、E07a–E07c（旧戳拒绝、按键错戳拒绝、未改动行）、E12a（正确戳物理删除） |
 | DataPermission 语义 | E09a–E09d（Self 只读本人 / 他人行不可见 / 归属谓词拒绝、Organization 范围） |
 | `Rehydrate` 不重放历史事件 | E05h（`DomainEvents.Count == 0`）、E00c（DDL 无 Domain 列） |
 | 新 DomainEvents 经真实 UoW 追踪 | E04e / E05l（提交前不发布）、E06a–E06c（提交后发布并清空） |
@@ -88,23 +89,34 @@ RMC 非运行时依赖证据：`rmc-adapter-scan.txt`——适配层 `new TEntit
 | 冻结包身份与 SHA256 | `spike-feed-sha256.txt` |
 | 可复现源码随 PR 提交 | 本目录全部文件 |
 
-## 5. 本轮发现（Route B 落地约束）
+## 5. 本轮发现与收尾（R4-01 已闭合）
 
-1. **并发戳归属（E05i0）**：样本聚合 `Asset.Touch` 在领域方法内自轮换
-   `ConcurrencyStamp`，而仓储把实体当前戳当作条件写的期望旧戳 → guard 匹配 0 行
-   （fail-closed，`CrestConcurrencyException`）。Route B 直映真实领域实体时，
-   **并发戳必须由仓储独占轮换**，领域方法不得自轮换；否则每次业务更新都会被
-   自身 guard 拒绝。夹具中该行为以显式证据项固化（先断言拒绝，再还原持久化戳走
-   正常路径），不做静默绕过。
+1. **并发戳所有权（R4-01，已冻结并迁移）**：原先样本 `Asset.Touch` 在领域方法内自轮换
+   `ConcurrencyStamp`，与框架仓储「旧戳经条件写 guard 校验、由持久化轮换」的模型冲突。
+   Round 4 裁定冻结为**持久化独占轮换**：`Asset` 领域方法不再轮换；`SqliteAssetStore` /
+   `InMemoryAssetStore` 承接轮换（旧戳仍经 `expectedConcurrencyStamp` 传入，条件写失败
+   语义不变），应用层契约与既有 AssetManagement 行为不变。夹具以
+   「Load → 领域行为 → `Repository.UpdateAsync` → UoW 提交」的**无补偿正常路径**证明
+   （E05i0 + E06c），并保留旧快照拒绝（E07a）、租户/数据权限 guard（E08/E09）与提交后
+   事件发布（E06a–E06c）。领域若需业务版本号，应定义独立 `BusinessVersion`
+   （P4a 计划 §3.3.1）。
 2. **RMC 是编译前提（E01）**：真实聚合无公共无参构造，crest.3 的 `new()` 约束
    无法编译——放松不是便利性优化，而是领域实体直映的必要条件。
 3. **读路径租户门取 `ICurrentTenant.Id`**：服务实例非空即启用谓词，`Id` 为 null 时
    退化为 `tenant_id IS NULL`（零行）；写路径审计盖戳取 `ICurrentUser.Id`
    （不可解析时 `CreatorId` 被盖成 null）。两者必须在首个读写前建立。
-4. **物化成本（E11b/E11c，500 行）**：StaticFactory `Asset` 747.2 B/行、4.28 ms；
-   ObjectInitializer 基线 599.9 B/行、3.43 ms。差额来自 `Rehydrate` 的 17 参数
-   命名绑定与领域不变量校验，非映射层开销；量级与 R2-04「不引入 Record/Mapper」
-   的取舍一致。
+4. **物化成本（E11b/E11c，500 行，单轮观测）**：StaticFactory `Asset` 750.7 B/行、
+   3.86 ms；ObjectInitializer 基线 600.0 B/行、3.33 ms（本轮观测 +25.1% 分配 / +15.9% 耗时；
+   单轮测量波动大，仅作量级参考）。
+   该差异**尚不能归因于 StaticFactory**——两条路径的对象形状不同（真实 `Asset` 含基类
+   状态与领域事件集合，基线 POCO 无等价结构），命名参数绑定在编译期完成不产生运行时
+   分配，且 `Rehydrate` 当前仅做属性初始化，测量为单轮全进程累计量。正式 G4a 将以
+   同形状实体、不同物化策略隔离对照并多轮测量（R4-02，非阻断）。
+5. **临时基础设施边界**：`#if PALORM_RMC` 与版本覆盖属性是 spike 专用门控，
+   `CrestCreatesPalOrmVersionOverride` 现校验 `^7\.1\.0-crest\.4-spike\.[0-9]+$`
+   （R4-04）；crest.4 冻结为生产依赖时整体移除。本夹具不进 CI 是 spike 阶段的可接受
+   取舍，永久回归夹具在完整 G4a 阶段纳入测试体系（R4-05）。Organization 范围的正负
+   对照（本组织可见 / 他组织不可见）按 R4-03 在完整 G4a 补齐。
 
 ## 6. 守卫核验
 

@@ -22,7 +22,7 @@
 [PASS] E05f 物化 CreationTime 往返一致（≤1ms 容差）
 [PASS] E05g 物化 ConcurrencyStamp 往返一致
 [PASS] E05h Rehydrate 物化不重放历史 DomainEvents（R2-03）
-[PASS] E05i0 领域自轮换并发戳使条件写 guard 失配（0 行 fail-closed；并发戳须由仓储独占轮换）
+[PASS] E05i0 领域方法保持持久化并发戳不变（并发戳归持久化独占；无手工恢复）
 [PASS] E05i Update 轮换并发戳
 [PASS] E05j Update 由仓储盖修改审计
 [PASS] E05k Update 保全持久化创建审计（CreationTime 不被覆盖）
@@ -45,8 +45,8 @@
 [PASS] E09d Organization 范围只读本组织行（当前无本组织行）
 [PASS] E12a 按键删除（正确期望戳）物理移除行
 [PASS] E11a 两条物化路径返回相同行数（500）
-[INFO] E11b StaticFactory(Asset)      alloc=373624 B (747.2 B/row) elapsed=4.28 ms
-[INFO] E11c ObjectInitializer(Row)   alloc=299936 B (599.9 B/row) elapsed=3.43 ms
+[INFO] E11b StaticFactory(Asset)      alloc=375344 B (750.7 B/row) elapsed=3.86 ms
+[INFO] E11c ObjectInitializer(Row)   alloc=299976 B (600.0 B/row) elapsed=3.33 ms
 [PASS] E11d 有界谓词查询与全量查询共享同一强制谓词组
 
-P4a Crest 侧证据：50/50 项通过
+P4a Crest 侧证据：48/48 assertions passed + 2 informational measurements

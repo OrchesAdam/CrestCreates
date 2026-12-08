@@ -151,6 +151,26 @@ build task（`CrestCreates.JsonContracts.BuildTasks.Core.csproj:28`）读取同�
 
 规则：可持久化 ≠ 可序列化；可读取 ≠ 可 CRUD 写入（SG-I05）。
 
+#### 3.3.1 系统字段管理权威（R4-01 冻结）
+
+| 字段 | 管理权威 | 领域业务写入 |
+| --- | --- | --- |
+| `Id` | Entity / Identity Provider | 不允许任意修改 |
+| `TenantId` | Tenant Context / Persistence | 按明确契约 |
+| `CreationTime` / `CreatorId` | Persistence Audit | 不允许 |
+| `LastModificationTime` / `LastModifierId` | Persistence Audit | 不直接管理 |
+| `ConcurrencyStamp` | Persistence Concurrency | 不自行轮换 |
+| `BusinessVersion`（可选，领域自定义） | 领域实体 | 允许 |
+| `DomainEvents` | 领域实体 / UoW | 允许产生，不参与持久化 |
+
+规则：一个系统状态字段只有一个管理权威。`ConcurrencyStamp` 是持久化一致性控制字段，
+不是业务版本：框架 `PalOrmRepository` 与样本 Store 以旧戳做条件写、成功后轮换并回写；
+领域方法不得自轮换（否则条件写 guard 必然失配）。领域若需要自己的版本号，定义独立的
+`BusinessVersion`。迁移范围（R4-01）：AssetManagement 的 `SqliteAssetStore` /
+`InMemoryAssetStore` 承接轮换职责，应用层 `expectedConcurrencyStamp` 契约不变，
+旧快照拒绝语义保持。该权威在 `EntityCompilationModel` 中以字段角色体现，自动 CRUD
+不得对上述字段赋值。
+
 ### 3.4 产物所有权（唯一责任方）
 
 | 产物 | 责任方 | 备注 |
@@ -320,6 +340,10 @@ internal interface ICrudProviderEmitter
     回写与双实体成本。
   - 两侧均需真实构建、设计时构建、增量构建、多程序集、NativeAOT 与运行时组合证据；
     产出取舍矩阵与 Gate 报告。
+  - **S-A0.1 收尾（R4-01，2026-12-08）**：并发戳所有权冻结为持久化独占（§3.3.1），
+    `Asset` 领域方法移除自轮换；`SqliteAssetStore`/`InMemoryAssetStore` 承接轮换并保持
+    应用级 expected-stamp 契约；Crest 证据夹具以「Load → 领域行为 → Repository.Update →
+    UoW 提交」无补偿路径正向证明，同时保留旧快照拒绝、租户/数据权限与提交后事件证据。
 - **Gate G4a-0 路线裁定**：依据 S-A0.1 证据确认路线 B（默认优先）或路线 A（替代）；
   裁定后冻结 Canonical Model 字段与 Repository 适配面。未过 Gate 不进入 S-A1。
 - **S-A1 模型与读取器（Gate 后冻结字段）**：落地 `EntityCompilationModel` +

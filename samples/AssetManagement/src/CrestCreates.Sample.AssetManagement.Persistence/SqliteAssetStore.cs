@@ -114,6 +114,7 @@ public sealed class SqliteAssetStore : IAssetStore, IDisposable
     public async Task UpdateAsync(Asset asset, string expectedConcurrencyStamp, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken);
+        RotateConcurrencyStamp(asset);
         await using var command = _connection.CreateCommand();
         command.CommandText = UpdateSql();
         AddAssetParameters(command, asset);
@@ -125,6 +126,7 @@ public sealed class SqliteAssetStore : IAssetStore, IDisposable
     public async Task SaveAssignmentAsync(Asset asset, string expectedConcurrencyStamp, AssetAssignment assignment, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken);
+        RotateConcurrencyStamp(asset);
         await using var transaction = _connection.BeginTransaction();
         await using var update = _connection.CreateCommand();
         update.Transaction = transaction;
@@ -149,6 +151,7 @@ public sealed class SqliteAssetStore : IAssetStore, IDisposable
     public async Task SaveReturnAsync(Asset asset, string expectedConcurrencyStamp, Guid assignmentId, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken);
+        RotateConcurrencyStamp(asset);
         await using var transaction = _connection.BeginTransaction();
         await using var update = _connection.CreateCommand();
         update.Transaction = transaction;
@@ -172,6 +175,7 @@ public sealed class SqliteAssetStore : IAssetStore, IDisposable
     public async Task SaveMaintenanceDecisionAsync(Asset asset, string expectedConcurrencyStamp, MaintenanceRecord record, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken);
+        RotateConcurrencyStamp(asset);
         await using var transaction = _connection.BeginTransaction();
         await using var update = _connection.CreateCommand();
         update.Transaction = transaction;
@@ -198,6 +202,11 @@ public sealed class SqliteAssetStore : IAssetStore, IDisposable
     }
 
     public void Dispose() => _connection.Dispose();
+
+    /// <summary>并发戳由持久化独占轮换（R4-01 冻结）：旧戳经 expectedConcurrencyStamp 传入，
+    /// 条件写成功后实体携带新戳（与 PalOrmRepository 语义一致）。</summary>
+    private static void RotateConcurrencyStamp(Asset asset)
+        => asset.SetConcurrencyStamp(Guid.NewGuid().ToString("N"));
 
     private static string UpdateSql() => """
         UPDATE Assets SET OrganizationId=$organization,AssetTag=$tag,Name=$name,Description=$description,Category=$category,Location=$location,Status=$status,AssignedUserId=$assigned,ActiveAssignmentId=$assignment,MaintenanceWorkflowInstanceId=$workflow,ConcurrencyStamp=$stamp,LastModificationTime=$modified,LastModifierId=$modifier

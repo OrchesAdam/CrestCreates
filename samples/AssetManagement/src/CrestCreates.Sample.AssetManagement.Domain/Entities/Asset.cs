@@ -167,7 +167,8 @@ public sealed class Asset : MustHaveTenantOrganizationEntity<Guid>
     {
         LastModificationTime = DateTime.UtcNow;
         LastModifierId = Guid.TryParse(modifierId, out var parsed) ? parsed : null;
-        ConcurrencyStamp = Guid.NewGuid().ToString("N");
+        // ConcurrencyStamp 归持久化独占轮换（R4-01 冻结）：Store/Repository 以旧戳做条件写
+        // 并在成功后回写新戳；领域方法不自轮换，否则条件写 guard 必然失配。
     }
 
     private static string ValidateAssetTag(string value)

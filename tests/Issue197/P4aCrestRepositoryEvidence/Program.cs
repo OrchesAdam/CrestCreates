@@ -39,6 +39,7 @@ string connectionString =
 
 var failures = new List<string>();
 var results = new List<string>();
+var measurements = new List<string>();
 void Check(bool condition, string id, string description)
 {
     Console.WriteLine($"[{(condition ? "PASS" : "FAIL")}] {id} {description}");
@@ -221,24 +222,11 @@ try
         loaded.UpdateDetails("Drill 2", "evidence update", "tools", "bay-9", actorId.ToString());
         loaded.AddDomainEvent(new AssetEvidenceEvent("updated", DateTime.UtcNow));
 
-        // 领域方法自轮换并发戳（Asset.Touch）与仓储条件写 guard 的交互：仓储把实体当前戳当作
-        // 期望旧戳，领域已先行轮换 → guard 匹配 0 行（fail-closed）。这是 Route B 直映真实领域
-        // 实体时必须固化的约束：并发戳归属仓储独占，领域不得自轮换。
-        bool selfRotatedRejected = false;
-        try
-        {
-            await repository.UpdateAsync(loaded);
-        }
-        catch (CrestConcurrencyException)
-        {
-            selfRotatedRejected = true;
-        }
+        // R4-01 冻结：并发戳归持久化独占轮换，领域方法不自轮换。
+        Check(loaded.ConcurrencyStamp == stampBeforeUpdate, "E05i0",
+            "领域方法保持持久化并发戳不变（并发戳归持久化独占；无手工恢复）");
 
-        Check(selfRotatedRejected, "E05i0",
-            "领域自轮换并发戳使条件写 guard 失配（0 行 fail-closed；并发戳须由仓储独占轮换）");
-
-        // 还原持久化戳后走正常条件写路径。
-        loaded.SetConcurrencyStamp(stampBeforeUpdate!);
+        // 正常业务路径：Load → 领域行为 → Repository.Update → UoW 提交，全程无补偿操作。
         await repository.UpdateAsync(loaded);
 
         Check(loaded.ConcurrencyStamp != stampBeforeUpdate, "E05i", "Update 轮换并发戳");
@@ -274,10 +262,8 @@ try
             return;
         }
 
-        string currentStamp = current.ConcurrencyStamp;
+        // 快照戳保持加载值（领域不自轮换）：本次写走正常条件写路径，无需任何补偿。
         current.UpdateDetails("Drill 3", "evidence rotate", "tools", "bay-10", actorId.ToString());
-        // 还原持久化戳：使本次写走正常条件写路径（并发戳由仓储轮换）。
-        current.SetConcurrencyStamp(currentStamp);
         await repository.UpdateAsync(current);
     });
 
@@ -287,10 +273,8 @@ try
         if (stale is null)
             return;
 
-        string staleStamp = stale.ConcurrencyStamp;
+        // 快照戳保持加载值（领域不自轮换）：拒绝必须归因于快照过期，而非手工补偿。
         stale.UpdateDetails("Drill stale", "stale write", "tools", "bay-11", actorId.ToString());
-        // 还原快照戳：使拒绝可归因于「快照已过期」而非领域自轮换（E05i0）。
-        stale.SetConcurrencyStamp(staleStamp);
         bool rejected = false;
         try
         {
@@ -499,15 +483,16 @@ try
         Check(assetCount == rowCount, "E11a", $"两条物化路径返回相同行数（{assetCount}）");
         Console.WriteLine($"[INFO] E11b StaticFactory(Asset)      alloc={assetBytes} B ({assetBytes / (double)Math.Max(assetCount, 1):F1} B/row) elapsed={assetMs:F2} ms");
         Console.WriteLine($"[INFO] E11c ObjectInitializer(Row)   alloc={rowBytes} B ({rowBytes / (double)Math.Max(rowCount, 1):F1} B/row) elapsed={rowMs:F2} ms");
-        results.Add($"E11b INFO StaticFactory alloc={assetBytes} B elapsed={assetMs:F2} ms");
-        results.Add($"E11c INFO ObjectInitializer alloc={rowBytes} B elapsed={rowMs:F2} ms");
+        measurements.Add($"E11b StaticFactory alloc={assetBytes} B elapsed={assetMs:F2} ms");
+        measurements.Add($"E11c ObjectInitializer alloc={rowBytes} B elapsed={rowMs:F2} ms");
 
         long filtered = await assetRepository.GetCountAsync(a => a.Category == "tools");
         Check(filtered == assetCount, "E11d", "有界谓词查询与全量查询共享同一强制谓词组");
     });
 
     Console.WriteLine();
-    Console.WriteLine($"P4a Crest 侧证据：{results.Count - failures.Count}/{results.Count} 项通过");
+    Console.WriteLine($"P4a Crest 侧证据：{results.Count - failures.Count}/{results.Count} assertions passed"
+        + $" + {measurements.Count} informational measurements");
     if (failures.Count > 0)
     {
         Console.WriteLine("FAILED:");

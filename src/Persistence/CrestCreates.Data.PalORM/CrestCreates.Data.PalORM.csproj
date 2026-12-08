@@ -36,4 +36,11 @@
     <NuGetLockFilePath>$(MSBuildThisFileDirectory)obj/evidence.packages.lock.json</NuGetLockFilePath>
   </PropertyGroup>
 
+  <!-- 覆盖属性只接受已放松 new() 约束的 spike 包；任意非空值不受支持（R4-04，crest.4 正式发布后随门控整体移除）。 -->
+  <Target Name="CrestPalOrmOverrideGuard" BeforeTargets="Restore;CollectPackageReferences;Build"
+          Condition="'$(CrestCreatesPalOrmVersionOverride)' != ''">
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(CrestCreatesPalOrmVersionOverride)', '^7\.1\.0-crest\.4-spike\.[0-9]+$'))"
+           Text="CrestCreatesPalOrmVersionOverride='$(CrestCreatesPalOrmVersionOverride)' 不受支持：该临时门控只允许已放松 new() 约束的 7.1.0-crest.4-spike.N 包。" />
+  </Target>
+
 </Project>
