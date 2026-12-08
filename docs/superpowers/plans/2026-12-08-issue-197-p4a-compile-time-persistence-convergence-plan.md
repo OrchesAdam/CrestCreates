@@ -391,6 +391,24 @@ internal interface ICrudProviderEmitter
 - **S-A3 产物所有权与持久化 emitter**：拆出 `EfCorePersistenceEmitter`/
   `PalOrmPersistenceEmitter`/`LegacyMappingEmitter`；所有权表 + `ArtifactOwnershipTests`；
   所有既有产物字节不变。
+  - **S-A3 完成（2026-12-08）**：`EntityGenerator/Persistence/` 新增三个持久化 emitter——
+    `EfCorePersistenceEmitter`（`EfCore{Entity}Repository.g.cs`、`{Entity}Mapping.g.cs`）、
+    `PalOrmPersistenceEmitter`（`{Entity}PalOrmRepository.g.cs`、`{Entity}PalOrmMapping.g.cs`）、
+    `LegacyMappingEmitter`（`{Entity}SugarMapping.g.cs`、`SqlSugar{Entity}Repository.g.cs`、
+    `{Entity}FreeSqlMapping.g.cs`、`FreeSql{Entity}Repository.g.cs`；legacy 仓储文本按现状保留，
+    运行时仍由 provider 诊断前置拦截）。共享基座：`EntityEmissionFacts`（审计/身份/[Entity] 命名
+    参数/属性枚举，原宿主私有谓词逐字搬移）、`PersistenceEmissionHelpers`（属性/审计/索引映射
+    片段）、`GeneratedArtifact`（hint + source）。`EntitySourceGenerator` 只保留 provider 诊断、
+    dispatcher 与 `AddArtifacts` 落盘（−718/+23 行），不再拼装持久化文本。所有权契约
+    `PersistenceArtifactOwnershipTable` 冻结 provider → owner → hint 模式；`ArtifactOwnershipTests`
+    5 例：每 provider 唯一 owner 与唯一 hint 集、发射 hint 与表逐项一致、同一实体的全部 provider
+    产物无重复 hint、宿主产物（RepositoryBase/接口/DTO）不被 emitter 认领、无直接 `[Table]` 时
+    PalORM 映射静默。字节保持：8 个搬移块的字符串字面量序列与原方法逐一比对
+    `ALL-IDENTICAL`（EF repo 143、EF mapping 36、SqlSugar repo 128、FreeSql repo 131、
+    PalORM repo 28、PalORM mapping 19、Sugar mapping 42、FreeSql mapping 36）；新增 Persistence
+    文件不命中 S-A2 架构守卫的禁用 token。验证（2026-12-08 串行）：生成器主线路由与 provider
+    基线 28/28；CodeGenerator 全量 531/531（526 基线 + 5 新例）；BuildTasks 162/162；Boundary
+    全量 330/333（3 例为既有 `CREST_RUNTIME_PG_CONNECTION` 环境门控失败，与 S-A2 同口径）。
 - **S-A4 CRUD 暴露边界（D-A3 冻结）**：`CrudExposure` 仅 `None`/`Full`，默认 `None`；
   双重显式授权（`Full` + `[GenerateCrudService]`）；`None` 只关闭自动 CRUD 表面，不阻止
   持久化、物化、Repository 与显式 Capability/业务查询；Full 形状校验；夹具显式 Full。
