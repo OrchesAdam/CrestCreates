@@ -343,17 +343,17 @@ public static class EntityModelReader
         }, null, null, false);
     }
 
-    /// <summary>§8: true when the property's type accepts null (Nullable&lt;T&gt; or an annotated reference type).</summary>
+    /// <summary>
+    /// §8: true when the property's type accepts null (Nullable&lt;T&gt; or an annotated type). This is the
+    /// pre-model predicate verbatim: an annotated type parameter is nullable even though it is not a
+    /// reference type, and the tenant gates must keep rejecting it.
+    /// </summary>
     private static bool IsNullableProperty(IPropertySymbol property)
-    {
-        if (property.Type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T })
-        {
-            return true;
-        }
-
-        return property.Type.IsReferenceType
-            && property.Type.NullableAnnotation == NullableAnnotation.Annotated;
-    }
+        => property.Type.NullableAnnotation == NullableAnnotation.Annotated
+            || property.Type is INamedTypeSymbol
+            {
+                OriginalDefinition.SpecialType: SpecialType.System_Nullable_T,
+            };
 
     private static string PropertyTypeDisplay(IPropertySymbol property)
     {

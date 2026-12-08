@@ -371,6 +371,23 @@ internal interface ICrudProviderEmitter
     `EntityModelReader.cs`（注释行豁免），并附防真空控制（扫描集必含六个持久化宿主、
     读取器确含被禁 token）、双宿主共享源链接断言与模型 Roslyn-free 断言。验证：Boundary 新类
     4/4；`Issue130ProviderDiagnostics` 11/11；CodeGenerator 全量 519/519 零差异。
+  - **S-A1/S-A2 复审裁定（2026-12-08，PR #209 @ `7867096a`）**：
+    `APPROVED_WITH_NON_BLOCKING_GAPS` / `APPROVED_TO_PROCEED_S-A3`；S-A1/S-A2 关闭，无需额外
+    S-A2 审查轮次；断言权限收敛为「注解事实解析权威收敛」，持久化决策/物化角色待 S-A6。
+    非阻断项处置：A2-01（P2，`PalOrmMapped` 角色与三消费者谓词不等价）保留现状、S-A6 引入
+    物化策略时收敛；A2-02（P2）守卫补 `PalORM.TableAttribute`/`KeyAttribute`/`ColumnAttribute`/
+    `NotMappedAttribute` 全限定元数据名（裸 `PalORM.` 会误伤
+    `using CrestCreates.Data.PalORM.Query;` 等生成代码字符串，不采用）；A2-03（P2）扫描器抽为
+    纯函数 `PersistenceModelAuthorityScanner.FindViolations`，新增正控（全限定查找/显示名比较/
+    `typeof` 符号引用）与负控（注释、provider 选择、合法生成代码字符串、读取器豁免）夹具；
+    A2-04（P2）新增 `EntityModelReaderBoundaryTests` 7 例锁定直接/继承 `[Table]` 存在性、名称
+    不可用、派生隐藏 Key 去重、可写 DomainEvents 排除、init-only Key、可空与泛型可空 TenantId
+    的 CCCREPO/CCCRUD 冻结消息；`IsNullableProperty` 恢复重构前谓词（去掉额外的
+    `IsReferenceType` 门槛，泛型可空类型参数回到「可空」判定，与旧 RepoGen/validator 逐点等价）。
+    **有意语义变化**（唯一）：可写 `DomainEvents` 即使标注 `[Key]` 也不再计入映射列。
+    S-A3 起点 commit 为该窄补充的提交。验证（2026-12-08 串行）：CodeGenerator 全量
+    526/526（519 基线 + 7 新例，golden 零差异）；BuildTasks 162/162；Boundary 新增类
+    10/10、全量 330/333（3 例为既有 `CREST_RUNTIME_PG_CONNECTION` 环境门控失败）。
 - **S-A3 产物所有权与持久化 emitter**：拆出 `EfCorePersistenceEmitter`/
   `PalOrmPersistenceEmitter`/`LegacyMappingEmitter`；所有权表 + `ArtifactOwnershipTests`；
   所有既有产物字节不变。
