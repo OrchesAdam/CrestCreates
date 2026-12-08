@@ -9,6 +9,9 @@
   Tenant/Audit/Concurrency/DataPermission 语义、`Rehydrate` 不重放历史事件、
   新 DomainEvents 经真实 Crest UoW 追踪、查询与额外分配成本基线对照、
   冻结 NuGet 包身份与 SHA256 清单。
+- **审批状态**：第五轮复审（2026-12-08，PR #209 @ `aa8fd379`）裁定
+  `G4a-0 PASS` / `ROUTE_B_FROZEN`；R5-01/R5-02 等结转项见 P4a 计划 §5.2，
+  本夹具在完整 G4a 阶段并入常规测试体系（R4-05）。
 
 ## 1. 前提
 

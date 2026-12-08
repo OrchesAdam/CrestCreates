@@ -344,8 +344,12 @@ internal interface ICrudProviderEmitter
     `Asset` 领域方法移除自轮换；`SqliteAssetStore`/`InMemoryAssetStore` 承接轮换并保持
     应用级 expected-stamp 契约；Crest 证据夹具以「Load → 领域行为 → Repository.Update →
     UoW 提交」无补偿路径正向证明，同时保留旧快照拒绝、租户/数据权限与提交后事件证据。
-- **Gate G4a-0 路线裁定**：依据 S-A0.1 证据确认路线 B（默认优先）或路线 A（替代）；
-  裁定后冻结 Canonical Model 字段与 Repository 适配面。未过 Gate 不进入 S-A1。
+- **Gate G4a-0 路线裁定（2026-12-08 PASS，路线 B 冻结）**：依据 S-A0.1 证据确认路线 B
+  （默认优先）或路线 A（替代）；裁定后冻结 Canonical Model 字段与 Repository 适配面。
+  未过 Gate 不进入 S-A1。第五轮复审（PR #209 @ `aa8fd379`，fork PR #2 @ `02249f09`）
+  裁定 **`G4a-0 PASS` / `ROUTE_B_FROZEN` / `APPROVED_TO_PROCEED_S-A1`**：R4-01 并发戳
+  所有权闭合（§3.3.1），D-A3/D-A6/D-A11 冻结，S-A0 与 S-A0.1 结束，不再开启 Spike
+  审查轮次；结转义务见 §5.2。
 - **S-A1 模型与读取器（Gate 后冻结字段）**：落地 `EntityCompilationModel` +
   `EntityModelReader` + `PersistenceModelValidator`；`CrudGenerationModelBuilder`/
   `EntitySourceGenerator` 改为消费；输出零差异（golden 全绿）。测试：继承身份、角色分类、
@@ -395,6 +399,27 @@ internal interface ICrudProviderEmitter
   ObjectInitializer 与 StaticFactory）；路线 B 不引入额外 Persistence Record 或运行时
   Mapper；P5 唯一启动门禁是完整 G4a（G4a-0 仅裁定路线）；受修改影响的 P0–P4 测试必须
   重新执行，不得复用旧通过记录。
+
+### 5.2 Gate G4a-0 裁定与完整 G4a 结转义务（第五轮，2026-12-08）
+
+裁定：`G4a-0 PASS` / `ROUTE_B_FROZEN` / `APPROVED_TO_PROCEED_S-A1`（PR #209 @
+`aa8fd379`）。以下为完整 G4a 义务，非 G4a-0 阻断项：
+
+- **R5-01（P1）`InMemoryAssetStore` 条件写原子性**：`TryGetValue + 比较 + 写回` 非原子；
+  正式验收前改为锁或正确比较语义的 CAS，禁止以实体身份相等（`Entity.Equals`）充当快照
+  版本比较；新增双快照并发写入负控。
+- **R5-02（P2）并发戳有效性契约**：区分「成功提交 / 条件写明确失败 / 事务明确回滚 /
+  Commit Unknown」四种写入结果下实体并发戳的语义并跨 Provider 验证一致；可在失败后
+  要求丢弃实体，不要求立即重构 `PalOrmRepository`。
+- **R4-02**：同形状实体、不同物化策略的隔离多轮基准（替代当前跨形状单轮观测）。
+- **R4-03**：Organization 范围正负对照（本组织可见 / 他组织不可见）。
+- **R4-05**：永久回归夹具并入测试体系（夹具迁入常规测试工程并接入 CI）。
+- 重跑受影响的 P0–P4 回归套件；补齐环境门控的 Boundary 用例
+  （`CREST_RUNTIME_PG_CONNECTION`）。
+- **协调义务**：External Mapping Declaration 的正式 schema 契约须在 emitter 集成前与
+  Crest Canonical Model 协调定稿，避免双协议独立演进后再引入适配层；fork F01–F06 为
+  独立工作流；S-A6/S-A7 冻结并消费正式 crest.4 包，同时移除临时版本覆盖与
+  `#if PALORM_RMC` 条件编译。
 
 ## 6. 验收（G4a）
 
