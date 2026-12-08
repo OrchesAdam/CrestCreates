@@ -354,6 +354,11 @@ internal interface ICrudProviderEmitter
   `EntityModelReader` + `PersistenceModelValidator`；`CrudGenerationModelBuilder`/
   `EntitySourceGenerator` 改为消费；输出零差异（golden 全绿）。测试：继承身份、角色分类、
   DomainEvents 排除、冲突诊断（重复 `[Key]`、`[Entity(TableName)]` 与 `[Table]` 冲突）。
+  - **S-A1 完成（2026-12-08）**：模型/读取器/验证器落地并接入两个消费方；`IEntity<TId>` 改为
+    元数据名识别（显示字符串对泛型定义带类型参数，旧比较永不命中）；ESGen 身份与 PalORM 映射
+    描述改由模型驱动；重复解析删除（S-A2 的「迁移验证器/映射枚举、删除重复解析」随之完成，
+    S-A2 剩余架构扫描测试）。新增 `EntityCompilationModelTests` 6 例；CodeGenerator 全量
+    519/519（含 CRUD golden 零差异）。
 - **S-A2 单一验证权威**：迁移 `ValidatePalOrmContract` 与映射描述属性枚举；删除重复解析；
   CCCRUD009 行为不变；新增源文件架构扫描测试（持久化注解/属性解析只允许出现在读取器与
   验证器）。

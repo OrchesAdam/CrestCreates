@@ -40,41 +40,8 @@ public static class CrudGenerationModelBuilder
     public const string AttributeFullName =
         "CrestCreates.Domain.Shared.Attributes.GenerateCrudServiceAttribute";
 
-    private const string EntityInterfaceFullName = "CrestCreates.Domain.Shared.Entities.IEntity`1";
-
-    private const string ConcurrencyStampInterfaceFullName =
-        "CrestCreates.Domain.Shared.Entities.Auditing.IHasConcurrencyStamp";
-
     /// <summary>The framework tenant marker actually shipped in DataFilter (Domain.Shared has none).</summary>
     private const string MultiTenantInterfaceFullName = "CrestCreates.DataFilter.Entities.IMultiTenant";
-
-    /// <summary>#197 P4: the PalORM tenant marker the repository generator and the adapter contract validate.</summary>
-    private const string PalOrmTenantInterfaceFullName =
-        "CrestCreates.Domain.Shared.Entities.Auditing.IMustHaveTenant";
-
-    /// <summary>Members that are never read from Create/Update bodies.</summary>
-    private static readonly IReadOnlyList<string> CreateExcludedFields =
-    [
-        "Id", "CreationTime", "CreatorId", "LastModificationTime", "LastModifierId",
-        "IsDeleted", "DeletionTime", "DeleterId", "ConcurrencyStamp", "TenantId",
-    ];
-
-    /// <summary>Update keeps the concurrency stamp on the contract; the entity stamp is not overwritten.</summary>
-    private static readonly IReadOnlyList<string> UpdateExcludedFields =
-    [
-        "Id", "CreationTime", "CreatorId", "LastModificationTime", "LastModifierId",
-        "IsDeleted", "DeletionTime", "DeleterId", "TenantId",
-    ];
-
-    private static readonly IReadOnlyList<string> ReadExcludedFields =
-    [
-        "IsDeleted", "DeletionTime", "DeleterId",
-    ];
-
-    private static readonly IReadOnlyList<string> NonWireMembers =
-    [
-        "DomainEvents",
-    ];
 
     /// <summary>
     /// Referenced types the materialized service surface needs. Missing ones are CCCRUD005 — the
@@ -201,24 +168,27 @@ public static class CrudGenerationModelBuilder
             return null;
         }
 
-        var idType = ResolveIdType(entityType);
-        if (idType is null)
+        // S-A1: one reader interprets the entity; this builder only applies the CRUD surface rules on
+        // top of the compilation model, so attribute semantics cannot drift from the validator.
+        var entity = EntityModelReader.Read(entityType);
+
+        if (string.IsNullOrEmpty(entity.Identity.ResolvedIdTypeDisplay))
         {
             diagnostics.Add(new CrudGenerationDiagnostic(
                 CrudDiagnosticIds.DeclarationUnsupported,
-                $"Entity '{entityType.ToDisplayString()}' has no resolvable identity type "
+                $"Entity '{entity.EntityDisplay}' has no resolvable identity type "
                 + "(IEntity<TId> or an Id member).",
                 location));
             return null;
         }
 
-        var idWireKind = ResolveIdWireKind(idType);
+        var idWireKind = entity.Identity.WireKind;
         if (idWireKind is null)
         {
             diagnostics.Add(new CrudGenerationDiagnostic(
                 CrudDiagnosticIds.DeclarationUnsupported,
-                $"Entity '{entityType.ToDisplayString()}' has identity type "
-                + $"'{idType.ToDisplayString()}'; the CRUD wire route cannot parse it statically. "
+                $"Entity '{entity.EntityDisplay}' has identity type "
+                + $"'{entity.Identity.ResolvedIdTypeShortDisplay}'; the CRUD wire route cannot parse it statically. "
                 + "Supported identities: Guid, string, and the integer primitives.",
                 location));
             return null;
@@ -227,13 +197,13 @@ public static class CrudGenerationModelBuilder
         // The entity repository is generated from [Entity(OrmProvider=...)] while the CRUD surface
         // follows the project-level provider. A mismatch compiles but couples an adapter to the
         // wrong repository kind, so it is rejected here instead of failing at run time.
-        var entityOrmProvider = FindCrestEntityOrmProvider(entityType);
+        var entityOrmProvider = entity.CrestEntity.HasAttribute ? entity.CrestEntity.OrmProvider : null;
         if (entityOrmProvider is not null
             && !string.Equals(entityOrmProvider, queryProvider, StringComparison.OrdinalIgnoreCase))
         {
             diagnostics.Add(new CrudGenerationDiagnostic(
                 CrudDiagnosticIds.QueryProviderUnsupported,
-                $"Entity '{entityType.ToDisplayString()}' declares "
+                $"Entity '{entity.EntityDisplay}' declares "
                 + $"[Entity(OrmProvider = \"{entityOrmProvider}\")] but the project CRUD query provider "
                 + $"is '{queryProvider}'; the generated CRUD surface and the entity repository would "
                 + "target different ORMs.",
@@ -242,7 +212,10 @@ public static class CrudGenerationModelBuilder
         }
 
         var excludeProperties = ReadStringArray(attributeData, "ExcludeProperties");
-        var allProperties = ReadProperties(entityType);
+        var wireFields = entity.Fields
+            .Where(EntityCompilationRules.IsWireBaseMember)
+            .ToArray();
+        var allProperties = wireFields.Select(ToCrudFieldModel).ToArray();
 
         var closureIssues = ValidateMapperClosure(entityType, allProperties, excludeProperties, location);
         if (closureIssues.Count > 0)
@@ -251,8 +224,8 @@ public static class CrudGenerationModelBuilder
             return null;
         }
 
-        var queryable = allProperties
-            .Where(field => !ReadExcludedFields.Contains(field.Name, StringComparer.Ordinal))
+        var queryable = wireFields
+            .Where(field => field.Roles.HasFlag(EntityFieldRoles.Queryable))
             .Where(field => !excludeProperties.Contains(field.Name, StringComparer.Ordinal))
             .Select(field => field.Name)
             .ToArray();
@@ -277,7 +250,7 @@ public static class CrudGenerationModelBuilder
             ?? "/api/" + ToKebab(entityName);
         var capabilityIdPrefix = ReadString(attributeData, "CapabilityIdPrefix")
             ?? assemblyName + "." + serviceClass.Name;
-        var hasConcurrencyStamp = ImplementsInterface(entityType, ConcurrencyStampInterfaceFullName);
+        var hasConcurrencyStamp = entity.ImplementsConcurrencyStamp;
 
         // §8: a declared Filterable/Sortable set restricts what the typed query adapter supports;
         // absent (or empty) means every queryable field. Duplicates are collapsed here, so the emitted
@@ -293,8 +266,8 @@ public static class CrudGenerationModelBuilder
         // must satisfy the PalORM contract the same way the generated repository generator requires it.
         if (queryProvider == CrudQueryProviders.PalOrm)
         {
-            var palOrmIssues = ValidatePalOrmContract(
-                entityType, filterableFields, sortableFields, location);
+            var palOrmIssues = PersistenceModelValidator.ValidatePalOrmContract(
+                entity, filterableFields, sortableFields, location);
             if (palOrmIssues.Count > 0)
             {
                 diagnostics.AddRange(palOrmIssues);
@@ -307,10 +280,10 @@ public static class CrudGenerationModelBuilder
             OwnerAssemblyName = assemblyName,
             ServiceNamespace = serviceClass.ContainingNamespace.ToDisplayString(),
             ServiceClassName = serviceClass.Name,
-            EntityClassName = entityName,
-            EntityNamespace = entityType.ContainingNamespace.ToDisplayString(),
-            EntityQualifiedDisplay = entityType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-            IdTypeDisplay = idType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+            EntityClassName = entity.EntityClassName,
+            EntityNamespace = entity.EntityNamespace,
+            EntityQualifiedDisplay = entity.EntityQualifiedDisplay,
+            IdTypeDisplay = entity.Identity.ResolvedIdTypeDisplay,
             IdWireKind = idWireKind.Value,
             ContractsNamespace = contractsNamespace,
             RoutePrefix = routePrefix,
@@ -320,22 +293,22 @@ public static class CrudGenerationModelBuilder
             EntityHasTenantId = ImplementsInterface(entityType, MultiTenantInterfaceFullName),
             SupportsPermissionNames = compilation.GetTypeByMetadataName(
                 "CrestCreates.Core.Abstractions.Identity.PermissionName") is not null,
-            ReadFields = allProperties
-                .Where(field => !ReadExcludedFields.Contains(field.Name, StringComparer.Ordinal))
-                .Where(field => !excludeProperties.Contains(field.Name, StringComparer.Ordinal))
+            ReadFields = wireFields
+                .Where(field => field.Roles.HasFlag(EntityFieldRoles.WireRead))
+                .Select(ToCrudFieldModel)
                 .ToArray(),
-            CreateFields = allProperties
-                .Where(field => !CreateExcludedFields.Contains(field.Name, StringComparer.Ordinal))
-                .Where(field => !excludeProperties.Contains(field.Name, StringComparer.Ordinal))
+            CreateFields = wireFields
+                .Where(field => field.Roles.HasFlag(EntityFieldRoles.CreateBody))
+                .Select(ToCrudFieldModel)
                 .ToArray(),
-            UpdateFields = allProperties
-                .Where(field => !UpdateExcludedFields.Contains(field.Name, StringComparer.Ordinal))
-                .Where(field => !excludeProperties.Contains(field.Name, StringComparer.Ordinal))
+            UpdateFields = wireFields
+                .Where(field => field.Roles.HasFlag(EntityFieldRoles.UpdateBody))
+                .Select(ToCrudFieldModel)
                 .ToArray(),
             QueryableFields = queryable,
             FilterableFields = filterableFields,
             SortableFields = sortableFields,
-            EntityHasCreationTime = allProperties.Any(field =>
+            EntityHasCreationTime = wireFields.Any(field =>
                 string.Equals(field.Name, "CreationTime", StringComparison.Ordinal)),
             Actions = BuildActions(
                 entityName,
@@ -445,133 +418,17 @@ public static class CrudGenerationModelBuilder
         ];
     }
 
-    /// <summary>
-    /// §7.4: the route identity is parsed statically by the generated binder. Only identities with a
-    /// bounded, culture-invariant parse surface are supported; anything else is a declaration-level
-    /// rejection instead of an emitted parser that guesses.
-    /// </summary>
-    private static CrudIdWireKind? ResolveIdWireKind(INamedTypeSymbol idType)
+    /// <summary>Maps one interpreted entity field to the CRUD surface field contract (§8).</summary>
+    private static CrudFieldModel ToCrudFieldModel(EntityFieldModel field) => new()
     {
-        // Guid is not a C# special type, so it is matched by its runtime identity.
-        if (idType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) == "global::System.Guid")
-        {
-            return CrudIdWireKind.Guid;
-        }
-
-        return idType.SpecialType switch
-        {
-            SpecialType.System_String => CrudIdWireKind.String,
-            SpecialType.System_Int16 => CrudIdWireKind.Int16,
-            SpecialType.System_Int32 => CrudIdWireKind.Int32,
-            SpecialType.System_Int64 => CrudIdWireKind.Int64,
-            SpecialType.System_UInt16 => CrudIdWireKind.UInt16,
-            SpecialType.System_UInt32 => CrudIdWireKind.UInt32,
-            SpecialType.System_UInt64 => CrudIdWireKind.UInt64,
-            SpecialType.System_Byte => CrudIdWireKind.Byte,
-            SpecialType.System_SByte => CrudIdWireKind.SByte,
-            _ => null,
-        };
-    }
-
-    private static IReadOnlyList<CrudFieldModel> ReadProperties(INamedTypeSymbol entityType)
-    {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var fields = new List<CrudFieldModel>();
-
-        for (var current = entityType; current is not null; current = current.BaseType)
-        {
-            foreach (var property in current.GetMembers().OfType<IPropertySymbol>())
-            {
-                if (property.DeclaredAccessibility != Accessibility.Public
-                    || property.IsStatic
-                    || !property.CanBeReferencedByName
-                    || property.GetMethod is null
-                    || NonWireMembers.Contains(property.Name)
-                    || IsNavigationProperty(property)
-                    || !seen.Add(property.Name))
-                {
-                    continue;
-                }
-
-                var fieldKind = ResolveFieldKind(property);
-                fields.Add(new CrudFieldModel
-                {
-                    Name = property.Name,
-                    TypeDisplay = PropertyTypeDisplay(property),
-                    IsRequiredString = property.Type.SpecialType == SpecialType.System_String
-                        && property.NullableAnnotation != NullableAnnotation.Annotated,
-                    IsNonNullableReferenceType = property.Type.IsReferenceType
-                        && property.NullableAnnotation != NullableAnnotation.Annotated,
-                    Kind = fieldKind.Kind,
-                    IsNullable = IsNullableProperty(property),
-                    EnumTypeDisplay = fieldKind.EnumTypeDisplay,
-                });
-            }
-        }
-
-        return fields;
-    }
-
-    /// <summary>
-    /// §8: the field's static CLR kind, read from the real symbol (special type, Nullable&lt;T&gt;
-    /// unwrapping, TypeKind.Enum). The display text is never parsed; a type without a bounded
-    /// FilterValueReader call stays Unsupported and gets no filter case.
-    /// </summary>
-    private static (CrudFieldKind Kind, string? EnumTypeDisplay) ResolveFieldKind(IPropertySymbol property)
-    {
-        var type = property.Type;
-        if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable
-            && nullable.TypeArguments.Length == 1)
-        {
-            type = nullable.TypeArguments[0];
-        }
-
-        if (type.TypeKind == TypeKind.Enum)
-        {
-            return (CrudFieldKind.Enum, type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat));
-        }
-
-        if (type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) == "global::System.Guid")
-        {
-            return (CrudFieldKind.Guid, null);
-        }
-
-        return (type.SpecialType switch
-        {
-            SpecialType.System_String => CrudFieldKind.String,
-            SpecialType.System_Boolean => CrudFieldKind.Bool,
-            SpecialType.System_Int32 => CrudFieldKind.Int32,
-            SpecialType.System_Int64 => CrudFieldKind.Int64,
-            SpecialType.System_Decimal => CrudFieldKind.Decimal,
-            SpecialType.System_Double => CrudFieldKind.Double,
-            SpecialType.System_DateTime => CrudFieldKind.DateTime,
-            _ => CrudFieldKind.Unsupported,
-        }, null);
-    }
-
-    /// <summary>§8: true when the property's type accepts null (Nullable&lt;T&gt; or an annotated reference type).</summary>
-    private static bool IsNullableProperty(IPropertySymbol property)
-    {
-        if (property.Type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T })
-        {
-            return true;
-        }
-
-        return property.Type.IsReferenceType
-            && property.Type.NullableAnnotation == NullableAnnotation.Annotated;
-    }
-
-    private static string PropertyTypeDisplay(IPropertySymbol property)
-    {
-        var display = property.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-        if (property.NullableAnnotation == NullableAnnotation.Annotated
-            && !display.EndsWith("?", StringComparison.Ordinal))
-        {
-            display += "?";
-        }
-
-        return display;
-    }
+        Name = field.Name,
+        TypeDisplay = field.TypeDisplay,
+        IsRequiredString = field.IsRequiredString,
+        IsNonNullableReferenceType = field.IsNonNullableReferenceType,
+        Kind = field.Kind,
+        IsNullable = field.IsNullable,
+        EnumTypeDisplay = field.EnumTypeDisplay,
+    };
 
     private static IReadOnlyList<CrudGenerationDiagnostic> ValidateMapperClosure(
         INamedTypeSymbol entityType,
@@ -592,9 +449,10 @@ public static class CrudGenerationModelBuilder
         }
 
         var unmappable = entityType.GetMembers().OfType<IPropertySymbol>()
-            .Where(property => !CreateExcludedFields.Contains(property.Name, StringComparer.Ordinal))
+            .Where(property => !EntityCompilationRules.CreateExcludedFieldNames.Contains(
+                property.Name, StringComparer.Ordinal))
             .Where(property => !excludeProperties.Contains(property.Name, StringComparer.Ordinal))
-            .Where(property => !NonWireMembers.Contains(property.Name))
+            .Where(property => !EntityCompilationRules.NonWireMemberNames.Contains(property.Name))
             .Where(property => !IsNavigationProperty(property))
             .Where(property => property.SetMethod is null
                                || property.SetMethod.DeclaredAccessibility != Accessibility.Public)
@@ -613,290 +471,9 @@ public static class CrudGenerationModelBuilder
         return issues;
     }
 
-    private static INamedTypeSymbol? ResolveIdType(INamedTypeSymbol entityType)
-    {
-        var entityInterface = entityType.AllInterfaces.FirstOrDefault(@interface =>
-            @interface.OriginalDefinition.ToDisplayString() == EntityInterfaceFullName);
-        if (entityInterface is not null && entityInterface.TypeArguments.Length == 1)
-        {
-            return entityInterface.TypeArguments[0] as INamedTypeSymbol;
-        }
-
-        var idProperty = FindProperty(entityType, "Id");
-        return idProperty?.Type as INamedTypeSymbol;
-    }
-
-    private static IPropertySymbol? FindProperty(INamedTypeSymbol type, string name)
-    {
-        for (var current = type; current is not null; current = current.BaseType)
-        {
-            var property = current.GetMembers(name).OfType<IPropertySymbol>().FirstOrDefault();
-            if (property is not null)
-            {
-                return property;
-            }
-        }
-
-        return null;
-    }
-
     private static bool ImplementsInterface(INamedTypeSymbol type, string fullMetadataName) =>
         type.AllInterfaces.Any(@interface =>
             @interface.OriginalDefinition.ToDisplayString() == fullMetadataName);
-
-    /// <summary>
-    /// #197 P4 D7: the entity contract the PalORM typed query adapter depends on. The adapter emits
-    /// typed fragments over the authored mapping, so the entity must carry [Table]/[Key] through the
-    /// base chain, expose a storeable tenant column, keep filter/sort fields on mapped columns and use
-    /// text-storable enums. Every violation is one CCCRUD009 diagnostic and no model is produced.
-    /// </summary>
-    private static IReadOnlyList<CrudGenerationDiagnostic> ValidatePalOrmContract(
-        INamedTypeSymbol entityType,
-        IReadOnlyList<string> filterableFields,
-        IReadOnlyList<string> sortableFields,
-        CrudSourceLocation location)
-    {
-        var issues = new List<CrudGenerationDiagnostic>();
-        var display = entityType.ToDisplayString();
-
-        var table = FindPalOrmTableAttribute(entityType);
-        var tableName = table is { ConstructorArguments.Length: 1 }
-            ? table.ConstructorArguments[0].Value as string
-            : null;
-        if (table is null || string.IsNullOrEmpty(tableName))
-        {
-            issues.Add(new CrudGenerationDiagnostic(
-                CrudDiagnosticIds.QueryProviderUnsupported,
-                $"Entity '{display}' has no authored PalORM [Table] annotation; the PalORM CRUD "
-                + "adapter only maps authored annotation sets.",
-                location));
-            return issues;
-        }
-
-        var mappedProperties = GetPalOrmMappedProperties(entityType);
-        var keys = mappedProperties
-            .Where(property => FindPalOrmAttribute(property, "Key") is not null)
-            .ToArray();
-        if (keys.Length != 1)
-        {
-            issues.Add(new CrudGenerationDiagnostic(
-                CrudDiagnosticIds.QueryProviderUnsupported,
-                $"Entity '{display}' must declare exactly one PalORM [Key] among its mapped columns; "
-                + $"found {keys.Length}.",
-                location));
-        }
-        else if (keys[0].SetMethod is null || keys[0].SetMethod!.IsInitOnly)
-        {
-            issues.Add(new CrudGenerationDiagnostic(
-                CrudDiagnosticIds.QueryProviderUnsupported,
-                $"The PalORM [Key] property '{keys[0].Name}' of '{display}' must have a non-init "
-                + "public setter.",
-                location));
-        }
-
-        if (ImplementsInterface(entityType, PalOrmTenantInterfaceFullName))
-        {
-            var tenant = mappedProperties.FirstOrDefault(property =>
-                string.Equals(property.Name, "TenantId", StringComparison.Ordinal));
-            if (tenant is null)
-            {
-                issues.Add(new CrudGenerationDiagnostic(
-                    CrudDiagnosticIds.QueryProviderUnsupported,
-                    $"Entity '{display}' implements IMustHaveTenant but has no mapped PalORM "
-                    + "TenantId column.",
-                    location));
-            }
-            else if (IsNullableProperty(tenant))
-            {
-                issues.Add(new CrudGenerationDiagnostic(
-                    CrudDiagnosticIds.QueryProviderUnsupported,
-                    $"The PalORM TenantId column of '{display}' must not be nullable.",
-                    location));
-            }
-        }
-
-        var entityTableName = FindCrestEntityTableName(entityType);
-        if (entityTableName is not null
-            && !string.Equals(entityTableName, tableName, StringComparison.Ordinal))
-        {
-            issues.Add(new CrudGenerationDiagnostic(
-                CrudDiagnosticIds.QueryProviderUnsupported,
-                $"Entity '{display}' declares [Entity(TableName = \"{entityTableName}\")] but its "
-                + $"PalORM [Table] names '{tableName}'; the mapping has one table authority.",
-                location));
-        }
-
-        foreach (var fieldName in filterableFields.Concat(sortableFields).Distinct(StringComparer.Ordinal))
-        {
-            var property = mappedProperties.FirstOrDefault(candidate =>
-                string.Equals(candidate.Name, fieldName, StringComparison.Ordinal));
-            if (property is null)
-            {
-                issues.Add(new CrudGenerationDiagnostic(
-                    CrudDiagnosticIds.QueryProviderUnsupported,
-                    $"'{fieldName}' is not a mapped PalORM column of '{display}'; the typed query "
-                    + "adapter cannot filter or sort on it.",
-                    location));
-                continue;
-            }
-
-            // The generated repository requires a non-init public setter for every mapped
-            // filter/sort column; a get-only field would otherwise pass here and fail later at
-            // column resolution.
-            if (property.SetMethod is null || property.SetMethod.IsInitOnly)
-            {
-                issues.Add(new CrudGenerationDiagnostic(
-                    CrudDiagnosticIds.QueryProviderUnsupported,
-                    $"'{fieldName}' of '{display}' has no non-init public setter; PalORM "
-                    + "materialization cannot map it.",
-                    location));
-                continue;
-            }
-
-            var fieldType = property.Type is INamedTypeSymbol
-                { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable
-                ? nullable.TypeArguments[0]
-                : property.Type;
-            if (fieldType is not INamedTypeSymbol { TypeKind: TypeKind.Enum } enumType)
-            {
-                continue;
-            }
-
-            if (HasIncompatiblePalOrmStoreAs(FindPalOrmAttribute(property, "Column")))
-            {
-                issues.Add(new CrudGenerationDiagnostic(
-                    CrudDiagnosticIds.QueryProviderUnsupported,
-                    $"'{fieldName}' overrides PalORM enum storage; the generated CRUD contract "
-                    + "filters and sorts enums as text.",
-                    location));
-            }
-
-            if (HasAliasedEnumValues(enumType))
-            {
-                issues.Add(new CrudGenerationDiagnostic(
-                    CrudDiagnosticIds.QueryProviderUnsupported,
-                    $"'{fieldName}' uses enum '{enumType.Name}' with aliased member values; PalORM "
-                    + "text storage cannot round-trip aliases.",
-                    location));
-            }
-        }
-
-        return issues;
-    }
-
-    private static AttributeData? FindPalOrmTableAttribute(INamedTypeSymbol entityType)
-    {
-        for (var current = entityType; current is not null; current = current.BaseType)
-        {
-            var table = FindPalOrmAttribute(current, "Table");
-            if (table is not null)
-            {
-                return table;
-            }
-        }
-
-        return null;
-    }
-
-    private static IReadOnlyList<IPropertySymbol> GetPalOrmMappedProperties(INamedTypeSymbol entityType)
-    {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var properties = new List<IPropertySymbol>();
-        for (var current = entityType; current is not null; current = current.BaseType)
-        {
-            foreach (var property in current.GetMembers().OfType<IPropertySymbol>())
-            {
-                if (property.DeclaredAccessibility != Accessibility.Public
-                    || property.IsStatic
-                    || property.IsIndexer
-                    || property.GetMethod is null
-                    || !seen.Add(property.Name))
-                {
-                    continue;
-                }
-
-                if (FindPalOrmAttribute(property, "NotMapped") is not null)
-                {
-                    continue;
-                }
-
-                properties.Add(property);
-            }
-        }
-
-        return properties;
-    }
-
-    /// <summary>
-    /// PalORM attributes are recognised by their metadata namespace (namespace <c>PalORM</c>), never by
-    /// a short name, so a same-named test stub or another ORM's attribute can never satisfy the contract.
-    /// </summary>
-    private static AttributeData? FindPalOrmAttribute(ISymbol symbol, string attributeName) =>
-        symbol.GetAttributes().FirstOrDefault(data =>
-            data.AttributeClass is { } attributeClass
-            && attributeClass.Name == attributeName + "Attribute"
-            && attributeClass.ContainingNamespace?.ToDisplayString() == "PalORM");
-
-    private static bool HasIncompatiblePalOrmStoreAs(AttributeData? column)
-    {
-        if (column is null)
-        {
-            return false;
-        }
-
-        var storeAs = column.NamedArguments.FirstOrDefault(argument => argument.Key == "StoreAs").Value;
-        if (storeAs.Value is null || storeAs.Type is not INamedTypeSymbol storeAsType)
-        {
-            return false;
-        }
-
-        var member = storeAsType.GetMembers().OfType<IFieldSymbol>()
-            .FirstOrDefault(field => field.HasConstantValue
-                && Equals(field.ConstantValue, storeAs.Value));
-        return member is not null && member.Name is not ("Default" or "AsString");
-    }
-
-    private static bool HasAliasedEnumValues(INamedTypeSymbol enumType)
-    {
-        var seen = new HashSet<object>();
-        return enumType.GetMembers().OfType<IFieldSymbol>()
-            .Where(field => field.HasConstantValue)
-            .Any(field => !seen.Add(field.ConstantValue!));
-    }
-
-    private static string? FindCrestEntityTableName(INamedTypeSymbol entityType) =>
-        entityType.GetAttributes()
-            .Where(data => data.AttributeClass is { } attributeClass
-                && attributeClass.Name is "EntityAttribute" or "Entity"
-                && attributeClass.ContainingNamespace?.ToDisplayString()
-                    == "CrestCreates.Domain.Shared.Attributes")
-            .Select(data => data.NamedArguments
-                .FirstOrDefault(argument => argument.Key == "TableName").Value.Value as string)
-            .FirstOrDefault(name => !string.IsNullOrEmpty(name));
-
-    /// <summary>
-    /// The effective repository provider of the entity: an explicit <c>OrmProvider</c> named argument
-    /// or the entity-attribute default (<c>EfCore</c>). No Crest Entity attribute means the entity
-    /// declares no repository source of its own, so there is nothing to cross-check. Only the
-    /// attribute declared directly on the entity type participates; inherited attributes and the
-    /// <c>GenerateRepository</c> surface are outside this check.
-    /// </summary>
-    private static string? FindCrestEntityOrmProvider(INamedTypeSymbol entityType)
-    {
-        var entityAttribute = entityType.GetAttributes()
-            .FirstOrDefault(data => data.AttributeClass is { } attributeClass
-                && attributeClass.Name is "EntityAttribute" or "Entity"
-                && attributeClass.ContainingNamespace?.ToDisplayString()
-                    == "CrestCreates.Domain.Shared.Attributes");
-        if (entityAttribute is null)
-        {
-            return null;
-        }
-
-        var provider = entityAttribute.NamedArguments
-            .FirstOrDefault(argument => argument.Key == "OrmProvider").Value.Value as string;
-        return string.IsNullOrEmpty(provider) ? CrudQueryProviders.EfCore : provider;
-    }
 
     /// <summary>
     /// Partial-ness is a syntax fact, and the §5.1 contract needs it before emitting a partial

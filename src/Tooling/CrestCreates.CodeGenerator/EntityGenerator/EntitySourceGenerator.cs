@@ -11,6 +11,7 @@ using Microsoft.CodeAnalysis.Text;
 using CrestCreates.CodeGenerator.CrudServiceGenerator;
 using CrestCreates.CodeGenerator.ObjectMappingGenerator;
 using CrestCreates.CodeGenerator.RepositoryGenerator;
+using CrestCreates.Tooling.CrudGeneration;
 
 namespace CrestCreates.CodeGenerator.EntityGenerator
 {
@@ -742,22 +743,19 @@ namespace CrestCreates.CodeGenerator.EntityGenerator
 
         private void GeneratePalOrmMappingDescription(SourceProductionContext context, INamedTypeSymbol entityClass)
         {
-            AttributeData? table = FindPalOrmAttribute(entityClass, "Table");
-            var tableName = table is null ? null : GetAttributeConstructorString(table);
+            var model = EntityModelReader.Read(entityClass);
+            var tableName = model.PalOrm?.DirectTableName;
             if (tableName is null)
             {
                 return;
             }
 
-            var entityName = entityClass.Name;
-            var namespaceName = entityClass.ContainingNamespace.ToDisplayString();
-            var mapped = GetAllEntityProperties(entityClass)
-                .Where(property => property is { IsIndexer: false }
-                    && property.GetMethod is not null
-                    && property.SetMethod is not null
-                    && FindPalOrmAttribute(property, "NotMapped") is null)
+            var entityName = model.EntityClassName;
+            var namespaceName = model.EntityNamespace;
+            var mapped = model.Fields
+                .Where(field => field.Roles.HasFlag(EntityFieldRoles.PalOrmMapped))
                 .ToList();
-            IPropertySymbol? key = mapped.FirstOrDefault(property => FindPalOrmAttribute(property, "Key") is not null);
+            EntityFieldModel? key = mapped.FirstOrDefault(field => field.IsPalOrmKey);
 
             var sourceCode = new StringBuilder();
             sourceCode.AppendLine("#nullable enable");
@@ -775,16 +773,16 @@ namespace CrestCreates.CodeGenerator.EntityGenerator
             if (key is not null)
             {
                 sourceCode.AppendLine($"        public const string KeyProperty = \"{key.Name}\";");
-                sourceCode.AppendLine($"        public const string KeyColumn = \"{ColumnName(key)}\";");
+                sourceCode.AppendLine($"        public const string KeyColumn = \"{key.PalOrmColumnName ?? key.Name}\";");
                 sourceCode.AppendLine();
             }
 
             sourceCode.AppendLine("        public static IReadOnlyDictionary<string, string> PropertyColumns { get; } =");
             sourceCode.AppendLine("            new Dictionary<string, string>(StringComparer.Ordinal)");
             sourceCode.AppendLine("            {");
-            foreach (IPropertySymbol property in mapped)
+            foreach (var property in mapped)
             {
-                sourceCode.AppendLine($"                [\"{property.Name}\"] = \"{ColumnName(property)}\",");
+                sourceCode.AppendLine($"                [\"{property.Name}\"] = \"{property.PalOrmColumnName ?? property.Name}\",");
             }
 
             sourceCode.AppendLine("            };");
@@ -793,23 +791,6 @@ namespace CrestCreates.CodeGenerator.EntityGenerator
 
             context.AddSource(entityName + "PalOrmMapping.g.cs", SourceText.From(sourceCode.ToString(), Encoding.UTF8));
         }
-
-        private static string ColumnName(IPropertySymbol property)
-        {
-            AttributeData? column = FindPalOrmAttribute(property, "Column");
-            return column is null ? property.Name : GetAttributeConstructorString(column) ?? property.Name;
-        }
-
-        private static AttributeData? FindPalOrmAttribute(ISymbol symbol, string attributeName)
-            => symbol.GetAttributes().FirstOrDefault(attribute =>
-                attribute.AttributeClass is { } attributeClass
-                && attributeClass.Name == attributeName + "Attribute"
-                && attributeClass.ContainingNamespace?.ToDisplayString() == "PalORM");
-
-        private static string? GetAttributeConstructorString(AttributeData attribute)
-            => attribute.ConstructorArguments.Length > 0
-                ? attribute.ConstructorArguments[0].Value as string
-                : null;
 
         private void GenerateOrmMappings(SourceProductionContext context, INamedTypeSymbol entityClass)
         {
@@ -983,19 +964,9 @@ namespace CrestCreates.CodeGenerator.EntityGenerator
 
         private string GetEntityIdType(INamedTypeSymbol entityClass)
         {
-            var baseType = entityClass.BaseType;
-            while (baseType != null)
-            {
-                if ((baseType.Name == "Entity" || baseType.Name == "AggregateRoot" ||
-                     baseType.Name == "AuditedEntity" || baseType.Name == "AuditedAggregateRoot" ||
-                     baseType.Name == "FullyAuditedEntity" || baseType.Name == "FullyAuditedAggregateRoot") &&
-                    baseType.TypeArguments.Length > 0)
-                {
-                    return baseType.TypeArguments[0].ToDisplayString();
-                }
-                baseType = baseType.BaseType;
-            }
-            return "int";
+            // S-A1: the base-class identity fact is read once by the shared entity model; the default
+            // for entities without a framework base stays "int".
+            return EntityModelReader.Read(entityClass).Identity.FrameworkBaseIdDisplay ?? "int";
         }
 
         private bool HasAttribute(ISymbol symbol, string attributeName)
