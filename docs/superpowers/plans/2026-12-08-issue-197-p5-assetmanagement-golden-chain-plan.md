@@ -27,6 +27,7 @@
 维护者裁定（2026-12-08）：D-A3 批准；D-A6 `REVISE_BEFORE_IMPLEMENTATION`——P4a 优先验证
 路线 B（PalORM 原生直映），路线 A 为替代，A/B Spike 前移至 P4a S-A0.1，并新增
 Repository Materialization Compatibility 验收。P5 设计与锁定不变；下文路线引用按此口径。
+R2-01–R2-04 执行约束以 P4a §5.1/§6.1 为准；P5 仅在完整 G4a 通过后启动。
 
 ## 1. 范围
 
@@ -66,8 +67,9 @@ P5 在 P4a 收敛后的编译期持久化模型上完成 AssetManagement 金链�
 
 - `Asset`：`CrudExposure.None`；持久化走 P4a 物化传输（按 P4a Gate 裁定：路线 B 原生
   直映优先；路线 A 预生成内部 record + mapper 为替代），`PalOrmAssetStore` 仅做
-  `Asset` ↔ 持久化模型的薄适配；写入仍由 `Asset.Assign/Transfer/RequestMaintenance/...`
-  等领域方法完成。生成 CRUD 永不接触 `Asset`。
+  `Asset` 与存储的薄适配（路线 B 下不生成额外持久化实体和 Mapper）；写入仍由
+  `Asset.Assign/Transfer/RequestMaintenance/...` 等领域方法完成。生成 CRUD 永不接触
+  `Asset`。
 - `AssetCatalogEntry`：显式 `Full`，公开 setter，无领域行为；生成 CRUD 端点是本轨的唯一
   写入入口。该实体是新样例实体，不修改既有 `AssetCategory` 语义。
 - 两轨共享同一 UoW 绑定、Outbox 组合与金链 profile；证据分别记账。
@@ -217,5 +219,5 @@ P5 在 P4a 收敛后的编译期持久化模型上完成 AssetManagement 金链�
 
 - 本修订与 P4a 计划在 PR #209 一并评审。G4a 全绿后从 S1 开始 TDD；每步窄提交、串行
   验证、证据带 SHA。
-- P4a Gate 裁定路线后启动：路线 B 优先，等待 crest.4 冻结包与 S-A6 完成；路线 A 则等待
-  预生成传输与 RMC 适配完成。其余设计不变。
+- P5 唯一启动门禁是完整 G4a 通过（G4a-0 只裁定路线，不启动 P5）；路线 B 优先，路线 A
+  为替代。其后从 S1 起 TDD；其余设计不变。

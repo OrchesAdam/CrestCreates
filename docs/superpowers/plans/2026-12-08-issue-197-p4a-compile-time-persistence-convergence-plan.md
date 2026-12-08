@@ -103,7 +103,8 @@
 - 不建设完整 LINQ Provider、关系映射或第二迁移框架。
 - fork 修改仅作为独立工作包（crest.4，已获裁定授权），独立分支/提交/审查；不在 Crest
   仓库提交内混入 fork 源码。
-- 不改变 P0–P4 已发布运行时契约；唯一新增编译期约束是 `CrudExposure` 声明（D-A3）。
+- 不改变 P0–P4 已发布运行时契约；新增编译期约束仅限 `CrudExposure` 暴露声明（D-A3）与
+  物化契约验证（D-A6），不扩展其他生成语义。
 
 ## 3. 目标架构
 
@@ -202,8 +203,9 @@ internal interface ICrudProviderEmitter
     ```
 
     External Mapping Declaration 输入（普通源/AdditionalFiles）、显式属性选择、
-    继承/约定主键、Materialization Strategy（ObjectInitializer/Constructor/StaticFactory）；
-    Analyzer 与新映射模型统一验证；Command/RowFactory/Registry emitter 复用并验证显式列。
+    继承/约定主键、Materialization Strategy（P4a 仅 ObjectInitializer 与 StaticFactory；
+    Constructor 不在本轮范围）；Analyzer 与新映射模型统一验证；Command/RowFactory/Registry
+    emitter 复用并验证显式列。
   - Crest 把 `EntityCompilationModel` 转成 PalORM 可识别的映射声明，经普通源文件或
     AdditionalFiles 传输；PalORM SG 作为常规编译输入消费，无中间 Record、无运行时
     Mapper，不依赖同轮 SG-to-SG。PalORM 保持对 CrestCreates 零依赖。
@@ -228,7 +230,8 @@ internal interface ICrudProviderEmitter
 - 验收（RMC）：
   1. `new()` 约束及全部调用链显式检查（仓储构造、DI 注册、CRUD/Store 适配）。
   2. 允许最小内部适配（如物化委托 seam），但 Tenant、Audit、Concurrency、DataPermission、
-     DomainEvents、UoW、Outbox 语义不得回归；P0–P4 验收证据保持有效。
+     DomainEvents、UoW、Outbox 语义不得回归；受修改影响的 P0–P4 回归必须重新执行，不能
+     直接复用旧通过记录。
   3. 领域实体路径与 CRUD 实体路径分别验证：私有构造聚合经物化工厂创建；领域事件仍由
      领域实体携带并进入 UoW 跟踪；审计/并发戳回写不回退。
   4. 适配方案在 S-A0.1 Spike 给出可构建证据，S-A6 正式实施；不得用降级开关绕过。
@@ -311,7 +314,8 @@ internal interface ICrudProviderEmitter
   上并行验证两条最小路径；Spike 代码只进实验分支，不进入正式实现：
   - B：fork 实验分支提供 External Mapping Declaration + 显式属性选择 + 继承/约定主键 +
     Static Factory 物化；Crest 以普通源/AdditionalFiles 传输声明；完成映射、Rehydrate
-    物化、DomainEvents round-trip 与 RMC 最小适配（`new()` 约束）。
+    物化（不重放历史 DomainEvents；新事件由真实实体进入 UoW）与 RMC 最小适配
+    （`new()` 约束）。
   - A：预生成 record/mapper + `<Compile Include>`；记录转换边界、查询适配、审计/并发戳
     回写与双实体成本。
   - 两侧均需真实构建、设计时构建、增量构建、多程序集、NativeAOT 与运行时组合证据；
@@ -349,6 +353,25 @@ internal interface ICrudProviderEmitter
 - **S-A9 证据收口与独立审查**：`logs/issue-197-p4a/g4a/README.md` + JSON；G4a 对照表；
   PR 窄提交、`Refs #197`、不自动合并；审查轮次循环。
 
+### 5.1 S-A0.1 执行约束（R2-01–R2-04）
+
+- **R2-01 跨仓库物化兼容**：RMC 覆盖 Crest 与 PalORM 两侧完整泛型调用链；Spike 必须验证
+  PalORM DataSession/QueryBuilder/Bulk 的 `new()` 是否为真实运行时依赖、最小必要泛型约束
+  调整、StaticFactory 直接物化、主键/审计/并发令牌回写、原有 POCO 兼容、受影响的 P0–P4
+  回归重跑。禁止无证据全局移除约束；禁止为兼容 ORM 开放领域实体私有构造或 setter。
+- **R2-02 路线硬门禁**：B 全部硬门禁通过才选 B；B 失败且 A 全部硬门禁与附加证明通过才可
+  选 A；两者均失败保持 BLOCKED；Spike 失败不构成降级实现的自动授权。Spike 开始前固定
+  fork 实验分支与包版本（`crest/p4a-external-mapping-spike`，本地 feed
+  `7.1.0-crest.4-spike.1`），范围限于本轮 Asset 读写与 RMC，不提前实施 crest.4 全量能力。
+- **R2-03 物化语义**：DomainEvents 不进入持久化映射；Rehydrate 不产生或重放历史领域事件；
+  新事件由真实领域实体进入 UoW；持久化/物化/读取/CRUD Create/CRUD Update/系统管理字段
+  使用独立角色，不合并为单一 `CanWrite`；`Full` 是开发者的语义承诺，setter 形状只做静态
+  可判定校验。
+- **R2-04 范围与门禁**：不实现本轮未使用的 Materialization Strategy（P4a 仅
+  ObjectInitializer 与 StaticFactory）；路线 B 不引入额外 Persistence Record 或运行时
+  Mapper；P5 唯一启动门禁是完整 G4a（G4a-0 仅裁定路线）；受修改影响的 P0–P4 测试必须
+  重新执行，不得复用旧通过记录。
+
 ## 6. 验收（G4a）
 
 | Design Case | 期望 | 证据入口 |
@@ -380,6 +403,26 @@ internal interface ICrudProviderEmitter
 测试落点：`EntityCompilationModelTests`（S-A1）、`PersistenceEmitterContractTests`
 （S-A3/S-A5）、`RepositoryMaterializationCompatibilityTests`（S-A0.1/S-A6）、
 `PersistenceCompositionTests`（S-A6/S-A7）。
+
+### 6.1 G4a-0 硬门禁（路线裁定）
+
+| 验收项 | 路线 B | 路线 A |
+| --- | --- | --- |
+| 真实领域实体完整读写 | 必须 | 必须 |
+| 私有构造与私有 setter | 必须 | 必须 |
+| NativeAOT 实际执行 | 必须 | 必须 |
+| NuGet 独立消费 | 必须 | 必须 |
+| 跨程序集消费 | 必须 | 必须 |
+| 增量构建及设计时构建 | 必须 | 必须 |
+| Tenant/Audit/Concurrency 语义 | 必须 | 必须 |
+| 领域事件与 UoW 语义 | 必须 | 必须 |
+| 无反射、无动态回退 | 必须 | 必须 |
+| 无中间 Record 和 Mapper | 必须 | 不适用 |
+| Record 不泄漏公共契约 | 不适用 | 必须 |
+| 双实体状态一致性 | 不适用 | 必须 |
+| 查询适配与额外分配成本 | 基线对照 | 必须验证 |
+
+裁定：B 全绿→B；B 失败且 A 全绿+附加证明→A；均失败→BLOCKED。B 的失败不等同于 A 通过。
 
 ## 7. 风险与诚实边界
 
