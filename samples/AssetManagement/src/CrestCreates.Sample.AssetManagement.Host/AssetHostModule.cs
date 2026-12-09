@@ -186,6 +186,14 @@ internal sealed class AssetHostModule : ModuleBase
         {
             if (_goldenScenario)
                 options.PollingInterval = TimeSpan.FromMilliseconds(100);
+            // S5 崩溃负控：首进程暂停 outbox 派发（首个 tick 早于写入即无影响），
+            // kill 后由不带该变量的重启进程完成重放。
+            if (string.Equals(
+                    Environment.GetEnvironmentVariable("ASSET_MANAGEMENT_P5_OUTBOX_PAUSED"), "1",
+                    StringComparison.Ordinal))
+            {
+                options.PollingInterval = TimeSpan.FromMinutes(1);
+            }
         });
         services.AddTransient<AccountabilityHttpTerminalObserverMiddleware>();
         services.AddTransient<AccountabilityHttpOperationScopeMiddleware>();
@@ -265,6 +273,11 @@ internal sealed class AssetHostModule : ModuleBase
                     currentUserProvider: null,
                     sp.GetRequiredService<DataFilterState>()));
             services.AddScoped<AssetOutboxAppender>();
+            services.AddScoped<AssetRecordChangeRecorder>();
+            services.AddSingleton<AssetRecordChangeSeam>();
+            services.AddSingleton(new AssetRecordChangeStoreOptions(businessConnectionString));
+            services.AddSingleton<AssetRecordChangeEffectStore>();
+            services.AddOutboxDeliveryHandler<AssetRecordChangedOutboxHandler>(AssetRecordChangedEvent.ContractId);
             FeatureActivation.AddGeneratedCrud(services);
         }
         services.AddSingleton<ISchemaRegistry>(schemaRegistry);

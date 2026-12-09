@@ -13,6 +13,7 @@ namespace CrestCreates.Sample.AssetManagement.Host.Json;
 [JsonSerializable(typeof(DynamicApiResponse<AssetOperationResult>))]
 [JsonSerializable(typeof(DynamicApiResponse<IReadOnlyList<AssetResult>>))]
 [JsonSerializable(typeof(DynamicApiResponse<object>))]
+[JsonSerializable(typeof(CrestCreates.Sample.AssetManagement.Host.AssetRecordChangedEvent))]
 public sealed partial class AssetHostJsonContext : JsonSerializerContext;
 
 public sealed class AssetCombinedJsonResolver : IJsonTypeInfoResolver

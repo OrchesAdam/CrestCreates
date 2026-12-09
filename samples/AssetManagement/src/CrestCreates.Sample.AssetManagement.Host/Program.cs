@@ -68,6 +68,20 @@ app.UseAccountabilityHttpOperationScope();
 app.MapCrestCapabilityEndpoints();
 app.MapCrestOpenApi();
 
+if (palormProfile)
+{
+    // P5 金链探针（palorm 模式限定）：同请求业务行 + Outbox；崩溃 seam 头由测试宿主启用。
+    app.MapGet("/api/p5/health", () => Results.Text("ok"));
+    app.MapPost("/api/p5/asset-record-change", async (string code, string name, HttpContext context) =>
+    {
+        var recorder = context.RequestServices.GetRequiredService<AssetRecordChangeRecorder>();
+        var seam = context.Request.Headers["X-P5-Crash-Seam"].ToString();
+        var outcome = await recorder.RecordAsync(
+            code, name, string.IsNullOrWhiteSpace(seam) ? null : seam, context.RequestAborted);
+        return Results.Text($"{outcome.EntryId:N} {outcome.MessageId}");
+    });
+}
+
 if (goldenScenario)
 {
     await app.StartAsync();
