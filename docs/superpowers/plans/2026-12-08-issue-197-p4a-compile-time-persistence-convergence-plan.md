@@ -598,6 +598,9 @@ internal interface ICrudProviderEmitter
     四项发现按 §5.2.2 修复并验证；证据摘要见
     `docs/superpowers/plans/2026-12-09-issue-197-p4a-g4a-evidence-manifest.md`。
     完整 G4a 仍待下一轮窄范围证据审查，P5 仍 `BLOCKED`。
+  - **完整 G4a 裁定（2026-12-09，维护者）**：维护者裁定「代码 APPROVED。进入下一步
+    开发」——G4a 验收关闭（R6 修复提交 `28d28ae3` 为批准输入），P5 解锁并按 #197
+    路线图启动 P5/G5（Golden Business Mainline Closure，AssetManagement 候选主链）。
 
 ### 5.1 S-A0.1 执行约束（R2-01–R2-04）
 
