@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>CrestCreates.Sample.AssetManagement.Persistence.PalOrm</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../CrestCreates.Sample.AssetManagement.Application/CrestCreates.Sample.AssetManagement.Application.csproj" />
+    <ProjectReference Include="../CrestCreates.Sample.AssetManagement.Domain/CrestCreates.Sample.AssetManagement.Domain.csproj" />
+    <ProjectReference Include="../../../../src/Persistence/CrestCreates.Data.PalORM/CrestCreates.Data.PalORM.csproj" />
+    <ProjectReference Include="../../../../src/Tooling/CrestCreates.JsonContracts.BuildTasks/CrestCreates.JsonContracts.BuildTasks.csproj"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all"
+                      ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CrestCreates.PalORM.PostgreSql" />
+    <PackageReference Include="CrestCreates.PalORM.SourceGen" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- P5 S1: 消费侧外部映射声明。Asset 在 Domain 侧保持 ORM-free；CRUD 预编译链在
+         CoreCompile 前发射 crest.4 *.palorm-mapping.json，PalORM 生成器同一编译消费。 -->
+    <CrestPalOrmMapping Include="CrestCreates.Sample.AssetManagement.Domain.Entities.Asset" Table="asset_records" />
+  </ItemGroup>
+
+  <Import Project="../../../../src/Tooling/CrestCreates.JsonContracts.BuildTasks/build/CrestCreates.JsonContracts.Build.Repository.props" />
+  <Import Project="../../../../src/Tooling/CrestCreates.JsonContracts.BuildTasks/build/CrestCreates.JsonContracts.Build.Repository.targets" />
+
+</Project>

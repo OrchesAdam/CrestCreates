@@ -1,7 +1,7 @@
 # Issue #197 P5 实施计划：AssetManagement 金链闭环（修订 R1：P4a 前置）
 
-- 状态：计划修订 R2（2026-12-08 维护者裁定：D-A3 批准；D-A6 路线 B 优先、S-A0.1 Gate
-  前置；G4a 全绿前不实施）
+- 状态：计划修订 R3（2026-12-09 维护者裁定「代码 APPROVED。进入下一步开发」：完整 G4a
+  关闭（R6 修复提交 `28d28ae3`），P5 激活，从 S1 起 TDD）
 - 上游：master `9faf6f03`（P0–P4 已合并）；P4a 计划
   `docs/superpowers/plans/2026-12-08-issue-197-p4a-compile-time-persistence-convergence-plan.md`
   （本 PR 同时提交）
@@ -217,7 +217,24 @@ P5 在 P4a 收敛后的编译期持久化模型上完成 AssetManagement 金链�
 
 ## 6. 下一步
 
-- 本修订与 P4a 计划在 PR #209 一并评审。G4a 全绿后从 S1 开始 TDD；每步窄提交、串行
-  验证、证据带 SHA。
-- P5 唯一启动门禁是完整 G4a 通过（G4a-0 只裁定路线，不启动 P5）；路线 B 优先，路线 A
-  为替代。其后从 S1 起 TDD；其余设计不变。
+- ~~本修订与 P4a 计划在 PR #209 一并评审。G4a 全绿后从 S1 开始 TDD；每步窄提交、串行
+  验证、证据带 SHA。~~
+- **激活（2026-12-09）**：维护者裁定完整 G4a APPROVED（R6 修复提交 `28d28ae3`），按本
+  计划从 S1 开始 TDD；每步窄提交、串行验证、证据带 SHA；G5 对照表与独立审查见 S9。
+- P5 唯一启动门禁（完整 G4a）已满足；路线 B（PalORM 原生直映）按 G4a 冻结口径实施。
+
+## 7. 执行记录
+
+- **S1（2026-12-09）完成**：`Asset` 显式 `[Entity(CrudExposure = CrudExposure.None)]`；
+  新增 `samples/AssetManagement/src/CrestCreates.Sample.AssetManagement.Persistence.PalOrm`
+  （`PalOrmAssetStore` 薄适配 + `<CrestPalOrmMapping ... Table="asset_records">`，路线 B
+  直映、无 Record/Mapper；仓储运行在活动工作单元帧内，PORM-I02）；版本化 DDL
+  `samples/AssetManagement/scripts/sql/asset_records_v1.sql`（17 列 snake_case +
+  `asset_assignments`/`maintenance_records` 子表；启动期不执行生产 DDL，PORM-I08）；
+  新增套件 `samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.PalOrm.Tests`
+  （真实 PG、独立 schema、`CREST_PALORM_TEST_PG_CONNECTION`）：映射列闸门 + round-trip、
+  STAMP 轮换与过期写拒绝、分配/归还/维保子表同事务落库、租户 fail-closed、既有
+  AppService 回归，5/5 绿。受影响回归：Boundary 333/333（330 直跑 + 3 例
+  `CREST_RUNTIME_PG_CONNECTION` 门控带环境单独验证）、AssetManagement 31/31、P4a
+  Materialization 10/10、整解构建 0 错误。工程入 `CrestCreates.slnx` 与 CI
+  （Asset Management Golden Sample 步骤）。

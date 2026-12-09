@@ -4,7 +4,10 @@ using CrestCreates.Sample.AssetManagement.Contracts;
 
 namespace CrestCreates.Sample.AssetManagement.Domain.Entities;
 
-[Entity]
+// P5 D1: the aggregate never gets a generated write surface; writes flow only through the
+// domain behaviors and the PalOrmAssetStore thin adapter. None is the default, declared here
+// explicitly so the boundary is reviewable.
+[Entity(CrudExposure = CrudExposure.None)]
 public sealed class Asset : MustHaveTenantOrganizationEntity<Guid>
 {
     public string AssetTag { get; private set; } = string.Empty;
