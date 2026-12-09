@@ -594,6 +594,10 @@ internal interface ICrudProviderEmitter
     （R5-01/R5-02/R4-02/R4-03/R4-05 完成；受影响套件串行重跑全绿，含 Boundary
     333/333 环境门控 3 例）；`g4a/r4/README.md` 为对应证据索引。完整 G4a 仍
     `PENDING_INDEPENDENT_REVIEW`、P5 仍 `BLOCKED`，裁定权在独立审查。
+  - **R6 独立审查修复（2026-12-09）**：R6 裁定 `PENDING_FINAL_FIX`（0 P0/1 P1/3 P2），
+    四项发现按 §5.2.2 修复并验证；证据摘要见
+    `docs/superpowers/plans/2026-12-09-issue-197-p4a-g4a-evidence-manifest.md`。
+    完整 G4a 仍待下一轮窄范围证据审查，P5 仍 `BLOCKED`。
 
 ### 5.1 S-A0.1 执行约束（R2-01–R2-04）
 
@@ -653,8 +657,13 @@ internal interface ICrudProviderEmitter
   （协议修正见下）。基准 `MaterializationBenchmarkTests`：500 行/策略、6 轮交替顺序、
   进程级 `GC.GetTotalAllocatedBytes(precise:true)`、禁并行；硬断言 = 行数 + 逐轮稳定
   （max/min ≤ 1.25）+ Asset ≤ 2× Baseline，时间仅记录。实测均值 StaticFactory
-  781.8 B/row vs ObjectInitializer 793.5 B/row（比 ~0.985），替代旧跨形状单轮观测
-  （750.7 vs 600.0，不可归因）。
+  781.8 B/row vs ObjectInitializer 793.5 B/row（比 ~0.985）。
+  - **归因限定（R6-02）**：测量覆盖**端到端 Repository 物化路径**（SQL 查询、驱动读取、
+    仓储与异步机制、集合分配），不是纯 RowFactory 微基准；进程级计数器无法完全排除宿主
+    后台线程干扰。结论限定为「同 CLR 基类链、同列形状、端到端物化路径的分配预算对照，
+    未观察到 StaticFactory 的明显分配劣化」，不宣称 StaticFactory 本身更快或更省内存。
+    若稳定性断言将来出现 Flaky，应优先改善测量隔离，不随意放宽预算。旧跨形状单轮观测
+    （750.7 vs 600.0，不可归因）不再引用。
   - **协议修正**：crest.4 解析器拒绝 present-but-null 的 `factory`（PALORM060）；Crest
     emitter 改为 `FactoryMethodName` 为 null 时省略整个 `"factory"` 键（fork 语义：
     缺省 = 对象初始化）。`MappingArtifactsTests` 同步断言 factory 键缺省；S-A7
@@ -676,6 +685,50 @@ internal interface ICrudProviderEmitter
   侧执行，本地按 S-A6 影响面口径只认 `~PalOrm` 子集。
 - **收口口径**：以上完成不构成 G4a 全绿自我认证；完整 G4a 裁定权在独立审查，P5 维持
   BLOCKED。
+
+#### 5.2.2 R6 独立审查修复记录（2026-12-09，HEAD `abd8402c` → 本轮）
+
+裁定输入：`PENDING_FINAL_FIX`，0 P0 / 1 P1 / 3 P2（R6）。Route B FROZEN、
+Compile-time Persistence Architecture APPROVED 保持不变；未重开已冻结架构决策。
+
+- **G4A-R6-01（P1）Commit Unknown × 并发戳组合验证**：
+  - EF Core：`ConcurrencyStampOutcomeContractTests`（OrmProviders.Tests）——真实
+    `UowTestDbContext`/SQLite 事务 + 真实内核 + 确定性结局替身构造两个持久化世界：
+    `UnknownOutcome_DatabaseRetainsOldStamp`、`UnknownOutcome_DatabaseContainsNewStamp`、
+    `UnknownOutcome_DoesNotPublishCommittedNotification`（服务器已提交也不得发出提交后
+    通知）、`UnknownOutcome_RecoveryUsesFreshPersistenceSnapshot`（新 UoW/新 Context
+    重读恢复；未知结算后无自动重放；实体戳不作为提交权威证据）。
+  - PalORM：`PalOrmCommitUnknownStampContractTests`（IntegrationTests，真实 PG）——旧戳
+    世界由 managed session 内 `pg_terminate_backend` 真实产生（结算 Unknown、零落库）；
+    新戳世界先直接 `NativeTransaction.CommitAsync()` 再由 UoW 结算失败（等价丢失 COMMIT
+    回执），断言 `TransactionOutcome = Unknown`、服务器含新戳、无通知、事件队列保留、
+    恢复走新 scope 重读。B3 帧化约束：作用域生命周期收在单帧辅助方法内。
+  - 口径：不要求 unknown 后旧实体重试必然并发失败（新戳世界内存戳可与已提交戳相等）；
+    未修改 ORM 内核、未新增实体失效状态机、未扩为 P5 崩溃恢复。
+- **G4A-R6-02（P2）R4-02 归因限定**：计划 §5.2.1、Support Matrix §7 验收入口与
+  `MaterializationBenchmarkTests` 类注释统一为「同 CLR 基类链、同列形状、端到端
+  Repository 物化路径（含 SQL/驱动/仓储/异步/集合分配）的分配预算对照，未观察到
+  StaticFactory 的明显分配劣化」；不宣称 StaticFactory 更快/更省；稳定性断言出现
+  Flaky 时优先改善测量隔离，不随意放宽预算。
+- **G4A-R6-03（P2）External Mapping Wire 协议冻结**：Support Matrix §7.3 增补
+  schemaVersion-1 wire 契约表（ObjectInitializer 省略 `factory`；StaticFactory 合法
+  方法名；Invalid 不产出声明；`factory: null`/空串为非法协议）；
+  `PalOrmExternalMappingDeclaration` XML 注释记录同一契约；
+  `PalOrmExternalMappingPrecompileTests` 新增 ObjectInitializer 精确 JSON 回归
+  （`Prepare_crud_omits_the_factory_key_for_the_object_initializer_strategy`），核心协议
+  断言不再只存在于 PG 集成夹具。Canonical Model 未改、schemaVersion 未升级。
+- **G4A-R6-04（P2）证据闭环**：新增入库的简洁 Evidence Manifest
+  `docs/superpowers/plans/2026-12-09-issue-197-p4a-g4a-evidence-manifest.md`
+  （ReviewedHead/SDK/包版本/每套件命令/计数/环境/ExitCode/日志引用），保持本地
+  REPORTED_PASS、环境阻塞与 NOT_RUN 的区分；远端 CI 仍 NOT_RUN（该分支无 Check Runs），
+  CI 运行或等价完整环境验证留待最终门禁认证前执行，不将 NOT_RUN 晋升为 PASS。
+- **本轮验证（串行，不复用旧记录）**：OrmProviders 538/538（534+4）、IntegrationTests
+  `~PalOrm` 76/76（72+4，`cc-197-pg`）、`PalOrmExternalMappingPrecompileTests` 定向
+  8/8、CodeGenerator 全量 552/552（551+1，18m53s）、Materialization 10/10；全解构建
+  在上一收口轮已按 CI 口径绿（本轮 src 仅注释变更）。
+- **测试清理核查**：全仓检索 spike/RMC 残留、旧 `tests/Issue197` 路径、`factory:null`
+  断言与与旧 Unknown 口径重复的测试——未发现本轮变更导致的过时测试，无文件移入
+  `99_RecycleBin/`。
 - **收口发现并修复（S-A4 夹具回归）**：全解决方案构建（`dotnet build CrestCreates.slnx`，
   CI 口径）在 `CrestCreates.GeneratedCrud.AotFixture.Domain` 报 16 个 CS0246/CS0234——
   S-A4（`e854d998`）为双授权给该极简 Domain 夹具加 `[Entity(CrudExposure = Full)]` 后，

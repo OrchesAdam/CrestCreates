@@ -14,6 +14,15 @@ public sealed record PalOrmExternalMappingColumn(string PropertyName, string Col
 /// <c>*.palorm-mapping.json</c> AdditionalFiles protocol (schemaVersion 1). Emitted only from
 /// <see cref="EntityCompilationModel"/> facts; the JSON writer is deterministic so the file content
 /// is part of the build fingerprint.
+/// <para>
+/// Frozen wire contract per materialization kind (the internal canonical model keeps its nullable
+/// representation; the wire has an explicit-absence representation):
+/// <c>ObjectInitializer</c> omits the <c>factory</c> key entirely (absent = object initializer);
+/// <c>StaticFactory</c> emits a valid factory method name; <c>Invalid</c> declarations are never
+/// emitted (the precompile fails closed with CCCREPO006). A present-but-null or empty
+/// <c>factory</c> is invalid protocol — crest.4 rejects it (PALORM060) — so the writer must omit the
+/// key instead of writing a null placeholder.
+/// </para>
 /// </summary>
 public sealed record PalOrmExternalMappingDeclaration(
     string TypeMetadataName,

@@ -98,6 +98,65 @@ public class PalOrmExternalMappingPrecompileTests
         }
     }
 
+    [Fact]
+    public void Prepare_crud_omits_the_factory_key_for_the_object_initializer_strategy()
+    {
+        // G4A-R6-03: the schemaVersion-1 wire contract is frozen for both materialization kinds.
+        // ObjectInitializer (public parameterless constructor, no [EntityMaterializer]) must omit the
+        // "factory" key entirely — crest.4 rejects a present-but-null factory (PALORM060), so an
+        // explicit "factory":null or "factory":"" is invalid protocol, and StaticFactory must emit a
+        // valid factory name (locked by the exact JSON in the test above). The invalid kind emits no
+        // declaration at all (locked by the missing-factory negative control below).
+        const string initializerSource = """
+            using System;
+
+            namespace Sa6.Domain
+            {
+                public class Widget
+                {
+                    public Guid Id { get; set; }
+                    public string Name { get; set; } = string.Empty;
+                    public string? Note { get; set; }
+                }
+            }
+            """;
+        var directory = NewDirectory();
+        try
+        {
+            var response = CrudPrecompileProducer.Invoke("prepare-crud", directory, new
+            {
+                AssemblyName = "Sa6.Application",
+                Sources = Sources(initializerSource),
+                ReferencePaths = ReferencePaths,
+                LangVersion = "latest",
+                Nullable = "enable",
+                PalOrmMappings = new[] { new { TypeName = "Sa6.Domain.Widget", TableName = "sa6_widgets" } },
+            });
+
+            response.GetProperty("Diagnostics").GetArrayLength().Should().Be(0);
+            var json = Encoding.UTF8.GetString(
+                response.GetProperty("PalOrmMappingBytes").GetBytesFromBase64());
+            json.Should().Be(
+                "{\"schemaVersion\":1,\"entities\":[{\"type\":\"Sa6.Domain.Widget\","
+                + "\"table\":\"sa6_widgets\",\"key\":\"Id\","
+                + "\"tenantAware\":false,\"softDelete\":false,\"columns\":["
+                + "{\"property\":\"Id\",\"column\":\"id\"},"
+                + "{\"property\":\"Name\",\"column\":\"name\"},"
+                + "{\"property\":\"Note\",\"column\":\"note\"}]}]}",
+                "the object-initializer strategy must omit the factory key; the fork treats an absent " +
+                "factory as the object-initializer materialization");
+
+            using var document = JsonDocument.Parse(json);
+            var entity = document.RootElement.GetProperty("entities")[0];
+            entity.TryGetProperty("factory", out _).Should().BeFalse(
+                "a present-but-null or empty factory is invalid protocol, so the key must be absent");
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
     [Theory]
     [InlineData("missing-factory", "public parameterless constructor")]
     [InlineData("factory-arity", "must accept every mapped property exactly once")]

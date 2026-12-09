@@ -21,11 +21,18 @@ using Xunit.Abstractions;
 namespace CrestCreates.PalORM.Materialization.Tests;
 
 /// <summary>
-/// R4-02: isolated multi-round benchmark on the same CLR shape. <see cref="Asset"/> materializes
-/// through its stamped static factory; <see cref="BaselineAssetRow"/> inherits the same base chain
-/// but materializes through the object-initializer strategy (no factory key). The hard assertions stay
-/// on determinism (row counts, per-round stability) and a loose allocation budget; timing is only
-/// recorded, never asserted, so the suite stays portable.
+/// R4-02: isolated multi-round allocation-budget comparison on the same CLR shape.
+/// <see cref="Asset"/> materializes through its stamped static factory;
+/// <see cref="BaselineAssetRow"/> inherits the same base chain but materializes through the
+/// object-initializer strategy (no factory key). The measurement is the end-to-end repository
+/// materialization path (SQL execution, driver reads, repository, async machinery and collection
+/// allocations on top of the factory itself) using the process-wide
+/// <c>GC.GetTotalAllocatedBytes(precise: true)</c> counter; disabling parallelization only reduces,
+/// it does not eliminate, host-thread noise. The hard assertions stay on determinism (row counts,
+/// per-round stability) and a loose budget ("no clear allocation degradation from the static
+/// factory"); timing is only recorded, and the observed ratio must not be read as StaticFactory
+/// being intrinsically faster or leaner than the object initializer. If the stability assertion ever
+/// flakes, improve the measurement isolation instead of loosening the budget.
 /// </summary>
 public class MaterializationBenchmarkTests : IAsyncLifetime
 {

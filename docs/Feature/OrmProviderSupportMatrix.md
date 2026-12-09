@@ -211,6 +211,19 @@ P4a 起 PalORM 持久化走「消费者声明映射、编译期物化」：领�
   领域实体进入 UoW 并在提交后发布。
 - 系统字段权威：`ConcurrencyStamp` 持久化独占（仓储在条件写中轮换，领域方法不自轮换）；
   审计字段由仓储 stamping，语义与 §1 一致。`CrudExposure.None` 不影响物化。
+- **声明 Wire 契约（schemaVersion 1，冻结）**：
+
+  | MaterializationKind | Wire 契约 |
+  | --- | --- |
+  | ObjectInitializer | 必须省略 `factory` 键（缺省 = 对象初始化器物化） |
+  | StaticFactory | `factory` 必须为合法方法名 |
+  | Invalid（缺失/多重/形状不符工厂） | 不产出声明（`CCCREPO006`，`PalOrmMappingBytes` 为 null） |
+  | 显式 `factory: null` / 空字符串 `factory` | 非法协议（crest.4 `PALORM060` 拒绝） |
+
+  协议回归：`PalOrmExternalMappingPrecompileTests` 以精确 JSON 锁定两种合法形态（省略键 /
+  方法名）并以 `missing-factory` 负控锁定 Invalid 不产出声明；端到端另由
+  `MappingArtifactsTests` 与 `PersistenceCompositionTests` 锁定。Canonical Model 内部
+  `EntityMaterializationKind` 不变（内部 nullable 与外部缺省是两个表示层）。
 
 ### 7.4 包与 AOT 消费边界
 
@@ -229,9 +242,11 @@ P4a 起 PalORM 持久化走「消费者声明映射、编译期物化」：领�
   的 linux-x64 场景。
 
 验证入口：`tests/Persistence/CrestCreates.PalORM.Materialization.Tests`（真实 `Asset` 聚合
-声明→生成→PG 运行时全链、R4-02 同形状多轮物化基准、R4-03 组织范围正负对照；已并入
-solution 与 CI）；`tests/Tooling/CrestCreates.JsonContracts.Build.PackageTests` 的
+声明→生成→PG 运行时全链、R4-02 同 CLR 基类链/同列形状的端到端 Repository 物化分配预算
+对照——含 SQL 查询、驱动读取与集合分配，未观察到 StaticFactory 的明显分配劣化，不据此
+宣称 StaticFactory 更快或更省内存、R4-03 组织范围正负对照；已并入 solution 与 CI）；
+`tests/Tooling/CrestCreates.JsonContracts.Build.PackageTests` 的
 `Composition/PersistenceCompositionTests`（隔离 feed 包身份与 feed 消费、外部映射声明
-产物、真实基类实体 AOT 消费者）；`PalOrmExternalMappingPrecompileTests`（`CCCREPO006`
-负控 7/7）；`PalOrmGeneratedCrudNativePipelineTests`（`Category=NativeAotGate` 2/2，
-真实 PostgreSQL 原生门禁，含错误期望负控）。
+产物、真实基类实体 AOT 消费者）；`PalOrmExternalMappingPrecompileTests`（声明 wire
+协议正/负控与 `CCCREPO006` 负控）；`PalOrmGeneratedCrudNativePipelineTests`
+（`Category=NativeAotGate` 2/2，真实 PostgreSQL 原生门禁，含错误期望负控）。
