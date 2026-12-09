@@ -7,6 +7,7 @@ using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Shared.Permissions;
 using CrestCreates.Sample.AssetManagement.Catalog.Feature.Entries.Permissions;
+using CrestCreates.Runtime.Persistence.PostgreSql;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -206,7 +207,7 @@ public static class AssetPalormGoldenScenario
             return 33;
         }
 
-        if (await CountOutboxAsync(scope, app, rolledBack.MessageId) != 0)
+        if (await CountOutboxAsync(scope, rolledBack.MessageId) != 0)
         {
             return 34;
         }
@@ -291,12 +292,13 @@ public static class AssetPalormGoldenScenario
         return Convert.ToInt64(await command.ExecuteScalarAsync());
     }
 
-    private static async Task<long> CountOutboxAsync(IServiceScope scope, WebApplication app, string messageId)
+    private static async Task<long> CountOutboxAsync(IServiceScope scope, string messageId)
     {
-        var schema = app.Configuration["AssetManagement:RuntimeSchema"] ?? "crest_runtime";
+        // 以 Runtime 持久化选项为准（配置/环境变量回退已在其注册时收敛）。
+        var options = scope.ServiceProvider.GetRequiredService<PostgreSqlRuntimePersistenceOptions>();
         var dataSource = scope.ServiceProvider.GetRequiredService<NpgsqlDataSource>();
         await using var command = dataSource.CreateCommand(
-            $"select count(*) from \"{schema}\".runtime_outbox_messages where message_id = @id");
+            $"select count(*) from \"{options.Schema}\".runtime_outbox_messages where message_id = @id");
         command.Parameters.AddWithValue("id", messageId);
         return Convert.ToInt64(await command.ExecuteScalarAsync());
     }

@@ -18,7 +18,10 @@ if (goldenScenario)
     builder.WebHost.UseUrls("http://127.0.0.1:0");
 
 // P5 D3/D4: palorm 模式同时接受命令行 profile 与宿主配置（测试宿主经配置开启）。
-var palormProfile = args.Contains("--golden-scenario-profile=palorm", StringComparer.Ordinal)
+var palormArgProfile = args.Contains("--golden-scenario-profile=palorm", StringComparer.Ordinal);
+if (palormArgProfile && !goldenScenario)
+    throw new InvalidOperationException("The palorm profile is only valid with --golden-scenario.");
+var palormProfile = palormArgProfile
     || string.Equals(builder.Configuration["AssetManagement:GoldenScenarioProfile"], "palorm", StringComparison.OrdinalIgnoreCase);
 
 // The host module owns composition; this entry point keeps arguments, activation and the pipeline.

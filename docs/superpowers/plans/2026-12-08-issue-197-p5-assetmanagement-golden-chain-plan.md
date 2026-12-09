@@ -305,3 +305,15 @@ P5 在 P4a 收敛后的编译期持久化模型上完成 AssetManagement 金链�
   宿主执行 `--golden-scenario --golden-scenario-profile=palorm`，断言退出码 0 + sentinel。
   PalOrmHost 18/18；回归 E2E 148/148（2 跳）、AssetManagement 31/31、Boundary
   333/333、整解构建 0 错误。证据：`logs/issue-197-p5/s6/README.md`。
+- **S7（2026-12-09）完成**：Native/Trim——`run-nativeaot-golden-scenario.sh` 增加
+  `palorm` profile（业务 DDL 经临时 psql 容器在宿主启动前显式应用，PORM-I08；
+  `conn_uri` 从 Npgsql 串提取 URI）与产物复合信号断言（ELF、无入口 runtimeconfig/
+  托管入口 DLL、无 CoreCLR 宿主库）；`all` 序列 = v1 → candidate → invalid-selector →
+  palorm → palorm-invalid-selector；`Program.cs` 增加 palorm 选择器守卫
+  （`--golden-scenario-profile=palorm` 未配 `--golden-scenario` 即拒绝，配置路径不受
+  影响）。首轮 native 在轨 3 outbox 计数处暴露场景读错 schema（配置默认而非宿主生效），
+  改读 `PostgreSqlRuntimePersistenceOptions.Schema` 后 JIT 复验 1/1。native 运行：
+  `palorm` 与 `all` 均 SCRIPT_EXIT=0，`all` 输出 4 条 sentinel（v1/candidate/palorm 轨
+  含既有 management sentinel）、两类 invalid-selector 负控通过、产物断言通过；
+  `AssetAotFixtureTests` 增 palorm sentinel 断言（预算 20 分钟）。回归：E2E 148/148
+  （2 跳）、整解构建 0 错误。证据：`logs/issue-197-p5/s7/README.md`。
