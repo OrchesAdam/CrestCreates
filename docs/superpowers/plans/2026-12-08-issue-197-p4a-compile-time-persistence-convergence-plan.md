@@ -444,6 +444,40 @@ internal interface ICrudProviderEmitter
     环境门控，与 S-A2/S-A3 同口径）；PackageTests `CrudPalOrmConsumerContractTests` 5/5。
 - **S-A5 CRUD provider emitter 收敛**：neutral 骨架 + EfCore/PalOrm emitter；一致性套件
   （同场景双 provider 相同 wire 结果/拒绝语义）；golden 不变。
+  - **S-A5 完成（2026-12-09）**：neutral 骨架与 provider emitter 落地。`CrudQueryPlan`
+    （neutral）：算子家族矩阵（String→Equality/StringMatch/In；Bool→Equality；
+    Guid/Enum→Equality/In；Int32/Int64/Decimal/Double/DateTime→Equality/Comparison/In；
+    其余 kind fail-closed 抛错）、filter/sort case 收集（声明序、去重、Unsupported 过滤）、
+    稳定默认排序（`CreationTime` desc + `Id` desc；无 `CreationTime` 仅 `Id` desc）、
+    `FilterValueReader` 标量/同型数组 reader 单源、拒绝 case 框架与消息单源
+    （`Crest.Crud.InvalidFilterField`/`UnsupportedFilterOperator`/`InvalidSortField`）。
+    Typed adapter 拆为 `EfCoreTypedQueryAdapterEmitter`（静态 switch → `IQueryable` 表达式；
+    decimal 经 `Equals`/`CompareTo` 规避 AOT 操作符解析；nullable null 分支）与
+    `PalOrmTypedQueryAdapterEmitter`（值优先 seam `WhereValue/WhereValues/WhereNull`、
+    nullable 非 string selector 显式 cast、`#pragma warning disable/restore CS8629`）；
+    `CrudTypedQueryAdapterEmitter` 仅保留 provider 调度。Service implementation 拆为
+    neutral 骨架 + `CrudServiceQueryPath` 抽象：`EfCoreServiceQueryPath`
+    （`Repository.GetQueryable()` + `ApplyDataPermissionFilterAsync` + `.Execute(query, input)`）、
+    `PalOrmServiceQueryPath`（`CreateTypedQuery()` fail-closed seam（`IPalOrmQuerySource<T>`）+
+    `.ExecuteAsync(query, input, cancellationToken)` + 读方法 `[UnitOfWorkMo]`）；写路径、审计
+    stamp、数据所有权、权限与扩展钩子全部单源，`ConfigureListQueryAsync` 按 provider 查询媒介
+    参数化（`IQueryable<T>` / `IPalOrmTypedQuery<T>`）。一致性套件
+    `CrudQueryProviderConsistencyTests` 4 例：同一场景双声明（EF 无 pin；PalOrm
+    `[PalORM.Table/Key/Column]` + `OrmProvider = "PalOrm"`；同一字段集含 Unsupported `byte[]`、
+    tenant 与 concurrency stamp）——(1) 两 provider 构建同一查询计划（Queryable/Filterable/
+    Sortable 顺序、Kind/IsNullable/EnumTypeDisplay、CreationTime/ConcurrencyStamp/TenantId
+    事实相等）；(2) adapter 同字段同算子矩阵顺序（逐字段提取 `case FilterOperator.X:` 序列
+    比较；Unsupported 双方无 case；reader/数组 reader 文本双方存在）；(3) 同码同文拒绝
+    （5 条精确消息、3 个码、`throw new QueryPlanException(`、无 `QueryExecutor` 回退）；
+    (4) 排序/分页/投影/写语义共享（默认排序、Skip/Take、`PagedResultDto`、`ToTarget`、
+    service 侧写/审计/所有权/`CrestPreconditionRequiredException`/`expectedStamp!`/扩展钩子；
+    EF `.Execute` vs PalORM `.ExecuteAsync`；PalORM service 无 `Repository.GetQueryable()`
+    与二次数据权限过滤）。字节保持：预/后捕获两 provider 全产物（52 文件：per-model
+    artifacts + bundle + assembly activation）`diff -r` 零差异；EF golden 基线未改动
+    （`CREST_UPDATE_CRUD_GOLDEN` 未触发）。验证（2026-12-09 串行）：一致性套件 4/4；
+    CodeGenerator 544/544（非 MSBuild 495 + MSBuild 49）；BuildTasks 162/162；Boundary
+    330/333（3 例既有 `CREST_RUNTIME_PG_CONNECTION` 环境门控，与 S-A2/S-A3/S-A4 同口径）；
+    PackageTests `CrudPalOrmConsumerContractTests` 5/5。
 - **S-A6 领域实体物化（按 Gate 裁定实施）**：`[EntityMaterializer]` 契约与校验；路线 B：
   fork crest.4 正式包 + Crest 声明发射 + RMC 适配；路线 A：预生成 record/mapper + RMC
   适配。真实基类实体夹具转绿：映射成功、Rehydrate 物化、DomainEvents 不入库且仍归属
@@ -526,7 +560,8 @@ internal interface ICrudProviderEmitter
 | Composition NuGet + 多程序集 + AOT | 独立消费成功 | S-A7 |
 
 测试落点：`EntityCompilationModelTests`（S-A1）、`PersistenceEmitterContractTests`
-（S-A3/S-A5）、`CrudExposureBoundaryTests`（S-A4）、
+（S-A3/S-A5）、`CrudQueryProviderConsistencyTests`（S-A5，双 provider 一致性）、
+`CrudExposureBoundaryTests`（S-A4）、
 `RepositoryMaterializationCompatibilityTests`（S-A0.1/S-A6）、
 `PersistenceCompositionTests`（S-A6/S-A7）。
 
