@@ -281,3 +281,16 @@ P5 在 P4a 收敛后的编译期持久化模型上完成 AssetManagement 金链�
   「无 lease/过期 lease」负控沿用 S3 用例复跑通过。PalOrmHost 套件 11/11（S2 4 +
   S3 4 + S4 3）；本步仅测试工程变更，无 src 回归面。证据：
   `logs/issue-197-p5/s4/README.md`。
+- **S5（2026-12-09）完成**：崩溃/恢复与效果恰好一次。S5a：最小契约
+  `AssetRecordChangedEvent`（`asset.record-changed/v1`）+ 同请求记录器
+  （`AssetRecordChangeRecorder`：业务行与 Outbox 同一受管窗口）+ 消费回执 CAS
+  （`asset_record_change_effects`，重复投递 Duplicate、异内容 Conflict）+
+  `AssetRecordChangedOutboxHandler` + palorm 模式探针端点（`/api/p5/health`、
+  `/api/p5/asset-record-change`）+ env 门控崩溃 seam（`X-P5-Crash-Seam`，
+  未启用时发 seam 头确定性失败）+ 派发暂停 knob（`ASSET_MANAGEMENT_P5_OUTBOX_PAUSED`）。
+  S5b：`PalOrmBusinessCrashRecoveryTests` spawn 真实宿主（`dotnet <Host.dll>`）——
+  A 类（提交确认前 kill）：业务/outbox 双零残留；B 类（提交确认后 kill，outbox
+  status=0 未投递）：重启后投递一次（status=2）、效果 1；模拟丢失确认重置后再次投递
+  （attempt≥2）效果仍 1。JIT 链：同请求提交、重复投递单效果、并发租户隔离、stale-stamp
+  拒绝。PalOrmHost 套件 17/17；S5a 回归 E2E 148/148（2 跳）、AssetManagement 31/31。
+  证据：`logs/issue-197-p5/s5/README.md`。
