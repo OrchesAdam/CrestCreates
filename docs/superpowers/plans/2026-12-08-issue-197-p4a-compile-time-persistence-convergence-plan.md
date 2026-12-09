@@ -533,8 +533,39 @@ internal interface ICrudProviderEmitter
 - **S-A8 文档与偏差**：`OrmProviderSupportMatrix.md` 增补编译期模型/暴露边界/物化契约；
   路线 B 落地时同步路线设计 §3.5/§5 的映射发现机制；计划偏差记录；Issue #197 roadmap
   建议（P4a 插入，由维护者同步 Issue）。
+  - **S-A8 完成（2026-12-09）**：`OrmProviderSupportMatrix.md` 新增 §7（映射发现/暴露边界/
+    物化契约/包与 AOT 消费边界，含 `PrivateAssets="all"` 运行时包在 .NET 11 下被
+    publish/ILC 剔除的消费者打包注意事项）；路线设计 §3.5 映射与编译顺序两条落地修订、
+    §3.5 验收入口同步、§5 I07 落点补外部映射声明管线与原生复合信号证据。
+  - **计划偏差记录（S-A4–S-A7）**：
+    - 映射发现：原 §3.5 预设「Crest SG 生成 `[Table]/[Key]` 声明」，路线 B 冻结后落地为
+      外部映射声明 JSON（`@(CrestPalOrmMapping)` → `CCCREPO006` → crest.4 SG）；已同步
+      §3.5。
+    - 诊断登记：`CCCREPO006` 是 BuildTasks 前置诊断（先于 `CoreCompile`），无 analyzer
+      descriptor，按实际形态不登记 `AnalyzerReleases.Unshipped.md`（D-A8「编号在实施时
+      登记」仅适用于 analyzer 诊断）。
+    - 测试落点：§6 原列 `PersistenceCompositionTests`（S-A6/S-A7）；实际 S-A6 证据落在
+      `tests/Issue197/P4aMaterialization`（8/8）与 `PalOrmExternalMappingPrecompileTests`
+      （7/7 负控），S-A7 落在 PackageTests `Composition/PersistenceCompositionTests`。
+    - AOT 属性注入口径：全局 `-p:PublishAot=true` 会流入 netstandard2.0 分析器工程
+      （NETSDK1207），测试 API 改为消费者工程自身 `PublishAot=true`（`PublishAotAsync`）。
+    - 测试基建缺陷（S-A7，已修复）：PackageTests 对 spec 包引用硬编码
+      `PrivateAssets="all"`；.NET 11 `ResolvePackageAssets` 对其输出
+      `CopyToPublishDirectory=false`，publish/ILC 输入丢 `PalORM.Core` → 原生
+      `FileNotFoundException`。新增 `ConsumerSpec.RuntimePackageReferences` 通道，
+      运行时 PalORM 包迁入；Build/SourceGen 包保持私有。
+  - **Issue #197 roadmap 建议（由维护者同步 Issue）**：在 roadmap 登记 P4a 子项（P4 与 P5
+    之间），状态「实施中（PR #209）」；P5 唯一启动门禁为完整 G4a，含 §5.2 结转义务
+    （R5-01/R5-02/R4-02/R4-03/R4-05、P0–P4 重跑、环境门控 Boundary 用例）与 S-A9 独立
+    审查。
 - **S-A9 证据收口与独立审查**：`logs/issue-197-p4a/g4a/README.md` + JSON；G4a 对照表；
   PR 窄提交、`Refs #197`、不自动合并；审查轮次循环。
+  - **S-A9 证据收口（2026-12-09）**：`logs/issue-197-p4a/g4a/README.md` +
+    `G4aEvidenceLedger.json`（gitignored）落盘：计划 §6 全部 23 项对照（22 PASS / 1 DEFERRED
+    至 P5/G5）与 §5.2 结转义务状态（R5-01/R5-02/R4-02/R4-03/R4-05 OPEN、P0–P4 重跑
+    PARTIAL、环境门控 3 例 BLOCKED）；阶段证据索引 S-A0–S-A9。收口裁定：
+    G4a-0 `PASS/ROUTE_B_FROZEN`、完整 G4a `PENDING_INDEPENDENT_REVIEW`、P5 `BLOCKED`；
+    不自我认证。审查轮次循环待独立审查启动。
 
 ### 5.1 S-A0.1 执行约束（R2-01–R2-04）
 

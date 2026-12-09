@@ -169,3 +169,68 @@ query adapter；实体须携带 PalORM `[Table]`/`[Key]` 授权映射，且 `[En
 `tests/Framework/Api/CrestCreates.GeneratedCrud.PalOrmFixture.Tests`
 （NativeAOT publish/link/run 门禁）、`tests/Tooling/CrestCreates.JsonContracts.Build.PackageTests/Crud`
 （独立 MSBuild 消费者）。
+
+## 7. PalORM 编译期持久化模型与物化契约（Issue #197 P4a，2026-12-09）
+
+P4a 起 PalORM 持久化走「消费者声明映射、编译期物化」：领域实体源码不新增 ORM 注解，
+映射经消费者 MSBuild 项声明，由 Crest 预编译步骤物化为 schemaVersion-1 声明 JSON
+（AdditionalFile），crest.4 `PalORM.SourceGen` 在同一 `CoreCompile` 轮消费。本节是
+§6 的补充，不改变 §6 的运行时边界。
+
+### 7.1 映射发现（外部映射声明管线）
+
+- **声明入口**：消费者工程 `<ItemGroup><CrestPalOrmMapping Include="类型全名" Table="表名" /></ItemGroup>`。
+  无声明项时确定性输出空文档 `{"schemaVersion":1,"entities":[]}`，crest.4 解析器接受空集；
+  这是显式空映射，不是静默跳过。
+- **管线**：CRUD 预编译 → metadata-symbol 解析真实实体（仅引用程序集可见面，内部 setter
+  不可达）→ `CCCREPO006` fail-closed 校验（未知/重复/非法 JSON、工厂参数与列的 CLR
+  类型/可空性双射、`ISoftDelete` 拒绝、未知类型）→ 声明 JSON → crest.4 SG 生成
+  RowFactory/迁移。任何非法声明只报 `CCCREPO006` 且不产出声明字节（`PalOrmMappingBytes`
+  为 null）。
+- **编译顺序**：声明文件在 `CoreCompile` 之前由 BuildTasks 生成，属于普通编译输入；
+  不存在「Crest SG 同轮生成 `[Table]` 再指望 PalORM SG 发现」的依赖。`CCCREPO006`
+  是 build-task-only 诊断（先于 `CoreCompile`），无 analyzer descriptor，故意不登记
+  `AnalyzerReleases.Unshipped.md`。
+
+### 7.2 暴露边界（CrudExposure）
+
+- `[Entity(CrudExposure = ...)]` 仅 `None = 0`（默认）/ `Full = 1`；`Full` 只表达语义
+  资格，实际生成还需 `[GenerateCrudService(typeof(T))]`（双重显式授权）。
+- `None` 只关闭自动 CRUD 查询/写入、自动 CRUD Capability 与 HTTP/MCP 端点；持久化、
+  领域实体物化、Repository（独立裁定）、显式 Capability 与显式业务查询不受影响；带
+  `None` 实体的生成产物不含 CRUD 注册项（`Entries: []`）。
+- fail-closed（CCCRUD010/011/012）：非法枚举值、`None + [GenerateCrudService]`、
+  `Full` 形状不满足、聚合根生成通用写入口均编译期拒绝。
+
+### 7.3 物化契约（StaticFactory）
+
+- 生成的 RowFactory 以 `Rehydrate` 静态工厂物化：命名参数↔列的绑定在编译期固定（双射
+  校验见 7.1），`DbDataReader` 逐列读取；不要求公共构造、不打开私有 setter，`[Entity]`
+  领域封装保持。
+- `DomainEvents` 不进入映射列；`Rehydrate` 不产生也不重放历史领域事件；新事件仍由真实
+  领域实体进入 UoW 并在提交后发布。
+- 系统字段权威：`ConcurrencyStamp` 持久化独占（仓储在条件写中轮换，领域方法不自轮换）；
+  审计字段由仓储 stamping，语义与 §1 一致。`CrudExposure.None` 不影响物化。
+
+### 7.4 包与 AOT 消费边界
+
+- **冻结包身份**：`CrestCreates.PalORM.Core/PostgreSql/SourceGen @ 7.1.0-crest.4`
+  （fork `OrchesAdam/PalORM` @ `9b34c4bb`），本地 feed `third_party/palorm-feed` 附
+  SHA256 清单；RMC（`new()` 约束放宽）自 crest.4 起为生产形状，Crest 侧无版本覆盖
+  开关、无 `#if` 分支。
+- **消费者打包**：PalORM Core/PostgreSql 是运行时包，必须以公开引用（不带
+  `PrivateAssets="all"`）消费；.NET 11 `ResolvePackageAssets` 会把带
+  `PrivateAssets="all"` 的库标为 `CopyToPublishDirectory=false`，publish/ILC 输入随之
+  缺失 `PalORM.Core`，原生运行期抛 `FileNotFoundException`。SourceGen 与
+  JsonContracts.Build 是构建时包，保持 `PrivateAssets="all"`。
+- **原生证据**：PalORM 侧真实 AOT 门禁沿用 P4 复合信号——ELF 可执行、无入口
+  `runtimeconfig.json`、无入口托管 DLL、无 `libcoreclr`/`libhostfxr`/`libhostpolicy`；
+  原生二进制真实执行业务断言（PG CRUD 矩阵）后才计通过。NativeAOT 声明仅覆盖实际执行
+  的 linux-x64 场景。
+
+验证入口：`tests/Issue197/P4aMaterialization`（真实 `Asset` 聚合全链，PG 运行时 8/8，
+不在 CI）；`tests/Tooling/CrestCreates.JsonContracts.Build.PackageTests` 的
+`Composition/PersistenceCompositionTests`（隔离 feed 包身份与 feed 消费、外部映射声明
+产物、真实基类实体 AOT 消费者）；`PalOrmExternalMappingPrecompileTests`（`CCCREPO006`
+负控 7/7）；`PalOrmGeneratedCrudNativePipelineTests`（`Category=NativeAotGate` 2/2，
+真实 PostgreSQL 原生门禁，含错误期望负控）。
