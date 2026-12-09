@@ -42,7 +42,7 @@ public class CrudArtifactOwnershipSkipTests
 
         namespace Shop.Catalog
         {
-            [Entity]
+            [Entity(CrudExposure = CrudExposure.Full)]
             public class Product
             {
                 public Guid Id { get; set; }
@@ -73,6 +73,7 @@ public class CrudArtifactOwnershipSkipTests
 
         namespace Shop.Catalog
         {
+            [Entity(CrudExposure = CrudExposure.Full)]
             public class Product
             {
                 public Guid Id { get; set; }

@@ -11,7 +11,7 @@ namespace CrestCreates.GeneratedCrud.PalOrmFixture.Domain;
 /// shared JSON roots close together; persistence is exercised through <see cref="PalItem"/>.
 /// </summary>
 [Table("pal_generated_tag")]
-[Entity(OrmProvider = "PalOrm", GenerateAuditing = false, GeneratePermissions = false)]
+[Entity(OrmProvider = "PalOrm", GenerateAuditing = false, GeneratePermissions = false, CrudExposure = CrudExposure.Full)]
 public class PalTag : Entity<Guid>
 {
     [Column("name")]

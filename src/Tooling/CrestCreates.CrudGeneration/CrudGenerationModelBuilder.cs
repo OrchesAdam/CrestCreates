@@ -25,6 +25,15 @@ public static class CrudDiagnosticIds
     /// <summary>#197 P4: the configured CRUD query provider is unknown or the entity does not satisfy its contract.</summary>
     public const string QueryProviderUnsupported = "CCCRUD009";
 
+    /// <summary>#197 P4a S-A4: the entity does not grant automatic CRUD exposure via [Entity(CrudExposure = Full)].</summary>
+    public const string CrudExposureNotGranted = "CCCRUD010";
+
+    /// <summary>#197 P4a S-A4: the authored CrudExposure value is not a declared CrudExposure enum member.</summary>
+    public const string CrudExposureUnsupported = "CCCRUD011";
+
+    /// <summary>#197 P4a S-A4: aggregate roots never receive the generic CRUD write surface.</summary>
+    public const string AggregateCrudUnsupported = "CCCRUD012";
+
     /// <summary>Non-error marker used for informational records only.</summary>
     public const string Info = "CCCRUD000";
 }
@@ -171,6 +180,42 @@ public static class CrudGenerationModelBuilder
         // S-A1: one reader interprets the entity; this builder only applies the CRUD surface rules on
         // top of the compilation model, so attribute semantics cannot drift from the validator.
         var entity = EntityModelReader.Read(entityType);
+
+        // #197 P4a S-A4 (D-A3): dual explicit authorization. The authored [Entity] must grant Full
+        // exposure and the service must declare [GenerateCrudService]; either half missing means no
+        // generated surface. Persistence, materialization and explicit capabilities stay available.
+        if (!entity.CrestEntity.CrudExposureIsValid)
+        {
+            diagnostics.Add(new CrudGenerationDiagnostic(
+                CrudDiagnosticIds.CrudExposureUnsupported,
+                $"Entity '{entity.EntityDisplay}' declares CrudExposure "
+                + $"'{entity.CrestEntity.CrudExposureInvalidDetail}'; only the declared "
+                + "CrudExposure members None and Full are supported.",
+                location));
+            return null;
+        }
+
+        if (entity.CrestEntity.CrudExposure != CrudExposureModel.Full)
+        {
+            diagnostics.Add(new CrudGenerationDiagnostic(
+                CrudDiagnosticIds.CrudExposureNotGranted,
+                $"Entity '{entity.EntityDisplay}' does not grant automatic CRUD exposure; "
+                + $"'{serviceClass.Name}' declares [GenerateCrudService] but the entity must also "
+                + "declare [Entity(CrudExposure = CrudExposure.Full)].",
+                location));
+            return null;
+        }
+
+        if (entity.IsAggregateRoot)
+        {
+            diagnostics.Add(new CrudGenerationDiagnostic(
+                CrudDiagnosticIds.AggregateCrudUnsupported,
+                $"Entity '{entity.EntityDisplay}' is an aggregate root; generic CRUD write surfaces "
+                + "are not generated for aggregates. Expose the required operations as explicit "
+                + "domain capabilities instead.",
+                location));
+            return null;
+        }
 
         if (string.IsNullOrEmpty(entity.Identity.ResolvedIdTypeDisplay))
         {

@@ -104,4 +104,37 @@ internal static class CrudServiceDiagnostics
         category: Category,
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
+
+    /// <summary>
+    /// CCCRUD010: The entity does not grant automatic CRUD exposure via [Entity(CrudExposure = Full)].
+    /// </summary>
+    public static readonly DiagnosticDescriptor CrudExposureNotGranted = new(
+        id: CrudServiceDiagnosticCodes.CrudExposureNotGrantedValue,
+        title: "CRUD exposure not granted",
+        messageFormat: "CRUD exposure is not granted: {0}",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    /// <summary>
+    /// CCCRUD011: The authored CrudExposure value is not a declared CrudExposure enum member.
+    /// </summary>
+    public static readonly DiagnosticDescriptor CrudExposureUnsupported = new(
+        id: CrudServiceDiagnosticCodes.CrudExposureUnsupportedValue,
+        title: "CRUD exposure unsupported",
+        messageFormat: "CRUD exposure value is unsupported: {0}",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    /// <summary>
+    /// CCCRUD012: Aggregate roots never receive the generic CRUD write surface.
+    /// </summary>
+    public static readonly DiagnosticDescriptor AggregateCrudUnsupported = new(
+        id: CrudServiceDiagnosticCodes.AggregateCrudUnsupportedValue,
+        title: "CRUD aggregate write surface unsupported",
+        messageFormat: "Generic CRUD write surfaces are unsupported for aggregates: {0}",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
 }

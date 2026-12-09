@@ -28,6 +28,7 @@ public class CrudServiceRealDeclarationBaselineTests
 
         namespace Shop.Domain.Entities
         {
+            [Entity(CrudExposure = CrudExposure.Full)]
             public class Product
             {
                 public Guid Id { get; set; }
@@ -57,6 +58,7 @@ public class CrudServiceRealDeclarationBaselineTests
 
         namespace Shop.Domain.Entities
         {
+            [Entity(CrudExposure = CrudExposure.Full)]
             public class Product : IHasConcurrencyStamp
             {
                 public Guid Id { get; set; }
@@ -657,6 +659,7 @@ public class CrudServiceRealDeclarationBaselineTests
 
             namespace Shop.Domain.Entities
             {
+                [Entity(CrudExposure = CrudExposure.Full)]
                 public class Product
                 {
                     public Guid Id { get; protected set; }
@@ -699,6 +702,7 @@ public class CrudServiceRealDeclarationBaselineTests
 
             namespace Shop.Domain.Entities
             {
+                [Entity(CrudExposure = CrudExposure.Full)]
                 public class Product
                 {
                     public Guid Id { get; protected set; }
@@ -738,6 +742,7 @@ public class CrudServiceRealDeclarationBaselineTests
 
             namespace Shop.Domain.Entities
             {
+                [Entity(CrudExposure = CrudExposure.Full)]
                 public class Product
                 {
                     public Guid Id { get; set; }
@@ -777,6 +782,7 @@ public class CrudServiceRealDeclarationBaselineTests
 
             namespace Shop.Domain.Entities
             {
+                [Entity(CrudExposure = CrudExposure.Full)]
                 public class Product
                 {
                     public Guid Id { get; set; }
@@ -818,6 +824,7 @@ public class CrudServiceRealDeclarationBaselineTests
 
             namespace Shop.Domain.Entities
             {
+                [Entity(CrudExposure = CrudExposure.Full)]
                 public class Product
                 {
                     public Product(string name) { Name = name; }
@@ -861,6 +868,7 @@ public class CrudServiceRealDeclarationBaselineTests
 
             namespace Shop.Domain.Entities
             {
+                [Entity(CrudExposure = CrudExposure.Full)]
                 public class Product
                 {
                     protected Product() { }

@@ -24,12 +24,23 @@ public static class EntityModelReader
 
     private const string CrestEntityAttributeNamespace = "CrestCreates.Domain.Shared.Attributes";
 
+    private const string CrudExposureEnumFullName = "CrestCreates.Domain.Shared.Attributes.CrudExposure";
+
+    private const string DomainEntityNamespace = "CrestCreates.Domain.Entities";
+
+    private const string AggregateRootInterfaceFullName = "CrestCreates.Domain.Entities.IAggregateRoot";
+
     private const string PalOrmNamespace = "PalORM";
 
     private static readonly IReadOnlyList<string> FrameworkIdBaseNames =
     [
         "Entity", "AggregateRoot", "AuditedEntity", "AuditedAggregateRoot",
         "FullyAuditedEntity", "FullyAuditedAggregateRoot",
+    ];
+
+    private static readonly IReadOnlyList<string> AggregateBaseNames =
+    [
+        "AggregateRoot", "AuditedAggregateRoot", "FullyAuditedAggregateRoot",
     ];
 
     public static EntityCompilationModel Read(INamedTypeSymbol entityType)
@@ -48,6 +59,7 @@ public static class EntityModelReader
             Fields = fields,
             ImplementsMustHaveTenant = ImplementsInterface(entityType, PalOrmTenantInterfaceFullName),
             ImplementsConcurrencyStamp = ImplementsInterface(entityType, ConcurrencyStampInterfaceFullName),
+            IsAggregateRoot = IsAggregateRoot(entityType),
         };
     }
 
@@ -141,6 +153,9 @@ public static class EntityModelReader
                 GenerateRepository = true,
                 GeneratePermissions = true,
                 TableName = null,
+                CrudExposure = CrudExposureModel.None,
+                CrudExposureIsValid = true,
+                CrudExposureInvalidDetail = null,
             };
         }
 
@@ -148,6 +163,8 @@ public static class EntityModelReader
             .FirstOrDefault(argument => argument.Key == "OrmProvider").Value.Value as string;
         var tableName = attribute.NamedArguments
             .FirstOrDefault(argument => argument.Key == "TableName").Value.Value as string;
+        var (crudExposure, crudExposureIsValid, crudExposureInvalidDetail) =
+            ReadCrudExposure(attribute);
         return new EntityCrestAttributeModel
         {
             HasAttribute = true,
@@ -157,7 +174,61 @@ public static class EntityModelReader
             GenerateRepository = ReadBool(attribute, "GenerateRepository", true),
             GeneratePermissions = ReadBool(attribute, "GeneratePermissions", true),
             TableName = string.IsNullOrEmpty(tableName) ? null : tableName,
+            CrudExposure = crudExposure,
+            CrudExposureIsValid = crudExposureIsValid,
+            CrudExposureInvalidDetail = crudExposureInvalidDetail,
         };
+    }
+
+    /// <summary>
+    /// #197 P4a S-A4: only the framework <c>CrudExposure</c> enum's declared members carry meaning.
+    /// A missing argument is the safe default <c>None</c>; anything else unresolvable is recorded as
+    /// invalid so the CRUD builder fails closed instead of guessing an exposure.
+    /// </summary>
+    private static (CrudExposureModel Exposure, bool IsValid, string? InvalidDetail) ReadCrudExposure(
+        AttributeData attribute)
+    {
+        var argument = attribute.NamedArguments
+            .FirstOrDefault(entry => entry.Key == "CrudExposure");
+        if (argument.Key is null)
+        {
+            return (CrudExposureModel.None, true, null);
+        }
+
+        var constant = argument.Value;
+        if (constant.Kind != TypedConstantKind.Enum
+            || constant.Type?.ToDisplayString() != CrudExposureEnumFullName
+            || constant.Value is not int value
+            || (value != (int)CrudExposureModel.None && value != (int)CrudExposureModel.Full))
+        {
+            return (CrudExposureModel.None, false, constant.Value?.ToString() ?? "unresolved");
+        }
+
+        return ((CrudExposureModel)value, true, null);
+    }
+
+    /// <summary>
+    /// #197 P4a S-A4: the framework aggregate chain is the marker — either the <c>IAggregateRoot</c>
+    /// contract or an AggregateRoot base type from the Domain namespace. An aggregate never receives
+    /// the generic CRUD write surface, regardless of its authored exposure.
+    /// </summary>
+    private static bool IsAggregateRoot(INamedTypeSymbol entityType)
+    {
+        if (ImplementsInterface(entityType, AggregateRootInterfaceFullName))
+        {
+            return true;
+        }
+
+        for (var baseType = entityType.BaseType; baseType is not null; baseType = baseType.BaseType)
+        {
+            if (AggregateBaseNames.Contains(baseType.Name, StringComparer.Ordinal)
+                && baseType.ContainingNamespace?.ToDisplayString() == DomainEntityNamespace)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool ReadBool(AttributeData data, string name, bool defaultValue)

@@ -40,6 +40,12 @@ public sealed record EntityCompilationModel
     public required bool ImplementsMustHaveTenant { get; init; }
 
     public required bool ImplementsConcurrencyStamp { get; init; }
+
+    /// <summary>
+    /// #197 P4a S-A4: true when the framework aggregate chain marks this entity as an aggregate root
+    /// (<c>IAggregateRoot</c> or an AggregateRoot base type). Aggregates never get generic CRUD writes.
+    /// </summary>
+    public required bool IsAggregateRoot { get; init; }
 }
 
 /// <summary>
@@ -91,6 +97,32 @@ public sealed record EntityCrestAttributeModel
     public required bool GeneratePermissions { get; init; }
 
     public required string? TableName { get; init; }
+
+    /// <summary>
+    /// #197 P4a S-A4: authored CRUD exposure semantics (D-A3). <see cref="CrudExposureModel.None"/>
+    /// when the entity carries no attribute or no explicit <c>CrudExposure</c> argument.
+    /// </summary>
+    public required CrudExposureModel CrudExposure { get; init; }
+
+    /// <summary>
+    /// False when the <c>CrudExposure</c> argument is not the framework
+    /// <c>CrudExposure</c> enum or carries an undeclared member value; the CRUD builder must fail
+    /// closed instead of guessing a meaning.
+    /// </summary>
+    public required bool CrudExposureIsValid { get; init; }
+
+    /// <summary>Diagnostic detail of an invalid authored <c>CrudExposure</c> argument; null when valid.</summary>
+    public string? CrudExposureInvalidDetail { get; init; }
+}
+
+/// <summary>
+/// #197 P4a S-A4: the authored CRUD exposure values. The framework enum ships only these two members;
+/// the model mirrors them Roslyn-free so the precompile tool and the analyzer share one reading.
+/// </summary>
+public enum CrudExposureModel
+{
+    None = 0,
+    Full = 1,
 }
 
 /// <summary>Authored PalORM mapping facts carried by the base chain.</summary>

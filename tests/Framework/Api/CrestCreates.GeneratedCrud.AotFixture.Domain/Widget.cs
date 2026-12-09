@@ -1,4 +1,5 @@
 using System;
+using CrestCreates.Domain.Shared.Attributes;
 using CrestCreates.Domain.Shared.Entities;
 using CrestCreates.Domain.Shared.Entities.Auditing;
 
@@ -11,6 +12,7 @@ namespace CrestCreates.GeneratedCrud.AotFixture.Domain;
 /// public setters keep the frozen mapper closure satisfiable, and <c>CreationTime</c> backs the typed
 /// query adapter's default ordering.
 /// </summary>
+[Entity(CrudExposure = CrudExposure.Full, GenerateRepository = false, GeneratePermissions = false)]
 public class Widget : IEntity<Guid>, IHasConcurrencyStamp
 {
     public Widget()

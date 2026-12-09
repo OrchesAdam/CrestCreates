@@ -13,4 +13,7 @@ public static class CrudServiceDiagnosticCodes
     public const string FilterSortUnsupportedValue = "CCCRUD007";
     public const string LegacySerializationInconsistentValue = "CCCRUD008";
     public const string QueryProviderUnsupportedValue = "CCCRUD009";
+    public const string CrudExposureNotGrantedValue = "CCCRUD010";
+    public const string CrudExposureUnsupportedValue = "CCCRUD011";
+    public const string AggregateCrudUnsupportedValue = "CCCRUD012";
 }

@@ -124,7 +124,8 @@ public class CrudBuildLifecycleTests
         var palOrm = await p.Build("-p:CrestCreatesCrudQueryProvider=PalOrm");
         palOrm.ExitCode.Should().NotBe(0);
         palOrm.Output.Should().Contain("CCCRUD009");
-        palOrm.Output.Should().Contain("PalORM [Table]");
+        palOrm.Output.Should().Contain("OrmProvider",
+            "the declaration pins the entity-repository default EfCore; a PalOrm project must reject it instead of emitting a mismatched adapter");
 
         (await p.Build()).Success();
         p.Read("CrestCreates.Crud.inputs.json").Should().Contain("\"queryProvider\":\"EfCore\"");
@@ -256,8 +257,11 @@ public class CrudBuildLifecycleTests
         {
             var lib = Path.Combine(Directory, "lib");
             System.IO.Directory.CreateDirectory(lib);
+            // The [Entity] side of the declaration emits EF Core mapping artifacts even when the
+            // repository is disabled, so a binary-reference consumer needs the EF Core assemblies.
             var assemblies = System.IO.Directory.EnumerateFiles(AppContext.BaseDirectory, "*.dll")
                 .Where(path => Path.GetFileName(path).StartsWith("CrestCreates.", StringComparison.Ordinal)
+                    || Path.GetFileName(path).StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal)
                     || Path.GetFileName(path) is "FluentValidation.dll" or "Rougamo.dll").ToArray();
             foreach (var assembly in assemblies) System.IO.File.Copy(assembly, Path.Combine(lib, Path.GetFileName(assembly)), true);
             System.IO.File.Copy(typeof(CrudServiceSourceGenerator).Assembly.Location, Path.Combine(lib, "CrestCreates.CodeGenerator.dll"), true);

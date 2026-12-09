@@ -59,8 +59,14 @@ public class CrudQueryProviderModelTests
         }
         """;
 
-    /// <summary>A plain, fully valid PalORM mapping: [Table], one writable [Key], a tenant column.</summary>
-    private static string ValidEntity(string entityAttributes = "[PalORM.Table(\"products\")]", string extraMembers = "") => $$"""
+    /// <summary>
+    /// A plain, fully valid PalORM mapping: [Table], one writable [Key], a tenant column. The entity
+    /// grants explicit CRUD exposure (S-A4 dual authorization) and pins the PalORM provider so the
+    /// contract tests reach the provider rules instead of stopping at the exposure or mismatch gate.
+    /// </summary>
+    private static string ValidEntity(
+        string entityAttributes = "[CrestCreates.Domain.Shared.Attributes.Entity(OrmProvider = \"PalOrm\", CrudExposure = CrestCreates.Domain.Shared.Attributes.CrudExposure.Full)]\n        [PalORM.Table(\"products\")]",
+        string extraMembers = "") => $$"""
         using System;
         using CrestCreates.Domain.Shared.Entities.Auditing;
 
@@ -167,7 +173,10 @@ public class CrudQueryProviderModelTests
     [Fact]
     public void EfCore_is_the_default_provider_and_is_recorded_on_the_model()
     {
-        var result = Build(ValidEntity(), CrudQueryProviders.EfCore);
+        // No OrmProvider pin: the entity-repository default must be EfCore in an EF project.
+        var efEntity = ValidEntity(entityAttributes:
+            "[CrestCreates.Domain.Shared.Attributes.Entity(CrudExposure = CrestCreates.Domain.Shared.Attributes.CrudExposure.Full)]\n        [PalORM.Table(\"products\")]");
+        var result = Build(efEntity, CrudQueryProviders.EfCore);
 
         result.Diagnostics.Should().BeEmpty(
             string.Join(" | ", result.Diagnostics.Select(issue => issue.ToDisplayString())));
@@ -177,7 +186,7 @@ public class CrudQueryProviderModelTests
         var defaulted = CrudGenerationModelBuilder.Build(
             CSharpCompilation.Create(
                 "Shop.Application",
-                [CSharpSyntaxTree.ParseText(ValidEntity())],
+                [CSharpSyntaxTree.ParseText(efEntity)],
                 References,
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)),
             "Shop.Application");
@@ -212,7 +221,8 @@ public class CrudQueryProviderModelTests
     [Fact]
     public void PalOrm_requires_the_authored_table_annotation()
     {
-        var result = Build(ValidEntity(entityAttributes: "// no [Table]"), CrudQueryProviders.PalOrm);
+        var result = Build(ValidEntity(entityAttributes:
+            "[CrestCreates.Domain.Shared.Attributes.Entity(OrmProvider = \"PalOrm\", CrudExposure = CrestCreates.Domain.Shared.Attributes.CrudExposure.Full)]\n        // no [Table]"), CrudQueryProviders.PalOrm);
 
         AssertRejected(result, "no authored PalORM [Table] annotation");
     }
@@ -343,19 +353,19 @@ public class CrudQueryProviderModelTests
     public void Entity_OrmProvider_must_match_the_project_query_provider()
     {
         var efProjectWithPalOrmEntity = ValidEntity(entityAttributes:
-            "[CrestCreates.Domain.Shared.Attributes.Entity(OrmProvider = \"PalOrm\")]\n        [PalORM.Table(\"products\")]");
+            "[CrestCreates.Domain.Shared.Attributes.Entity(OrmProvider = \"PalOrm\", CrudExposure = CrestCreates.Domain.Shared.Attributes.CrudExposure.Full)]\n        [PalORM.Table(\"products\")]");
         AssertRejected(
             Build(efProjectWithPalOrmEntity, CrudQueryProviders.EfCore),
             "declares [Entity(OrmProvider = \"PalOrm\")] but the project CRUD query provider is 'EfCore'");
 
         var palOrmProjectWithEfEntity = ValidEntity(entityAttributes:
-            "[CrestCreates.Domain.Shared.Attributes.Entity(OrmProvider = \"EfCore\")]\n        [PalORM.Table(\"products\")]");
+            "[CrestCreates.Domain.Shared.Attributes.Entity(OrmProvider = \"EfCore\", CrudExposure = CrestCreates.Domain.Shared.Attributes.CrudExposure.Full)]\n        [PalORM.Table(\"products\")]");
         AssertRejected(
             Build(palOrmProjectWithEfEntity, CrudQueryProviders.PalOrm),
             "declares [Entity(OrmProvider = \"EfCore\")] but the project CRUD query provider is 'PalOrm'");
 
         var palOrmProjectWithDefaultedEntity = ValidEntity(entityAttributes:
-            "[CrestCreates.Domain.Shared.Attributes.Entity(GeneratePermissions = false)]\n        [PalORM.Table(\"products\")]");
+            "[CrestCreates.Domain.Shared.Attributes.Entity(GeneratePermissions = false, CrudExposure = CrestCreates.Domain.Shared.Attributes.CrudExposure.Full)]\n        [PalORM.Table(\"products\")]");
         AssertRejected(
             Build(palOrmProjectWithDefaultedEntity, CrudQueryProviders.PalOrm),
             "declares [Entity(OrmProvider = \"EfCore\")]",
@@ -366,7 +376,7 @@ public class CrudQueryProviderModelTests
     public void Matching_entity_and_project_providers_build_the_model()
     {
         var source = ValidEntity(entityAttributes:
-            "[CrestCreates.Domain.Shared.Attributes.Entity(OrmProvider = \"PalOrm\")]\n        [PalORM.Table(\"products\")]");
+            "[CrestCreates.Domain.Shared.Attributes.Entity(OrmProvider = \"PalOrm\", CrudExposure = CrestCreates.Domain.Shared.Attributes.CrudExposure.Full)]\n        [PalORM.Table(\"products\")]");
 
         var result = Build(source, CrudQueryProviders.PalOrm);
 
@@ -379,7 +389,7 @@ public class CrudQueryProviderModelTests
     public void PalOrm_rejects_table_name_drift_between_entity_and_mapping()
     {
         var source = ValidEntity(entityAttributes:
-            "[CrestCreates.Domain.Shared.Attributes.Entity(TableName = \"product_rows\", OrmProvider = \"PalOrm\")]\n        [PalORM.Table(\"products\")]");
+            "[CrestCreates.Domain.Shared.Attributes.Entity(TableName = \"product_rows\", OrmProvider = \"PalOrm\", CrudExposure = CrestCreates.Domain.Shared.Attributes.CrudExposure.Full)]\n        [PalORM.Table(\"products\")]");
 
         AssertRejected(
             Build(source, CrudQueryProviders.PalOrm),

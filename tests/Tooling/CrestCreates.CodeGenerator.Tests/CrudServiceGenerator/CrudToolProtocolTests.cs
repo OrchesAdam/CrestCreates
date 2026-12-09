@@ -81,8 +81,9 @@ public class CrudToolProtocolTests
             Assert.Contains("Unsupported CRUD query provider", unknown.Message);
             Assert.Contains("Dapper", unknown.Message);
 
-            // The EF declaration has no authored PalORM mapping: transporting PalOrm must reject it
-            // instead of silently emitting the EF adapter.
+            // The EF declaration pins the entity-repository default EfCore (its [Entity] grants CRUD
+            // exposure without naming a provider); transporting PalOrm must reject it instead of
+            // silently emitting the EF adapter.
             var palOrm = Assert.Throws<InvalidOperationException>(() =>
                 CrudPrecompileProducer.Invoke("prepare-crud", directory, new
                 {
@@ -90,7 +91,7 @@ public class CrudToolProtocolTests
                     LangVersion="latest", Nullable="enable", QueryProvider="PalOrm",
                 }));
             Assert.Contains("CCCRUD009", palOrm.Message);
-            Assert.Contains("PalORM [Table]", palOrm.Message);
+            Assert.Contains("OrmProvider", palOrm.Message);
         }
         finally { Directory.Delete(directory,true); }
     }

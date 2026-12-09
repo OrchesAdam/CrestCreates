@@ -39,6 +39,7 @@ public class CrudTypedQueryAdapterTests
                 Retired = 2,
             }
 
+            [Entity(CrudExposure = CrudExposure.Full)]
             public class Product
             {
                 public Guid Id { get; set; }
@@ -78,6 +79,7 @@ public class CrudTypedQueryAdapterTests
 
         namespace Shop.Domain.Entities
         {
+            [Entity(CrudExposure = CrudExposure.Full)]
             public class Ticket
             {
                 public Guid Id { get; set; }
@@ -102,6 +104,7 @@ public class CrudTypedQueryAdapterTests
 
         namespace Shop.Domain.Entities
         {
+            [Entity(CrudExposure = CrudExposure.Full)]
             public class Order
             {
                 public Guid Id { get; set; }

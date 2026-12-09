@@ -51,7 +51,7 @@ public sealed class CrudPalOrmConsumerContractTests(JsonContractBuildFixture fix
         }
 
         [Table("crud_consumer_widget")]
-        [Entity(OrmProvider = "PalOrm", GenerateAuditing = false, GeneratePermissions = false)]
+        [Entity(OrmProvider = "PalOrm", GenerateAuditing = false, GeneratePermissions = false, CrudExposure = CrudExposure.Full)]
         public class Widget : Entity<Guid>, IMustHaveTenant, IHasConcurrencyStamp
         {
             [Column("tenant_id")]
@@ -84,14 +84,15 @@ public sealed class CrudPalOrmConsumerContractTests(JsonContractBuildFixture fix
         s_widgetSources[0].Replace("[Table(\"crud_consumer_widget\")]\n", "", StringComparison.Ordinal),
     ];
 
-    // The provider switch flips only the project-level selection. The entity must not pin its own
-    // [Entity(OrmProvider=...)]: the dual-source consistency check rejects a global provider that
-    // contradicts the entity declaration, which is exercised by the model tests instead.
+    // The provider switch flips the project-level selection *and* the entity's explicit pin (the
+    // dual-source consistency check rejects a global provider that contradicts the entity
+    // declaration). The pin starts at EfCore and SetQueryProvider rewrites both the project file and
+    // Source0.cs so each direction stays internally consistent.
     private static readonly string[] s_switchSources =
     [
         s_widgetSources[0].Replace(
-            "[Entity(OrmProvider = \"PalOrm\", GenerateAuditing = false, GeneratePermissions = false)]\n",
-            "",
+            "[Entity(OrmProvider = \"PalOrm\", GenerateAuditing = false, GeneratePermissions = false, CrudExposure = CrudExposure.Full)]\n",
+            "[Entity(OrmProvider = \"EfCore\", GenerateAuditing = false, GeneratePermissions = false, CrudExposure = CrudExposure.Full)]\n",
             StringComparison.Ordinal),
         s_widgetSources[1],
     ];
@@ -277,5 +278,14 @@ public sealed class CrudPalOrmConsumerContractTests(JsonContractBuildFixture fix
             ? current.Replace("<CrestCreatesCrudQueryProvider>PalOrm</CrestCreatesCrudQueryProvider>", $"<CrestCreatesCrudQueryProvider>{provider}</CrestCreatesCrudQueryProvider>", StringComparison.Ordinal)
             : current.Replace("<CrestCreatesCrudQueryProvider>EfCore</CrestCreatesCrudQueryProvider>", $"<CrestCreatesCrudQueryProvider>{provider}</CrestCreatesCrudQueryProvider>", StringComparison.Ordinal);
         File.WriteAllText(project.ProjectFile, updated);
+
+        // The entity pin follows the project selection so the dual-source consistency check stays
+        // strict instead of being relaxed for defaulted providers.
+        var entityPath = Path.Combine(project.ProjectDirectory, "Source0.cs");
+        var entity = File.ReadAllText(entityPath);
+        var (from, to) = provider == "PalOrm"
+            ? ("OrmProvider = \"EfCore\"", "OrmProvider = \"PalOrm\"")
+            : ("OrmProvider = \"PalOrm\"", "OrmProvider = \"EfCore\"");
+        File.WriteAllText(entityPath, entity.Replace(from, to, StringComparison.Ordinal));
     }
 }

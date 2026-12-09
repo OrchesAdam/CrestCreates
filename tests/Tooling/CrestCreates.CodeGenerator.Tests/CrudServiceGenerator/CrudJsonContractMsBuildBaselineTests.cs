@@ -58,11 +58,16 @@ public class CrudJsonContractMsBuildBaselineTests
 
         namespace Shop.Domain.Entities
         {
+            [Entity(CrudExposure = CrudExposure.Full, GenerateRepository = false, GeneratePermissions = false)]
             public class Product
             {
                 public Guid Id { get; set; }
                 public string Name { get; set; } = string.Empty;
                 public decimal Price { get; set; }
+                public DateTime CreationTime { get; set; }
+                public Guid? CreatorId { get; set; }
+                public DateTime? LastModificationTime { get; set; }
+                public Guid? LastModifierId { get; set; }
             }
         }
 
@@ -274,7 +279,7 @@ public class CrudJsonContractMsBuildBaselineTests
 
         namespace Shop.Catalog
         {
-            [Entity]
+            [Entity(CrudExposure = CrudExposure.Full)]
             public class Product
             {
                 public Guid Id { get; set; }

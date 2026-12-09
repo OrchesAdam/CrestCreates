@@ -1,4 +1,5 @@
 using System;
+using CrestCreates.Domain.Shared.Attributes;
 using CrestCreates.Domain.Shared.Entities;
 
 namespace CrestCreates.GeneratedCrud.AotFixture.Domain;
@@ -9,6 +10,7 @@ namespace CrestCreates.GeneratedCrud.AotFixture.Domain;
 /// both activation orders, with per-feature requests and responses. Intentionally minimal — identity,
 /// name, price and the CreationTime backing the adapter's default ordering.
 /// </summary>
+[Entity(CrudExposure = CrudExposure.Full, GenerateRepository = false, GeneratePermissions = false)]
 public class Gadget : IEntity<Guid>
 {
     public Gadget()

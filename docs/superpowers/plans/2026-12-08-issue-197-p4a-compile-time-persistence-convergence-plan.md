@@ -415,6 +415,33 @@ internal interface ICrudProviderEmitter
   负控：未声明默认 None、`None + GenerateCrudService`、`Full` 形状不满足、`Full` 未声明
   服务不生成、非法枚举值、聚合写入口、`None` 下意外注册 CRUD Capability（架构测试）——
   全部 fail-closed；EF/PalORM 产物按 D-A7 口径核对。
+  - **S-A4 完成（2026-12-09）**：框架层新增 `CrudExposure`（`None = 0` / `Full = 1`，默认
+    `None`）与 `[Entity].CrudExposure`，`None` 只关闭自动 CRUD 表面，不阻止持久化、物化、
+    Repository 与显式 Capability/业务查询。Roslyn-free 模型扩展：`EntityCompilationModel.
+    IsAggregateRoot`、`EntityCrestAttributeModel.{CrudExposure, CrudExposureIsValid,
+    CrudExposureInvalidDetail}`、`CrudExposureModel`；`EntityModelReader` 仍是唯一读取权威
+    （`ReadCrudExposure` 校验枚举类型与 0/1 值并保留非法值明细；`IsAggregateRoot` 识别
+    `IAggregateRoot` 接口与 `CrestCreates.Domain.Entities` 下的 `AggregateRoot`/
+    `AuditedAggregateRoot`/`FullyAuditedAggregateRoot` 基链）。`CrudGenerationModelBuilder`
+    在实体读取之后、身份/形状/provider 校验之前设三门：非法暴露值 → 011（消息含实际值
+    与仅支持 None/Full 的声明），非 `Full` → 010（消息指引双重授权
+    `[Entity(CrudExposure = Full)]` + `[GenerateCrudService]`），聚合根 + `Full` → 012；
+    三者均 `return null`、不产生任何产物。诊断全链路登记：`CrudDiagnosticIds`、
+    `CrudServiceDiagnosticCodes`、`CrudServiceDiagnostics`（Error，CrudService 类目）、
+    `CrudServiceSourceGenerator.MapDescriptor`、`AnalyzerReleases.Unshipped.md`。provider 一致性
+    检查保持严格（不放松为 explicit-only）：既有「默认 OrmProvider=EfCore 与 PalOrm 项目矛盾
+    必须 CCCRUD009」单测不动，PalOrm 夹具显式 `OrmProvider = "PalOrm"`，EF 默认测试使用
+    无 pin 变体。夹具：4 个真实 fixture 显式 Full（AotFixture `Widget`/`Gadget`；PalOrmFixture
+    `PalItem`/`PalTag`）、14 个测试声明源补双重授权；MSBuild 探针实体补审计成员
+    （`GenerateAuditing` 保持默认，`GenerateRepository=false, GeneratePermissions=false`）；
+    外部二进制消费者探针的 `lib/` 增补 `Microsoft.EntityFrameworkCore*`（`[Entity]` 映射产物
+    的编译闭包）。新增 `CrudExposureBoundaryTests` 9 例：EF/PalOrm 双 provider 正控、未声明
+    默认 None、显式 None、非法枚举值 `(CrudExposure)7`、聚合根 `AggregateRoot<Guid>` + Full、
+    Full 形状不满足（私有无参构造 → 004）、Full 无服务声明零产物、None 不阻 Repository/映射
+    生成且产物名不含 Crud。验证（2026-12-09 串行）：受影响定向 92/92（含 9 新例）；
+    CodeGenerator 全量 540/540（非 MSBuild 491 + MSBuild 49；既有 golden 与 EF 字节基线零
+    差异）；BuildTasks 162/162；Boundary 330/333（3 例既有 `CREST_RUNTIME_PG_CONNECTION`
+    环境门控，与 S-A2/S-A3 同口径）；PackageTests `CrudPalOrmConsumerContractTests` 5/5。
 - **S-A5 CRUD provider emitter 收敛**：neutral 骨架 + EfCore/PalOrm emitter；一致性套件
   （同场景双 provider 相同 wire 结果/拒绝语义）；golden 不变。
 - **S-A6 领域实体物化（按 Gate 裁定实施）**：`[EntityMaterializer]` 契约与校验；路线 B：
@@ -499,7 +526,8 @@ internal interface ICrudProviderEmitter
 | Composition NuGet + 多程序集 + AOT | 独立消费成功 | S-A7 |
 
 测试落点：`EntityCompilationModelTests`（S-A1）、`PersistenceEmitterContractTests`
-（S-A3/S-A5）、`RepositoryMaterializationCompatibilityTests`（S-A0.1/S-A6）、
+（S-A3/S-A5）、`CrudExposureBoundaryTests`（S-A4）、
+`RepositoryMaterializationCompatibilityTests`（S-A0.1/S-A6）、
 `PersistenceCompositionTests`（S-A6/S-A7）。
 
 ### 6.1 G4a-0 硬门禁（路线裁定）
