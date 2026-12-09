@@ -11,11 +11,6 @@
     <PackageReference Include="CrestCreates.PalORM.Core" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(CrestCreatesPalOrmVersionOverride)' != ''">
-    <!-- 冻结包升级验证（#197 P4a）：仅在显式传入该属性时覆盖中央版本，默认保持生产中央锁定不变。 -->
-    <PackageReference Update="CrestCreates.PalORM.Core" VersionOverride="$(CrestCreatesPalOrmVersionOverride)" />
-  </ItemGroup>
-
   <ItemGroup>
     <InternalsVisibleTo Include="CrestCreates.IntegrationTests" />
     <InternalsVisibleTo Include="CrestCreates.OrmProviders.Tests" />
@@ -28,19 +23,5 @@
     <RootNamespace>CrestCreates.Data.PalORM</RootNamespace>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
-
-  <PropertyGroup Condition="'$(CrestCreatesPalOrmVersionOverride)' != ''">
-    <!-- RMC 形状（无 new() 约束）只对已放松约束的 PalORM 包成立，故与版本覆盖同门控。 -->
-    <DefineConstants>$(DefineConstants);PALORM_RMC</DefineConstants>
-    <!-- 覆盖版本必然与已跟踪 lock 文件不一致：把 lock 输出改到 obj/，不改动生产 lock 文件。 -->
-    <NuGetLockFilePath>$(MSBuildThisFileDirectory)obj/evidence.packages.lock.json</NuGetLockFilePath>
-  </PropertyGroup>
-
-  <!-- 覆盖属性只接受已放松 new() 约束的 spike 包；任意非空值不受支持（R4-04，crest.4 正式发布后随门控整体移除）。 -->
-  <Target Name="CrestPalOrmOverrideGuard" BeforeTargets="Restore;CollectPackageReferences;Build"
-          Condition="'$(CrestCreatesPalOrmVersionOverride)' != ''">
-    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(CrestCreatesPalOrmVersionOverride)', '^7\.1\.0-crest\.4-spike\.[0-9]+$'))"
-           Text="CrestCreatesPalOrmVersionOverride='$(CrestCreatesPalOrmVersionOverride)' 不受支持：该临时门控只允许已放松 new() 约束的 7.1.0-crest.4-spike.N 包。" />
-  </Target>
 
 </Project>

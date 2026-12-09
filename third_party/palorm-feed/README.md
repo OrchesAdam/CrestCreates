@@ -7,6 +7,35 @@
 
 | 包 | 版本 | SHA256 |
 | --- | --- | --- |
+| `CrestCreates.PalORM.Core` | 7.1.0-crest.4 | `2f17631d61f8f36acaeca5314378051a67a7670029c6eb87a3ab713f6498c982` |
+| `CrestCreates.PalORM.PostgreSql` | 7.1.0-crest.4 | `be00c6b0fc3b2a0f31a61681f0ad69f497902580587ad61db44e41a134a34e88` |
+| `CrestCreates.PalORM.SourceGen` | 7.1.0-crest.4 | `389b5dc076ce940903e832af6b291e392dc8811d88e1bce917881fd700416159` |
+
+crest.4 来源：fork `OrchesAdam/PalORM` 提交 `9b34c4bb40afa8b82d087d63891fff4efc4c07af`
+（`crest/p4a-formal`，基线 `02249f09` = P4a S-A0.1 收尾提交；F01–F06 依次为
+`903e48c3` / `5a936949` / `9b34c4bb`）。相对 crest.3 的正式化变更：
+
+- 外部映射协议严格化（`*.palorm-mapping.json`：整数 `schemaVersion=1`，重复 key/未知字段/
+  非法语法/重复列名 → PALORM060 fail-closed）与静态工厂参数精确绑定；
+- RMC 源码兼容面：`IDbProvider.BulkInsertAsync<T>` 移除 `new()` 约束（CP0021 有意变更，
+  已登记 `CompatibilitySuppressions.xml`；二进制消费方须整体重编译）；
+- 版本元数据链对齐：`Directory.Build.props Version` = 生成物 `GeneratedCode` 版本 = 包版本；
+- 增量生成/增量构建证据与 100/500/1000 规模基线（非运行时行为变更）。
+
+注意：包哈希随 nuspec `repository commit` 变化，重建须 checkout 上述提交后打包；
+`Directory.Build.props` 已载明 `7.1.0-crest.4`，打包命令不再需要 `-p:Version` 覆盖：
+
+```bash
+dotnet pack src/PalORM.Core -c Release -o <out>
+dotnet pack src/PalORM.PostgreSql -c Release -o <out>
+dotnet pack src/PalORM.SourceGen -c Release -o <out>
+sha256sum <out>/CrestCreates.PalORM.*.nupkg   # 必须与上表一致
+```
+
+### crest.3（P3 写守卫 seam，保留）
+
+| 包 | 版本 | SHA256 |
+| --- | --- | --- |
 | `CrestCreates.PalORM.Core` | 7.1.0-crest.3 | `12cd8afd95978d865c523c1133fb3e6a0f12396de31d22e707dec252c79776a7` |
 | `CrestCreates.PalORM.PostgreSql` | 7.1.0-crest.3 | `2b8c8866d0046787fd34fc6f489aed9fc8d243effb8f5baaa1e360599eb8defa` |
 | `CrestCreates.PalORM.SourceGen` | 7.1.0-crest.3 | `cf8feb53318b81e9ac609d14de5086ab36a7123548808b8d1cade60ac833697e` |
