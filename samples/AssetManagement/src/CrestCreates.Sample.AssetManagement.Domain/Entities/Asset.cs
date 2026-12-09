@@ -40,6 +40,7 @@ public sealed class Asset : MustHaveTenantOrganizationEntity<Guid>
         Status = AssetStatus.Available;
     }
 
+    [EntityMaterializer]
     public static Asset Rehydrate(
         Guid id,
         string tenantId,

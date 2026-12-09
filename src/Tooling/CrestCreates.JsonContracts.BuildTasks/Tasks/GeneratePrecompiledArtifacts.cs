@@ -65,6 +65,12 @@ public abstract class GeneratePrecompiledArtifacts : ITask
     /// <summary>#197 P4: the ORM provider the CRUD typed query adapter binds to (CRUD front-end only).</summary>
     public string QueryProvider { get; set; } = string.Empty;
 
+    /// <summary>#197 P4a S-A6: consumer-side external PalORM mapping selections (CRUD front-end only).</summary>
+    public ITaskItem[] PalOrmMappings { get; set; } = [];
+
+    /// <summary>#197 P4a S-A6: where the external mapping declaration lands (AdditionalFiles input).</summary>
+    public string PalOrmMappingPath { get; set; } = string.Empty;
+
     /// <summary>Bounded wait so a stuck isolated producer cannot hang the build node.</summary>
     public int TimeoutMilliseconds { get; set; } = 300_000;
 
@@ -86,6 +92,9 @@ public abstract class GeneratePrecompiledArtifacts : ITask
         var normalizedManifest = Path.GetFullPath(OutputsManifestPath);
         var normalizedRoot = Path.GetFullPath(AllowedOutputRoot);
         var normalizedTemp = Path.GetFullPath(TemporaryDirectory);
+        var normalizedMapping = string.IsNullOrEmpty(PalOrmMappingPath)
+            ? null
+            : Path.GetFullPath(PalOrmMappingPath);
 
         foreach (var candidate in new[] { normalizedBundle, normalizedManifest, normalizedTemp })
         {
@@ -96,6 +105,14 @@ public abstract class GeneratePrecompiledArtifacts : ITask
                     + $"'{AllowedOutputRoot}'.");
                 return false;
             }
+        }
+
+        if (normalizedMapping is not null && !AllowedOutputPath.Contains(normalizedRoot, normalizedMapping))
+        {
+            Error(ErrorPrefix + "006",
+                $"External mapping declaration '{normalizedMapping}' is outside the intermediate root "
+                + $"'{AllowedOutputRoot}'.");
+            return false;
         }
 
         if (!File.Exists(ToolPath))
@@ -121,7 +138,7 @@ public abstract class GeneratePrecompiledArtifacts : ITask
                 return false;
             }
 
-            if (!TryReadResponse(responsePath, normalizedBundle, normalizedManifest, out var responseErrors))
+            if (!TryReadResponse(responsePath, normalizedBundle, normalizedManifest, normalizedMapping, out var responseErrors))
             {
                 foreach (var responseError in responseErrors)
                 {
@@ -202,6 +219,21 @@ public abstract class GeneratePrecompiledArtifacts : ITask
             writer.WriteString("QueryProvider", QueryProvider);
         }
 
+        if (PalOrmMappings.Length > 0)
+        {
+            writer.WriteStartArray("PalOrmMappings");
+            foreach (var mapping in PalOrmMappings
+                         .OrderBy(item => item.ItemSpec, StringComparer.Ordinal))
+            {
+                writer.WriteStartObject();
+                writer.WriteString("TypeName", mapping.ItemSpec);
+                writer.WriteString("TableName", mapping.GetMetadata("Table"));
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
+        }
+
         writer.WriteEndObject();
         writer.Flush();
     }
@@ -253,6 +285,7 @@ public abstract class GeneratePrecompiledArtifacts : ITask
         string responsePath,
         string normalizedBundle,
         string normalizedManifest,
+        string? normalizedMapping,
         out IReadOnlyList<(string Code, string Message, string? File, int Line, int Column)> errors)
     {
         List<(string, string, string?, int, int)> failures = [];
@@ -331,7 +364,25 @@ public abstract class GeneratePrecompiledArtifacts : ITask
         var manifestBytes = Encoding.UTF8.GetBytes(outputs.GetRawText());
         var bundleChanged = WriteIfChangedFile.WriteIfChanged(normalizedBundle, bundleBytes, TemporaryDirectory);
         var manifestChanged = WriteIfChangedFile.WriteIfChanged(normalizedManifest, manifestBytes, TemporaryDirectory);
-        OutputChanged = bundleChanged || manifestChanged;
+        var mappingChanged = false;
+        if (normalizedMapping is not null)
+        {
+            if (!root.TryGetProperty("PalOrmMappingBytes", out var mapping)
+                || mapping.ValueKind != JsonValueKind.String)
+            {
+                failures.Add((ErrorPrefix + "006",
+                    "The precompile response carries no external PalORM mapping declaration.",
+                    null, 0, 0));
+                return false;
+            }
+
+            mappingChanged = WriteIfChangedFile.WriteIfChanged(
+                normalizedMapping,
+                Convert.FromBase64String(mapping.GetString()!),
+                TemporaryDirectory);
+        }
+
+        OutputChanged = bundleChanged || manifestChanged || mappingChanged;
         DeclarationCount = GetInt(root, "DeclarationCount");
 
         if (outputs.TryGetProperty("Entries", out var entries) && entries.ValueKind == JsonValueKind.Array)

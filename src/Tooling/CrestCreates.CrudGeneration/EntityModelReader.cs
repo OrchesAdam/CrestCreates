@@ -22,6 +22,12 @@ public static class EntityModelReader
     private const string PalOrmTenantInterfaceFullName =
         "CrestCreates.Domain.Shared.Entities.Auditing.IMustHaveTenant";
 
+    /// <summary>#197 P4a S-A6: the soft-delete marker the external-mapping contract reads.</summary>
+    private const string SoftDeleteInterfaceFullName =
+        "CrestCreates.Domain.Shared.Entities.Auditing.ISoftDelete";
+
+    private const string EntityMaterializerAttributeNamespace = "CrestCreates.Domain.Shared.Attributes";
+
     private const string CrestEntityAttributeNamespace = "CrestCreates.Domain.Shared.Attributes";
 
     private const string CrudExposureEnumFullName = "CrestCreates.Domain.Shared.Attributes.CrudExposure";
@@ -59,9 +65,126 @@ public static class EntityModelReader
             Fields = fields,
             ImplementsMustHaveTenant = ImplementsInterface(entityType, PalOrmTenantInterfaceFullName),
             ImplementsConcurrencyStamp = ImplementsInterface(entityType, ConcurrencyStampInterfaceFullName),
+            ImplementsSoftDelete = ImplementsInterface(entityType, SoftDeleteInterfaceFullName),
+            Materialization = ReadMaterialization(entityType),
             IsAggregateRoot = IsAggregateRoot(entityType),
         };
     }
+
+    /// <summary>
+    /// #197 P4a S-A6: reads the authored materializer facts. The annotation set is interpreted exactly
+    /// once: at most one <c>[EntityMaterializer]</c>, and it must be a public, non-generic, static
+    /// factory returning the entity type itself with by-value parameters. The fork-side contract
+    /// additionally resolves the factory by name in the declaring type, so a same-named eligible
+    /// overload makes the reference ambiguous and is rejected here instead of at generation time.
+    /// </summary>
+    private static EntityMaterializationModel ReadMaterialization(INamedTypeSymbol entityType)
+    {
+        var annotated = entityType.GetMembers()
+            .OfType<IMethodSymbol>()
+            .Where(method => method.GetAttributes().Any(IsEntityMaterializerAttribute))
+            .ToArray();
+        var hasPublicParameterlessConstructor = entityType.InstanceConstructors.Any(constructor =>
+            constructor.Parameters.Length == 0
+            && constructor.DeclaredAccessibility == Accessibility.Public);
+
+        if (annotated.Length == 0)
+        {
+            return new EntityMaterializationModel
+            {
+                Kind = EntityMaterializationKind.ObjectInitializer,
+                HasPublicParameterlessConstructor = hasPublicParameterlessConstructor,
+            };
+        }
+
+        if (annotated.Length > 1)
+        {
+            return new EntityMaterializationModel
+            {
+                Kind = EntityMaterializationKind.Invalid,
+                HasPublicParameterlessConstructor = hasPublicParameterlessConstructor,
+                InvalidDetail = "multiple [EntityMaterializer] methods are declared; exactly one factory is allowed",
+            };
+        }
+
+        var factory = annotated[0];
+        var invalid = DescribeInvalidFactory(entityType, factory);
+        if (invalid is not null)
+        {
+            return new EntityMaterializationModel
+            {
+                Kind = EntityMaterializationKind.Invalid,
+                HasPublicParameterlessConstructor = hasPublicParameterlessConstructor,
+                InvalidDetail = invalid,
+            };
+        }
+
+        return new EntityMaterializationModel
+        {
+            Kind = EntityMaterializationKind.StaticFactory,
+            FactoryMethodName = factory.Name,
+            FactoryParameters = factory.Parameters
+                .Select(parameter => new EntityMaterializationParameterModel
+                {
+                    Name = parameter.Name,
+                    TypeQualifiedDisplay = parameter.Type
+                        .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                    IsNullable = IsNullableType(parameter.Type),
+                })
+                .ToArray(),
+            HasPublicParameterlessConstructor = hasPublicParameterlessConstructor,
+        };
+    }
+
+    private static string? DescribeInvalidFactory(INamedTypeSymbol entityType, IMethodSymbol factory)
+    {
+        if (!factory.IsStatic)
+        {
+            return $"the [EntityMaterializer] method '{factory.Name}' must be static";
+        }
+
+        if (factory.IsGenericMethod)
+        {
+            return $"the [EntityMaterializer] method '{factory.Name}' must be non-generic";
+        }
+
+        if (factory.DeclaredAccessibility != Accessibility.Public)
+        {
+            return $"the [EntityMaterializer] method '{factory.Name}' must be public";
+        }
+
+        if (!SymbolEqualityComparer.Default.Equals(factory.ReturnType, entityType))
+        {
+            return $"the [EntityMaterializer] method '{factory.Name}' must return '{entityType.Name}'";
+        }
+
+        var byRef = factory.Parameters.FirstOrDefault(parameter => parameter.RefKind != RefKind.None);
+        if (byRef is not null)
+        {
+            return $"the [EntityMaterializer] parameter '{byRef.Name}' must be by-value";
+        }
+
+        // The generator resolves the factory by name in the declaring type; a same-named eligible
+        // overload (public, static, non-generic, class-returning) is an ambiguous declaration.
+        var eligibleOverloads = entityType.GetMembers(factory.Name)
+            .OfType<IMethodSymbol>()
+            .Count(method => method.IsStatic
+                && !method.IsGenericMethod
+                && method.DeclaredAccessibility == Accessibility.Public
+                && method.ReturnType.TypeKind == TypeKind.Class);
+        if (eligibleOverloads > 1)
+        {
+            return $"the [EntityMaterializer] factory name '{factory.Name}' has {eligibleOverloads} eligible overloads; "
+                + "the factory must be unambiguous";
+        }
+
+        return null;
+    }
+
+    private static bool IsEntityMaterializerAttribute(AttributeData data) =>
+        data.AttributeClass is { } attributeClass
+        && attributeClass.Name == "EntityMaterializerAttribute"
+        && attributeClass.ContainingNamespace?.ToDisplayString() == EntityMaterializerAttributeNamespace;
 
     private static EntityIdentityModel ReadIdentity(INamedTypeSymbol entityType)
     {
@@ -359,6 +482,7 @@ public static class EntityModelReader
             IsIndexer = property.IsIndexer,
             HasAnySetter = property.SetMethod is not null,
             HasPublicSetter = property.SetMethod?.DeclaredAccessibility == Accessibility.Public,
+            HasInternalSetter = property.SetMethod?.DeclaredAccessibility == Accessibility.Internal,
             IsInitOnlySetter = property.SetMethod?.IsInitOnly == true,
             IsNavigation = IsNavigationProperty(property),
             IsPalOrmNotMapped = isNotMapped,
@@ -419,9 +543,11 @@ public static class EntityModelReader
     /// pre-model predicate verbatim: an annotated type parameter is nullable even though it is not a
     /// reference type, and the tenant gates must keep rejecting it.
     /// </summary>
-    private static bool IsNullableProperty(IPropertySymbol property)
-        => property.Type.NullableAnnotation == NullableAnnotation.Annotated
-            || property.Type is INamedTypeSymbol
+    private static bool IsNullableProperty(IPropertySymbol property) => IsNullableType(property.Type);
+
+    private static bool IsNullableType(ITypeSymbol type)
+        => type.NullableAnnotation == NullableAnnotation.Annotated
+            || type is INamedTypeSymbol
             {
                 OriginalDefinition.SpecialType: SpecialType.System_Nullable_T,
             };

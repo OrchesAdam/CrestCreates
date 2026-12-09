@@ -30,7 +30,8 @@ public sealed class CrudPrecompileEngine
         string nullable,
         bool allowUnsafeBlocks,
         bool validateOnly = false,
-        string queryProvider = CrudQueryProviders.EfCore)
+        string queryProvider = CrudQueryProviders.EfCore,
+        IReadOnlyList<PalOrmMappingRequest>? palOrmMappings = null)
     {
         var sources = sourceFiles.ToList();
         var diagnostics = new List<CrudToolDiagnostic>();
@@ -66,6 +67,13 @@ public sealed class CrudPrecompileEngine
                 issue.Location?.Line ?? 0,
                 issue.Location?.Column ?? 0));
         }
+
+        // The external mapping declaration is produced from the same compilation and shipped as an
+        // AdditionalFile; a declaration failure is a build error, never a silently unmapped entity.
+        var (palOrmMappingJson, palOrmMappingDiagnostics) = PalOrmMappingPrecompile.Run(
+            compilation,
+            palOrmMappings ?? Array.Empty<PalOrmMappingRequest>());
+        diagnostics.AddRange(palOrmMappingDiagnostics);
 
         if (validateOnly)
         {
@@ -125,7 +133,8 @@ public sealed class CrudPrecompileEngine
             outputs,
             diagnostics,
             build.Models.Count,
-            build.Models);
+            build.Models,
+            palOrmMappingJson);
     }
 
     // Declared type names come from CrudArtifactEmitter.DeclaredTypeFullNames, the one rule shared with
@@ -161,10 +170,12 @@ public sealed record CrudPrecompileResult(
     IReadOnlyList<CrudOutputManifestEntry> Outputs,
     IReadOnlyList<CrudToolDiagnostic> Diagnostics,
     int DeclarationCount,
-    IReadOnlyList<CrudGenerationModel> Models)
+    IReadOnlyList<CrudGenerationModel> Models,
+    string PalOrmMappingJson)
 {
     public bool HasErrors => Diagnostics.Any(diagnostic => diagnostic.Id != CrudDiagnosticIds.Info);
 
     public static CrudPrecompileResult Failed(IReadOnlyList<CrudToolDiagnostic> diagnostics) =>
-        new(string.Empty, Array.Empty<CrudOutputManifestEntry>(), diagnostics, 0, Array.Empty<CrudGenerationModel>());
+        new(string.Empty, Array.Empty<CrudOutputManifestEntry>(), diagnostics, 0,
+            Array.Empty<CrudGenerationModel>(), string.Empty);
 }

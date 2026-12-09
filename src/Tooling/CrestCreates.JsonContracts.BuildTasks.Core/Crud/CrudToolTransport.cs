@@ -32,6 +32,16 @@ internal sealed class CrudPrepareRequest
 
     /// <summary>#197 P4: ORM provider the typed query adapter binds to (EfCore | PalOrm).</summary>
     public string? QueryProvider { get; set; }
+
+    /// <summary>#197 P4a S-A6: consumer-side external PalORM mapping selections.</summary>
+    public List<CrudPalOrmMappingDto>? PalOrmMappings { get; set; }
+}
+
+internal sealed class CrudPalOrmMappingDto
+{
+    public string? TypeName { get; set; }
+
+    public string? TableName { get; set; }
 }
 
 internal sealed class CrudPrepareResponse
@@ -39,6 +49,9 @@ internal sealed class CrudPrepareResponse
     public List<ToolDiagnosticDto>? Diagnostics { get; set; }
 
     public byte[]? BundleBytes { get; set; }
+
+    /// <summary>#197 P4a S-A6: schemaVersion-1 external mapping declaration document.</summary>
+    public byte[]? PalOrmMappingBytes { get; set; }
 
     public CrudOutputManifestDocument? Outputs { get; set; }
 

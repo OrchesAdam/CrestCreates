@@ -41,11 +41,62 @@ public sealed record EntityCompilationModel
 
     public required bool ImplementsConcurrencyStamp { get; init; }
 
+    /// <summary>#197 P4a S-A6: true when the entity implements <c>ISoftDelete</c>.</summary>
+    public required bool ImplementsSoftDelete { get; init; }
+
+    /// <summary>
+    /// #197 P4a S-A6: how a persistence adapter materializes the entity — the one
+    /// <c>[EntityMaterializer]</c> static factory or the object-initializer shape. Read once here so
+    /// the external-mapping declaration and the analyzer gates interpret the same contract.
+    /// </summary>
+    public required EntityMaterializationModel Materialization { get; init; }
+
     /// <summary>
     /// #197 P4a S-A4: true when the framework aggregate chain marks this entity as an aggregate root
     /// (<c>IAggregateRoot</c> or an AggregateRoot base type). Aggregates never get generic CRUD writes.
     /// </summary>
     public required bool IsAggregateRoot { get; init; }
+}
+
+/// <summary>#197 P4a S-A6: the authored materialization strategy of one entity.</summary>
+public enum EntityMaterializationKind
+{
+    /// <summary>No <c>[EntityMaterializer]</c>; persistence materializes through setters.</summary>
+    ObjectInitializer = 0,
+
+    /// <summary>Exactly one valid <c>[EntityMaterializer]</c> static factory.</summary>
+    StaticFactory = 1,
+
+    /// <summary>The annotation set is unusable (several factories, wrong shape); never guessed.</summary>
+    Invalid = 2,
+}
+
+/// <summary>#197 P4a S-A6: one by-value factory parameter as declared on the entity.</summary>
+public sealed record EntityMaterializationParameterModel
+{
+    public required string Name { get; init; }
+
+    /// <summary>Fully qualified display without the nullable annotation.</summary>
+    public required string TypeQualifiedDisplay { get; init; }
+
+    public required bool IsNullable { get; init; }
+}
+
+/// <summary>#197 P4a S-A6: materialization facts consumed by the external-mapping contract.</summary>
+public sealed record EntityMaterializationModel
+{
+    public required EntityMaterializationKind Kind { get; init; }
+
+    /// <summary>Factory method name when <see cref="Kind"/> is <see cref="EntityMaterializationKind.StaticFactory"/>.</summary>
+    public string? FactoryMethodName { get; init; }
+
+    public IReadOnlyList<EntityMaterializationParameterModel> FactoryParameters { get; init; } = [];
+
+    /// <summary>True when a public parameterless constructor exists (implicit or declared).</summary>
+    public required bool HasPublicParameterlessConstructor { get; init; }
+
+    /// <summary>Diagnostic detail of an invalid annotation set; null unless <see cref="Kind"/> is Invalid.</summary>
+    public string? InvalidDetail { get; init; }
 }
 
 /// <summary>
@@ -215,6 +266,9 @@ public sealed record EntityFieldModel
     public required bool HasAnySetter { get; init; }
 
     public required bool HasPublicSetter { get; init; }
+
+    /// <summary>#197 P4a S-A6: internal setters are reachable only from the declaring assembly.</summary>
+    public required bool HasInternalSetter { get; init; }
 
     public required bool IsInitOnlySetter { get; init; }
 

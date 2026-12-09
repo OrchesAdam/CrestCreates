@@ -12,6 +12,9 @@ public sealed class CrestPrecompileGenerationState : ITask
     [Required] public string InputManifestPath { get; set; } = string.Empty;
     [Required] public string BundlePath { get; set; } = string.Empty;
     [Required] public string OutputsManifestPath { get; set; } = string.Empty;
+
+    /// <summary>#197 P4a S-A6: the external mapping declaration is a generated output too.</summary>
+    public string PalOrmMappingPath { get; set; } = string.Empty;
     [Required] public string AllowedOutputRoot { get; set; } = string.Empty;
     [Required] public string TemporaryDirectory { get; set; } = string.Empty;
     public string StateSchema { get; set; } = "crud-state-v1";
@@ -23,7 +26,9 @@ public sealed class CrestPrecompileGenerationState : ITask
 
     public bool Execute()
     {
-        var paths = new[] { InputManifestPath, BundlePath, OutputsManifestPath };
+        var paths = string.IsNullOrEmpty(PalOrmMappingPath)
+            ? new[] { InputManifestPath, BundlePath, OutputsManifestPath }
+            : new[] { InputManifestPath, BundlePath, OutputsManifestPath, PalOrmMappingPath };
         if (paths.Append(StampPath).Append(TemporaryDirectory)
             .Any(path => !AllowedOutputPath.Contains(AllowedOutputRoot, path)))
         {

@@ -34,6 +34,13 @@ public static class CrudDiagnosticIds
     /// <summary>#197 P4a S-A4: aggregate roots never receive the generic CRUD write surface.</summary>
     public const string AggregateCrudUnsupported = "CCCRUD012";
 
+    /// <summary>
+    /// #197 P4a S-A6: the entity cannot be declared through the external PalORM mapping contract
+    /// (missing materializer, factory/column bijection mismatch, unsupported shape). Kept in the
+    /// CCCREPO family so every persistence-shape failure of one entity reports one code.
+    /// </summary>
+    public const string ExternalMappingInvalid = "CCCREPO006";
+
     /// <summary>Non-error marker used for informational records only.</summary>
     public const string Info = "CCCRUD000";
 }

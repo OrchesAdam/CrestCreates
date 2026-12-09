@@ -76,7 +76,12 @@ internal static class Program
             request.Nullable ?? "enable",
             request.AllowUnsafeBlocks,
             request.ValidateOnly,
-            request.QueryProvider ?? CrestCreates.Tooling.CrudGeneration.CrudQueryProviders.EfCore);
+            request.QueryProvider ?? CrestCreates.Tooling.CrudGeneration.CrudQueryProviders.EfCore,
+            request.PalOrmMappings?
+                .Select(mapping => new PalOrmMappingRequest(
+                    mapping.TypeName ?? string.Empty,
+                    mapping.TableName ?? string.Empty))
+                .ToList() ?? []);
 
         var diagnostics = result.Diagnostics
             .Select(diagnostic => new ToolDiagnosticDto
@@ -96,6 +101,9 @@ internal static class Program
             BundleBytes = result.HasErrors
                 ? null
                 : System.Text.Encoding.UTF8.GetBytes(result.BundleSource),
+            PalOrmMappingBytes = result.HasErrors
+                ? null
+                : System.Text.Encoding.UTF8.GetBytes(result.PalOrmMappingJson),
             ModelSchemaVersion = CrestCreates.Tooling.CrudGeneration.CrudGenerationModel.ModelSchemaVersion,
             DeclarationCount = result.DeclarationCount,
             Outputs = new CrudOutputManifestDocument
