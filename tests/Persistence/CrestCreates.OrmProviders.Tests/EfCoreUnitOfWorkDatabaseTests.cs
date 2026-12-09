@@ -11,6 +11,8 @@ using CrestCreates.Data.EFCore.Repositories;
 using CrestCreates.DbContextProvider.Abstract;
 using CrestCreates.Domain.DomainEvents;
 using CrestCreates.Domain.Entities;
+using CrestCreates.Domain.Entities.Auditing;
+using CrestCreates.Domain.Exceptions;
 using CrestCreates.Domain.Permission;
 using CrestCreates.Domain.UnitOfWork;
 using CrestCreates.MultiTenancy.Abstract;
@@ -312,6 +314,72 @@ public class EfCoreUnitOfWorkDatabaseTests : IDisposable
     }
 
     [Fact]
+    public async Task Rolled_back_update_leaves_the_row_untouched_and_the_snapshot_untrusted()
+    {
+        // R5-02: the update was deferred into the (then abandoned) unit of work; the rollback keeps
+        // the database untouched, but the in-memory stamp was already rotated — the snapshot must be
+        // re-read, and retrying the same instance must keep failing.
+        var (provider, _) = BuildProvider();
+        var entityId = Guid.NewGuid();
+
+        using var scope = provider.CreateScope();
+        var manager = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<UowTestDbContext>();
+        var repository = new EfCoreRepository<UowTestStampedEntity, Guid>(
+            scope.ServiceProvider.GetRequiredService<IDataBaseContext>());
+
+        await using (var seed = manager.BeginScope())
+        {
+            await seed.StartAsync();
+            dbContext.StampedEntities.Add(new UowTestStampedEntity(entityId, "before"));
+            await seed.CompleteAsync();
+        }
+
+        UowTestStampedEntity abandonedEntity;
+        string persistedStamp;
+        await using (var abandoned = manager.BeginScope())
+        {
+            await abandoned.StartAsync();
+            abandonedEntity = await dbContext.StampedEntities.SingleAsync(e => e.Id == entityId);
+            persistedStamp = abandonedEntity.ConcurrencyStamp;
+            abandonedEntity.Name = "mine";
+            await repository.UpdateAsync(abandonedEntity);
+            // No CommitAsync/RollbackAsync call: disposing the scope abandons the transaction.
+        }
+
+        abandonedEntity.ConcurrencyStamp.Should().NotBe(persistedStamp,
+            "the repository rotates the in-memory stamp before the deferred write");
+        abandonedEntity.Name.Should().Be("mine", "the rollback never rewrites in-memory state");
+
+        using (var verifyScope = provider.CreateScope())
+        {
+            var verifyContext = verifyScope.ServiceProvider.GetRequiredService<UowTestDbContext>();
+            var row = await verifyContext.StampedEntities.AsNoTracking().SingleAsync(e => e.Id == entityId);
+            row.Name.Should().Be("before", "the abandoned unit of work must discard the deferred write");
+            row.ConcurrencyStamp.Should().Be(persistedStamp);
+        }
+
+        await FluentActions.Awaiting(() => repository.UpdateAsync(abandonedEntity))
+            .Should().ThrowAsync<CrestConcurrencyException>(
+                "a snapshot from a rolled-back unit of work must not be reused");
+
+        dbContext.Entry(abandonedEntity).State = EntityState.Detached;
+        var fresh = await repository.GetAsync(entityId);
+        fresh.Should().NotBeNull();
+        fresh!.ConcurrencyStamp.Should().Be(persistedStamp);
+        fresh.Name = "recovered";
+        await repository.UpdateAsync(fresh);
+
+        using (var verifyScope = provider.CreateScope())
+        {
+            var verifyContext = verifyScope.ServiceProvider.GetRequiredService<UowTestDbContext>();
+            var row = await verifyContext.StampedEntities.AsNoTracking().SingleAsync(e => e.Id == entityId);
+            row.Name.Should().Be("recovered", "only the re-read snapshot may commit");
+            row.ConcurrencyStamp.Should().Be(fresh.ConcurrencyStamp);
+        }
+    }
+
+    [Fact]
     public async Task Default_framework_context_follows_requires_new_and_commits_via_injected_repository()
     {
         // 验收（审查 R2-136-1）：正式默认装配（CrestCreatesDbContext 直接绑定
@@ -467,6 +535,14 @@ public class EfCoreUnitOfWorkDatabaseTests : IDisposable
         }
 
         public DbSet<UowTestEntity> Entities => Set<UowTestEntity>();
+
+        public DbSet<UowTestStampedEntity> StampedEntities => Set<UowTestStampedEntity>();
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+            modelBuilder.ConfigureConcurrencyStamp();
+        }
     }
 
     public sealed class UowTestEntity : AggregateRoot<Guid>
@@ -476,6 +552,21 @@ public class EfCoreUnitOfWorkDatabaseTests : IDisposable
         }
 
         public UowTestEntity(Guid id, string name)
+        {
+            Id = id;
+            Name = name;
+        }
+
+        public string Name { get; set; } = string.Empty;
+    }
+
+    public sealed class UowTestStampedEntity : AuditedEntity<Guid>
+    {
+        public UowTestStampedEntity()
+        {
+        }
+
+        public UowTestStampedEntity(Guid id, string name)
         {
             Id = id;
             Name = name;

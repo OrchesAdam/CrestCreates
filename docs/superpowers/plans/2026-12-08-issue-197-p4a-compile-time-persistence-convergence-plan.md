@@ -169,7 +169,27 @@ build task（`CrestCreates.JsonContracts.BuildTasks.Core.csproj:28`）读取同�
 `BusinessVersion`。迁移范围（R4-01）：AssetManagement 的 `SqliteAssetStore` /
 `InMemoryAssetStore` 承接轮换职责，应用层 `expectedConcurrencyStamp` 契约不变，
 旧快照拒绝语义保持。该权威在 `EntityCompilationModel` 中以字段角色体现，自动 CRUD
-不得对上述字段赋值。
+不得对上述字段赋值。样本 Store 的条件写必须整体原子（check-and-update 同临界区，
+R5-01 已加锁冻结），且仍以持久化戳字符串比较，禁止以实体身份相等充当快照 CAS。
+
+#### 3.3.2 写入结果 × 实体并发戳语义（R5-02 冻结）
+
+条件写的结论不只有「成功/失败」，事务结果同样决定实体状态。两个 Provider 都在条件写
+**之前**轮换内存戳（PalORM 先 `RotateConcurrencyStamp` 再构造 guarded update；EF 固定
+`OriginalValue` 旧戳后旋转当前值），因此除成功提交外，实体一律视为不可信：
+
+| 写入结果 | 持久化状态 | 实体并发戳 | 实体可否复用 |
+| --- | --- | --- | --- |
+| 提交成功 | 新戳已写入 | = 持久化新戳 | 可，同帧后续写可继续使用 |
+| 条件写明确失败（`CrestConcurrencyException`） | 不变 | 已轮换 ≠ 持久化戳 | 否：同实体重试仍失败，必须重读 |
+| 事务明确回滚（KnownRollback / UoW abandon） | 不变 | 已轮换 | 否：丢弃并重读 |
+| 提交结果未知（Commit Unknown） | 未知 | 已轮换 | 否：以重读结果为准 |
+
+证据：`PalOrmRepository.UpdateAsync`（轮换→条件写→0 行抛 `CrestConcurrencyException`）、
+`EfCoreRepositoryBase.UpdateAsync`（`OriginalValue` 钉住旧戳，`DbUpdateConcurrencyException`
+映射同一异常）；Commit Unknown 的 UoW 侧证据见 `UnitOfWorkKernelStateTests` 与
+`EfCoreTransactionWrapperTests`。回归用例：PalORM 键集（失败后同实体重试仍失败 + 重读恢复；
+UoW abandon 后 DB 不变、实体不可复用、重读恢复）与 EF 键集（InMemory 重试、SQLite abandon）。
 
 ### 3.4 产物所有权（唯一责任方）
 
@@ -491,7 +511,9 @@ internal interface ICrudProviderEmitter
     factory 参数数/CLR 类型双射、`ISoftDelete` 拒绝）→ schemaVersion-1 声明 JSON 作为
     AdditionalFile → crest.4 源生成器同轮 CoreCompile 生成 RowFactory/Migration；无映射项
     的工程发射确定性空声明（`{"schemaVersion":1,"entities":[]}`，crest.4 解析器接受）。
-    真实聚合证据 `P4aMaterialization`（solution 外）8/8：17 列 snake_case、key `Id`、
+    真实聚合证据 `P4aMaterialization`（S-A6 时在 solution 外；R4-05 已迁入
+    `tests/Persistence/CrestCreates.PalORM.Materialization.Tests` 并接入 solution/CI）8/8：
+    17 列 snake_case、key `Id`、
     factory `Rehydrate`、tenantAware、无 `DomainEvents`；`CrudExposure.None` → 输出清单
     `Entries: []`；PG（`cc-197-pg`）运行时断言 schema 校验、私有 setter 不受触碰的往返
     物化、DomainEvents 归属聚合/提交后发布/从不入库、戳轮换与陈旧写拒绝、审计与租户 gate
@@ -545,8 +567,10 @@ internal interface ICrudProviderEmitter
       descriptor，按实际形态不登记 `AnalyzerReleases.Unshipped.md`（D-A8「编号在实施时
       登记」仅适用于 analyzer 诊断）。
     - 测试落点：§6 原列 `PersistenceCompositionTests`（S-A6/S-A7）；实际 S-A6 证据落在
-      `tests/Issue197/P4aMaterialization`（8/8）与 `PalOrmExternalMappingPrecompileTests`
-      （7/7 负控），S-A7 落在 PackageTests `Composition/PersistenceCompositionTests`。
+      `tests/Issue197/P4aMaterialization`（8/8；R4-05 已迁至
+      `tests/Persistence/CrestCreates.PalORM.Materialization.Tests`）与
+      `PalOrmExternalMappingPrecompileTests`（7/7 负控），S-A7 落在 PackageTests
+      `Composition/PersistenceCompositionTests`。
     - AOT 属性注入口径：全局 `-p:PublishAot=true` 会流入 netstandard2.0 分析器工程
       （NETSDK1207），测试 API 改为消费者工程自身 `PublishAot=true`（`PublishAotAsync`）。
     - 测试基建缺陷（S-A7，已修复）：PackageTests 对 spec 包引用硬编码
@@ -566,6 +590,10 @@ internal interface ICrudProviderEmitter
     PARTIAL、环境门控 3 例 BLOCKED）；阶段证据索引 S-A0–S-A9。收口裁定：
     G4a-0 `PASS/ROUTE_B_FROZEN`、完整 G4a `PENDING_INDEPENDENT_REVIEW`、P5 `BLOCKED`；
     不自我认证。审查轮次循环待独立审查启动。
+  - **S-A9 结转义务闭合（2026-12-09）**：§5.2 全部结转项按 §5.2.1 完成记录闭合
+    （R5-01/R5-02/R4-02/R4-03/R4-05 完成；受影响套件串行重跑全绿，含 Boundary
+    333/333 环境门控 3 例）；`g4a/r4/README.md` 为对应证据索引。完整 G4a 仍
+    `PENDING_INDEPENDENT_REVIEW`、P5 仍 `BLOCKED`，裁定权在独立审查。
 
 ### 5.1 S-A0.1 执行约束（R2-01–R2-04）
 
@@ -606,6 +634,59 @@ internal interface ICrudProviderEmitter
   Crest Canonical Model 协调定稿，避免双协议独立演进后再引入适配层；fork F01–F06 为
   独立工作流；S-A6/S-A7 冻结并消费正式 crest.4 包，同时移除临时版本覆盖与
   `#if PALORM_RMC` 条件编译。
+
+#### 5.2.1 结转义务完成记录（2026-12-09）
+
+证据索引：`logs/issue-197-p4a/g4a/r4/README.md`（gitignored，含全部套件日志）。
+
+- **R5-01 完成**：`InMemoryAssetStore.UpdateAsync` 的 check-and-update 加 `lock`，快照 CAS
+  以持久化 `ConcurrencyStamp` 字符串比较（禁用实体身份相等）；新增
+  `InMemoryAssetStoreConcurrencyTests`（旧戳拒绝 + 行不变 + 戳轮换；Barrier(2) 100 轮
+  双快照并发写恰一胜者）。套件 `CrestCreates.Sample.AssetManagement.Tests` 31/31。
+- **R5-02 完成**：四结果契约（成功提交 / 条件写明确失败 / 事务明确回滚 / Commit Unknown）
+  按计划 §3.3.2 落为可判定语义：失败/回滚后实体与快照不可复用、须重读恢复。PalORM
+  `PalOrmRepositoryContractTests` 新增 2 例（过滤 21/21，`cc-197-pg`）；EF Core
+  `EfCoreConcurrencyTests` + `EfCoreUnitOfWorkDatabaseTests` 各新增 1 例
+  （`OrmProviders.Tests` 534/534）。
+- **R4-02 完成**：`BaselineAssetRow : MustHaveTenantOrganizationEntity<Guid>` 与 Asset
+  同基类链、同 17 列形状，第二策略为**外部映射 factory 键省略 → 对象初始化器物化**
+  （协议修正见下）。基准 `MaterializationBenchmarkTests`：500 行/策略、6 轮交替顺序、
+  进程级 `GC.GetTotalAllocatedBytes(precise:true)`、禁并行；硬断言 = 行数 + 逐轮稳定
+  （max/min ≤ 1.25）+ Asset ≤ 2× Baseline，时间仅记录。实测均值 StaticFactory
+  781.8 B/row vs ObjectInitializer 793.5 B/row（比 ~0.985），替代旧跨形状单轮观测
+  （750.7 vs 600.0，不可归因）。
+  - **协议修正**：crest.4 解析器拒绝 present-but-null 的 `factory`（PALORM060）；Crest
+    emitter 改为 `FactoryMethodName` 为 null 时省略整个 `"factory"` 键（fork 语义：
+    缺省 = 对象初始化）。`MappingArtifactsTests` 同步断言 factory 键缺省；S-A7
+    `PersistenceCompositionTests` 与 `PalOrmExternalMappingPrecompileTests` 不受影响。
+- **R4-03 完成**：`MaterializedAssetRuntimeTests` 新增同租户两组织正负对照：Organization
+  范围下列表仅含本组织行、他组织 `GetAsync` 为 null、本组织非 null。
+- **R4-05 完成**：`git mv tests/Issue197/P4aMaterialization →
+  tests/Persistence/CrestCreates.PalORM.Materialization.Tests`（csproj/RootNamespace/
+  AssemblyName/namespace 更名）；加入 `CrestCreates.slnx` `/tests/Persistence/` 与 CI
+  步骤 `Test — Persistence / PalORM materialization (S-A6 fixture, R4-02/R4-03/R4-05)`
+  （shared-pg）。迁移后套件 10/10。
+- **受影响 P0–P4 套件重跑（串行，不复用旧记录）**：CodeGenerator 551/551、
+  JsonContracts.BuildTasks 162/162、BuildTasks 133/133、PackageTests 36/36、
+  OrmProviders 534/534、AssetManagement 31/31、Materialization 10/10、IntegrationTests
+  `~PalOrm` 72/72（含 R5-02 新增 2 例）、Boundary 333/333（含 3 例
+  `CREST_RUNTIME_PG_CONNECTION` 门控用例；此前本地 330/333 为门控未执行，11m17s）。
+  全量 IntegrationTests（175 例）本地因 ERP PG/AMQP/RabbitMQ 容器、health PG17/Redis
+  等共享外部服务已停止而门控失败（93F/82P，全部为夹具构造期环境缺失）；该矩阵在 CI
+  侧执行，本地按 S-A6 影响面口径只认 `~PalOrm` 子集。
+- **收口口径**：以上完成不构成 G4a 全绿自我认证；完整 G4a 裁定权在独立审查，P5 维持
+  BLOCKED。
+- **收口发现并修复（S-A4 夹具回归）**：全解决方案构建（`dotnet build CrestCreates.slnx`，
+  CI 口径）在 `CrestCreates.GeneratedCrud.AotFixture.Domain` 报 16 个 CS0246/CS0234——
+  S-A4（`e854d998`）为双授权给该极简 Domain 夹具加 `[Entity(CrudExposure = Full)]` 后，
+  全局注入的实体生成器开始把 EF 映射/Validator/DTO/仓储基类发射进只引用
+  `Domain.Shared` 的工程。修复：该工程声明 `CrestCreatesCodeGeneration=false`
+  （既有开关，`Directory.Build.Aot.props:41-44` 据此不注入分析器），恢复 #128 S4 既定
+  架构——CRUD 表面由 Feature 侧预编译物化，Domain 只持聚合根与暴露声明（属性保留，
+  双授权不受影响）。修复后 Domain 单工程与全解决方案构建均绿；受影响套件
+  `GeneratedCrud.AotFixture.Tests` 重跑见证据索引。此前 S-A4–S-A9 窗口均未执行全解决
+  方案构建（只跑受影响套件），CI 未在该分支产生检查结果，故该回归直至本次收口才暴露；
+  如实登记，不计入 R4 变更。
 
 ## 6. 验收（G4a）
 

@@ -2,7 +2,7 @@ using System.Text.Json;
 using FluentAssertions;
 using Xunit;
 
-namespace CrestCreates.P4aMaterialization.Tests;
+namespace CrestCreates.PalORM.Materialization.Tests;
 
 /// <summary>
 /// #197 P4a S-A6 build-stage assertions: the consumer-declared <c>&lt;CrestPalOrmMapping&gt;</c> item goes
@@ -13,6 +13,8 @@ public class MappingArtifactsTests
 {
     private const string AssetTypeName = "CrestCreates.Sample.AssetManagement.Domain.Entities.Asset";
     private const string TableName = "p4a_sa6_assets";
+    private const string BaselineTypeName = "CrestCreates.PalORM.Materialization.Tests.BaselineAssetRow";
+    private const string BaselineTableName = "p4a_sa6_baseline_assets";
 
     private static readonly Dictionary<string, string> ExpectedColumns = new(StringComparer.Ordinal)
     {
@@ -46,9 +48,11 @@ public class MappingArtifactsTests
         root.GetProperty("schemaVersion").GetInt32().Should().Be(1);
 
         var entities = root.GetProperty("entities");
-        entities.GetArrayLength().Should().Be(1);
+        entities.GetArrayLength().Should().Be(2,
+            "the project declares the asset and its same-shape R4-02 baseline");
 
-        var entity = entities[0];
+        var entity = entities.EnumerateArray()
+            .Single(item => item.GetProperty("type").GetString() == AssetTypeName);
         entity.GetProperty("type").GetString().Should().Be(AssetTypeName);
         entity.GetProperty("table").GetString().Should().Be(TableName);
         entity.GetProperty("key").GetString().Should().Be("Id");
@@ -63,6 +67,23 @@ public class MappingArtifactsTests
                 StringComparer.Ordinal);
         columns.Should().Equal(ExpectedColumns, "every mapped property keeps the snake_case convention");
         columns.Values.Should().NotContain("domain_events");
+
+        var baseline = entities.EnumerateArray()
+            .Single(item => item.GetProperty("type").GetString() == BaselineTypeName);
+        baseline.GetProperty("table").GetString().Should().Be(BaselineTableName);
+        baseline.GetProperty("key").GetString().Should().Be("Id");
+        baseline.TryGetProperty("factory", out _).Should().BeFalse(
+            "the object-initializer strategy omits the factory key; crest.4 rejects a present-but-null factory");
+        baseline.GetProperty("tenantAware").GetBoolean().Should().BeTrue();
+        baseline.GetProperty("softDelete").GetBoolean().Should().BeFalse();
+
+        var baselineColumns = baseline.GetProperty("columns").EnumerateArray()
+            .ToDictionary(
+                column => column.GetProperty("property").GetString()!,
+                column => column.GetProperty("column").GetString()!,
+                StringComparer.Ordinal);
+        baselineColumns.Should().Equal(ExpectedColumns,
+            "the baseline shares the same base chain, so the mapped shape matches Asset column for column");
 
         // Serialization members never reach the persistence protocol.
         File.ReadAllText(path).Should().NotContain("DomainEvents");
@@ -86,6 +107,7 @@ public class MappingArtifactsTests
 
         var text = string.Concat(generated.Select(File.ReadAllText));
         text.Should().Contain(TableName, "the PalORM generator consumed the Crest-emitted declaration");
+        text.Should().Contain(BaselineTableName, "the R4-02 baseline declaration is consumed too");
         text.Should().Contain("Rehydrate", "the external mapping binds the [EntityMaterializer] factory");
         text.Should().NotContain("DomainEvents");
     }
@@ -121,6 +143,7 @@ public class MappingArtifactsTests
             .Select(item => item.GetString()!)
             .ToArray();
         mappings.Should().Contain($"{AssetTypeName} -> {TableName}");
+        mappings.Should().Contain($"{BaselineTypeName} -> {BaselineTableName}");
     }
 
     private static string IntermediateDirectory()

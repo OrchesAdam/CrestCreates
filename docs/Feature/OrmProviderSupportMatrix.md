@@ -228,8 +228,9 @@ P4a 起 PalORM 持久化走「消费者声明映射、编译期物化」：领�
   原生二进制真实执行业务断言（PG CRUD 矩阵）后才计通过。NativeAOT 声明仅覆盖实际执行
   的 linux-x64 场景。
 
-验证入口：`tests/Issue197/P4aMaterialization`（真实 `Asset` 聚合全链，PG 运行时 8/8，
-不在 CI）；`tests/Tooling/CrestCreates.JsonContracts.Build.PackageTests` 的
+验证入口：`tests/Persistence/CrestCreates.PalORM.Materialization.Tests`（真实 `Asset` 聚合
+声明→生成→PG 运行时全链、R4-02 同形状多轮物化基准、R4-03 组织范围正负对照；已并入
+solution 与 CI）；`tests/Tooling/CrestCreates.JsonContracts.Build.PackageTests` 的
 `Composition/PersistenceCompositionTests`（隔离 feed 包身份与 feed 消费、外部映射声明
 产物、真实基类实体 AOT 消费者）；`PalOrmExternalMappingPrecompileTests`（`CCCREPO006`
 负控 7/7）；`PalOrmGeneratedCrudNativePipelineTests`（`Category=NativeAotGate` 2/2，

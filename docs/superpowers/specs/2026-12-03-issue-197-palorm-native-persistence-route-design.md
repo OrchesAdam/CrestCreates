@@ -93,7 +93,7 @@ tests/Persistence/CrestCreates.Data.PalORM.AotHost/           Runtime.Persistenc
 - 注册与 JSON：复用现有每程序集激活（`AddGeneratedCrud` 贡献 + handler module + per-Host JSON configurator）与 JsonContracts 预编译 root 闭合；PalORM 变体不得引入运行时反射或宽泛 preservation root。多程序集模型、继承/值转换/nullable、真实表 drift（`ValidateSchemaAsync` 夹具）纳入验收。
 - 部署：生产 schema 版本化沿用既有显式部署迁移路径（PORM-I08），不引入第二迁移框架；`MigrateAsync` 仅限测试夹具/专用容器。
 
-验收（落地入口，2026-12-09）：`PalOrmGeneratedCrudNativePipelineTests`（Native publish/link/run + 真实 PG，含错误期望负控）；`PersistenceCompositionTests`（隔离 feed 的 crest.4 包身份与独立 NuGet 消费 + 真实基类实体 AOT 消费者）；`tests/Issue197/P4aMaterialization`（真实 `Asset` 聚合声明→生成→PG 运行时全链）；映射负控（未知/重复/非法声明、工厂参数双射、`ISoftDelete`、未知类型 → `CCCREPO006`，无静默回退）。
+验收（落地入口，2026-12-09）：`PalOrmGeneratedCrudNativePipelineTests`（Native publish/link/run + 真实 PG，含错误期望负控）；`PersistenceCompositionTests`（隔离 feed 的 crest.4 包身份与独立 NuGet 消费 + 真实基类实体 AOT 消费者）；`tests/Persistence/CrestCreates.PalORM.Materialization.Tests`（真实 `Asset` 聚合声明→生成→PG 运行时全链，含 R4-02 同形状基准与 R4-03 组织范围对照；已并入 solution/CI）；映射负控（未知/重复/非法声明、工厂参数双射、`ISoftDelete`、未知类型 → `CCCREPO006`，无静默回退）。
 
 ### 3.6 P5：业务金链（AssetManagement 先行）
 

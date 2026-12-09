@@ -10,6 +10,11 @@ public sealed class InMemoryAssetStore : IAssetStore
 {
     private readonly ConcurrentDictionary<(string Tenant, Guid Id), Asset> _assets = new();
 
+    // R5-01: check-and-update must be atomic. ConcurrentDictionary only makes the
+    // individual TryGetValue/assignment atomic, so two snapshots carrying the same
+    // stamp could both pass the guard and last-writer-wins would silently drop one.
+    private readonly object _writeGate = new();
+
     public Task InitializeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     public Task AddAsync(Asset asset, CancellationToken cancellationToken = default)
@@ -28,11 +33,16 @@ public sealed class InMemoryAssetStore : IAssetStore
 
     public Task UpdateAsync(Asset asset, string expectedConcurrencyStamp, CancellationToken cancellationToken = default)
     {
-        if (!_assets.TryGetValue((asset.TenantId, asset.Id), out var current)
-            || current.ConcurrencyStamp != expectedConcurrencyStamp)
-            throw new InvalidOperationException($"Asset '{asset.Id}' was changed.");
-        asset.SetConcurrencyStamp(Guid.NewGuid().ToString("N"));
-        _assets[(asset.TenantId, asset.Id)] = Snapshot(asset);
+        lock (_writeGate)
+        {
+            // Snapshot CAS: the persisted stamp string decides the write, never entity identity.
+            if (!_assets.TryGetValue((asset.TenantId, asset.Id), out var current)
+                || current.ConcurrencyStamp != expectedConcurrencyStamp)
+                throw new InvalidOperationException($"Asset '{asset.Id}' was changed.");
+            asset.SetConcurrencyStamp(Guid.NewGuid().ToString("N"));
+            _assets[(asset.TenantId, asset.Id)] = Snapshot(asset);
+        }
+
         return Task.CompletedTask;
     }
 

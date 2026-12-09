@@ -18,7 +18,7 @@ using PalORM;
 using PalORM.PostgreSql;
 using Xunit;
 
-namespace CrestCreates.P4aMaterialization.Tests;
+namespace CrestCreates.PalORM.Materialization.Tests;
 
 /// <summary>
 /// #197 P4a S-A6 runtime gate: the real <see cref="Asset"/> aggregate (private setters, stamped static
@@ -262,6 +262,40 @@ public class MaterializedAssetRuntimeTests : IAsyncLifetime
             (await repository.GetAsync(foreignId)).Should().BeNull("cross-tenant rows stay invisible");
             var visible = await repository.GetListAsync();
             visible.Should().OnlyContain(asset => asset.TenantId == TenantA);
+        });
+    }
+
+    [Fact]
+    public async Task Organization_scope_keeps_own_organization_rows_and_hides_foreign_ones()
+    {
+        SetTenant(TenantA);
+        var organization = Guid.NewGuid();
+        var otherOrganization = Guid.NewGuid();
+        var inOrganization = Guid.NewGuid();
+        var foreign = Guid.NewGuid();
+
+        await WithWorkAsync(async scope =>
+        {
+            var repository = ResolveRepository(scope);
+            await repository.InsertAsync(new Asset(
+                inOrganization, TenantA, "SA6-O001", "Own lab", "org", "tools", organization, null,
+                _actor.ToString()));
+            await repository.InsertAsync(new Asset(
+                foreign, TenantA, "SA6-O002", "Other lab", "org", "tools", otherOrganization, null,
+                _actor.ToString()));
+        });
+
+        _user.SetOrganizationScoped(_actor, organization);
+
+        await WithWorkAsync(async scope =>
+        {
+            var repository = ResolveRepository(scope);
+            var visible = await repository.GetListAsync();
+            visible.Select(asset => asset.Id).Should().BeEquivalentTo(
+                new[] { inOrganization },
+                "the Organization scope keeps exactly the current organization's rows");
+            (await repository.GetAsync(foreign)).Should().BeNull("other organizations stay invisible");
+            (await repository.GetAsync(inOrganization)).Should().NotBeNull();
         });
     }
 

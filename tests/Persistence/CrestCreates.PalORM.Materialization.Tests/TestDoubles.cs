@@ -3,7 +3,7 @@ using CrestCreates.Domain.DomainEvents;
 using CrestCreates.Domain.Shared.Enums;
 using CrestCreates.MultiTenancy.Abstract;
 
-namespace CrestCreates.P4aMaterialization.Tests;
+namespace CrestCreates.PalORM.Materialization.Tests;
 
 public sealed record AssetProbeEvent(string Description, DateTime OccurredOn) : IDomainEvent;
 
@@ -110,5 +110,14 @@ public sealed class MutableCurrentUser : ICurrentUser
         UserName = "self-scoped";
         IsAuthenticated = true;
         DataScopeValue = (int)DataScope.Self;
+    }
+
+    public void SetOrganizationScoped(Guid id, Guid organizationId)
+    {
+        Id = id.ToString();
+        UserName = "org-scoped";
+        IsAuthenticated = true;
+        OrganizationId = organizationId;
+        DataScopeValue = (int)DataScope.Organization;
     }
 }

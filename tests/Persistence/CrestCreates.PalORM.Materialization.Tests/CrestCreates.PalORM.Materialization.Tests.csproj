@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
-    <RootNamespace>CrestCreates.P4aMaterialization.Tests</RootNamespace>
-    <AssemblyName>CrestCreates.P4aMaterialization.Tests</AssemblyName>
+    <RootNamespace>CrestCreates.PalORM.Materialization.Tests</RootNamespace>
+    <AssemblyName>CrestCreates.PalORM.Materialization.Tests</AssemblyName>
     <OutputType>Library</OutputType>
     <IsPackable>false</IsPackable>
     <Nullable>enable</Nullable>
@@ -40,6 +40,9 @@
          Domain assembly; this host declares the storage identity and the CRUD precompile chain emits
          the crest.4 *.palorm-mapping.json declaration for it before CoreCompile. -->
     <CrestPalOrmMapping Include="CrestCreates.Sample.AssetManagement.Domain.Entities.Asset" Table="p4a_sa6_assets" />
+    <!-- R4-02: same-shape baseline for the isolated multi-round materialization benchmark. It inherits
+         the same base chain as Asset but materializes through the object-initializer strategy. -->
+    <CrestPalOrmMapping Include="CrestCreates.PalORM.Materialization.Tests.BaselineAssetRow" Table="p4a_sa6_baseline_assets" />
   </ItemGroup>
 
   <Import Project="../../../src/Tooling/CrestCreates.JsonContracts.BuildTasks/build/CrestCreates.JsonContracts.Build.Repository.props" />

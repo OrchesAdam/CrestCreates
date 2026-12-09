@@ -68,13 +68,11 @@ public sealed record PalOrmExternalMappingDeclaration(
         AppendJsonString(builder, TableName);
         builder.Append(",\"key\":");
         AppendJsonString(builder, KeyPropertyName);
-        builder.Append(",\"factory\":");
-        if (FactoryMethodName is null)
+        // crest.4 rejects a present-but-null factory, so the object-initializer strategy omits the
+        // key entirely; the fork treats an absent factory as the object-initializer materialization.
+        if (FactoryMethodName is not null)
         {
-            builder.Append("null");
-        }
-        else
-        {
+            builder.Append(",\"factory\":");
             AppendJsonString(builder, FactoryMethodName);
         }
 
