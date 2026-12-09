@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Data.Common;
 using System.Linq;
 using System.Threading;
@@ -25,13 +26,15 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
     /// </remarks>
     public sealed class PalOrmUnitOfWork<TProvider> : UnitOfWorkWithEvents,
         IUnitOfWorkAbandonable, IUnitOfWorkCommittedNotifier, IUnitOfWorkManagedResource,
-        IUnitOfWorkDomainEventTracker, IPalOrmUnitOfWorkCommands
+        IUnitOfWorkDomainEventTracker, IPalOrmUnitOfWorkCommands, IUnitOfWorkTransactionLeaseProvider
         where TProvider : IDbProvider
     {
         private readonly DbOptions _options;
         private readonly List<IHasDomainEvents> _trackedEntities = new();
         private readonly object _resourceIdentity = new();
+        private readonly Guid _leaseResourceId = Guid.NewGuid();
         private object? _transactionIdentity;
+        private Guid _transactionLeaseId = Guid.NewGuid();
         private UnitOfWorkExecutionTokenSource? _ownerFrameSource;
         private DbConnection? _connection;
         private DataSession<TProvider>? _session;
@@ -157,6 +160,7 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
                 _connection = connection;
                 _transaction = transaction;
                 _transactionIdentity = new object();
+                _transactionLeaseId = Guid.NewGuid();
                 _session = session;
                 _rollbackConfirmedCleanupPending = false;
                 // 捕获发起 Begin 的受管帧：显式结算只允许该帧（join 参与者帧 IsOwner=false 不得结算）。
@@ -334,6 +338,104 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
             => _session
                 ?? throw new InvalidOperationException(
                     "The PalORM unit of work has no active managed transaction; commands require a started unit of work.");
+
+        /// <summary>
+        /// CAP 参与入口（P5 D5）：仅为「当前受管窗口 + 本 owner 帧 + 活动事务」签发受限借用 lease。
+        /// 无活动事务、非 owner 帧、终态/已释放一律拒绝；lease 的 live 有效性绑定本事务关联与
+        /// owner 生命周期。公开 lease 不携带任何生命周期或原生命柄。
+        /// </summary>
+        public bool TryAcquireCurrentLease(out UnitOfWorkTransactionLease? lease)
+        {
+            lease = null;
+            var transaction = _transaction;
+            if (transaction is null || _session is null)
+            {
+                return false;
+            }
+
+            if (_ownerFrameSource is not { } owner
+                || !UnitOfWorkExecutionContext.TryGetCurrentFrameSource(out var currentFrame)
+                || !ReferenceEquals(currentFrame, owner)
+                || owner.State != UnitOfWorkState.Active
+                || owner.IsReleased)
+            {
+                return false;
+            }
+
+            var resource = new UnitOfWorkResourceIdentity(
+                OrmProvider.PalORM,
+                typeof(DataSession<TProvider>).FullName ?? typeof(DataSession<TProvider>).Name,
+                _leaseResourceId);
+            lease = new UnitOfWorkTransactionLease(
+                resource,
+                new PalOrmTransactionIdentity(this, transaction, owner, _transactionLeaseId));
+            return true;
+        }
+
+        /// <summary>
+        /// Provider 专属借用准入：lease 的资源实例必须是本单元，且当前仍满足 lease 签发条件；
+        /// 原生事务只在本次调用内借出，不转移所有权。
+        /// </summary>
+        internal bool TryBorrowCurrentLeaseOwned(Guid resourceInstanceId, out DbTransaction? transaction)
+        {
+            transaction = null;
+            if (resourceInstanceId != _leaseResourceId)
+            {
+                return false;
+            }
+
+            if (!TryAcquireCurrentLease(out var lease) || lease is null || !lease.IsValid)
+            {
+                return false;
+            }
+
+            transaction = _transaction;
+            return transaction is not null;
+        }
+
+        private sealed class PalOrmTransactionIdentity : IUnitOfWorkTransactionIdentity
+        {
+            private readonly PalOrmUnitOfWork<TProvider> _owner;
+            private readonly DbTransaction _transaction;
+            private readonly UnitOfWorkExecutionTokenSource _ownerSource;
+            private UnitOfWorkNativeTransactionMarker? _marker;
+
+            public PalOrmTransactionIdentity(
+                PalOrmUnitOfWork<TProvider> owner,
+                DbTransaction transaction,
+                UnitOfWorkExecutionTokenSource ownerSource,
+                Guid transactionId)
+            {
+                _owner = owner;
+                _transaction = transaction;
+                _ownerSource = ownerSource;
+                TransactionId = transactionId;
+            }
+
+            public Guid TransactionId { get; }
+
+            public bool IsCompleted
+                => _ownerSource.State != UnitOfWorkState.Active
+                   || _ownerSource.IsReleased
+                   || !ReferenceEquals(_owner._transaction, _transaction);
+
+            public IsolationLevel? IsolationLevel
+            {
+                get
+                {
+                    try
+                    {
+                        return _transaction.IsolationLevel;
+                    }
+                    catch (Exception)
+                    {
+                        return null;
+                    }
+                }
+            }
+
+            public object NativeTransaction => _marker ??= new UnitOfWorkNativeTransactionMarker(TransactionId);
+        }
 
         /// <summary>
         /// 开始准入：参与者帧（IsOwner=false）内不得在共享实例上开新事务。

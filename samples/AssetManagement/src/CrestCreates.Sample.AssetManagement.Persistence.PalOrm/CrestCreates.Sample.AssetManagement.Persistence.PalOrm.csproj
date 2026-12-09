@@ -11,6 +11,7 @@
     <ProjectReference Include="../CrestCreates.Sample.AssetManagement.Application/CrestCreates.Sample.AssetManagement.Application.csproj" />
     <ProjectReference Include="../CrestCreates.Sample.AssetManagement.Domain/CrestCreates.Sample.AssetManagement.Domain.csproj" />
     <ProjectReference Include="../../../../src/Persistence/CrestCreates.Data.PalORM/CrestCreates.Data.PalORM.csproj" />
+    <ProjectReference Include="../../../../src/Persistence/CrestCreates.Runtime.Persistence.PostgreSql/CrestCreates.Runtime.Persistence.PostgreSql.csproj" />
     <ProjectReference Include="../../../../src/Tooling/CrestCreates.JsonContracts.BuildTasks/CrestCreates.JsonContracts.BuildTasks.csproj"
                       ReferenceOutputAssembly="false"
                       PrivateAssets="all"

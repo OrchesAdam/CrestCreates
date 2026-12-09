@@ -19,6 +19,7 @@ namespace CrestCreates.Sample.AssetManagement.PalOrmHost.Tests;
 /// PostgreSQL. The host starts with reflection-based JSON disabled, so a successful round trip also
 /// proves the generated JSON-root closure on the final options.
 /// </summary>
+[Collection("palorm-host")]
 public sealed class AssetCatalogGeneratedCrudTests : IAsyncLifetime
 {
     private const string TenantA = "tenant-a";

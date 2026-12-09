@@ -42,9 +42,12 @@ public sealed class AssetPalOrmHostFactory : WebApplicationFactory<Program>
         await using (var connection = new NpgsqlConnection(BusinessConnectionString))
         {
             await connection.OpenAsync();
-            await using var command = connection.CreateCommand();
-            command.CommandText = await File.ReadAllTextAsync(ScriptPath("asset_catalog_entries_v1.sql"));
-            await command.ExecuteNonQueryAsync();
+            foreach (var script in new[] { "asset_records_v1.sql", "asset_catalog_entries_v1.sql" })
+            {
+                await using var command = connection.CreateCommand();
+                command.CommandText = await File.ReadAllTextAsync(ScriptPath(script));
+                await command.ExecuteNonQueryAsync();
+            }
         }
     }
 

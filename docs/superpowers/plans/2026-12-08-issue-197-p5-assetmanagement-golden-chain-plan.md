@@ -253,3 +253,20 @@ P5 在 P4a 收敛后的编译期持久化模型上完成 AssetManagement 金链�
   `CrestCreates.Sample.AssetManagement.PalOrmHost.Tests`（真实宿主 + PG + 独立 schema）
   4/4：生成端点落库、失败体 JSON root 闭合、403 负控、跨租户隔离。受影响回归：E2E
   148/148（默认模式零变化）、Boundary 333/333（拆分环境门控）、整解构建 0 错误。
+- **S3（2026-12-09）完成**：lease × Outbox 共享事务 seam——`PalOrmUnitOfWork` 实现
+  `IUnitOfWorkTransactionLeaseProvider`（仅 owner 受管帧 + 活动事务签发；事务身份
+  live 有效性绑定 owner State/IsReleased 与事务引用，终态/释放后即使
+  `CurrentTransaction` 残留也失效；公开 lease 不携带生命周期句柄）；新增 Provider 专属
+  借用边界 `IPalOrmTransactionBorrower`（lease 失效/Provider 不符/资源实例不符/窗口
+  不活动确定性拒绝，句柄只在本次调用借出）；DI 侧补充 lease provider 与 borrower 注册
+  （`Data.Abstractions` 对 PalORM 开 `InternalsVisibleTo`，与 EF 边界同口径）。示例
+  `AssetOutboxAppender`（Persistence.PalOrm）经 lease → borrower → `NpgsqlTransaction`
+  → `IPostgreSqlOutboxAppender` 双重校验（窗口外/异 Provider/非 Npgsql 各自拒绝）。
+  宿主准入：palorm 模式下业务库 × Runtime 库 host/port/database 同一性启动期拒绝
+  （PORM-I09/D4），`CapPublishReadinessValidator` 在场即启动期拒绝（PORM-I09）。
+  新增 `PalOrmBusinessOutboxCompositionTests`（真实宿主 + PG，业务 schema 与 Runtime
+  schema 分离）：提交双行原子、未完成窗口回滚两侧零残留、窗口外 append 拒绝、
+  `CompleteAsync` 后 lease 失效且 borrower 停止借出，4/4。受影响回归：PalOrmHost 8/8
+  （S2 CRUD 零回归）、S1 PalOrm 5/5、OrmProviders 538/538、P4a Materialization
+  10/10、IntegrationTests `~PalOrm` 76/76、E2E 148/148（2 例 live 门控跳过）、
+  Boundary 333/333、整解构建 0 错误。证据：`logs/issue-197-p5/s3/README.md`。

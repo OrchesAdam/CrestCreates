@@ -57,6 +57,7 @@ using CrestCreates.Sample.AssetManagement.Host.Json;
 using CrestCreates.Sample.AssetManagement.Host.Projections;
 using CrestCreates.Sample.AssetManagement.Host.ProductionRelease;
 using CrestCreates.Sample.AssetManagement.Persistence;
+using CrestCreates.Sample.AssetManagement.Persistence.PalOrm;
 using CrestCreates.Schema;
 using CrestCreates.Schema.Abstractions;
 using CrestCreates.Workflow;
@@ -229,6 +230,22 @@ internal sealed class AssetHostModule : ModuleBase
                 Pooling = false
             }.ConnectionString;
 
+            // P5 D4：Outbox 共享事务要求业务库与 Runtime 库是同一物理 PostgreSQL 数据库
+            // （schema 可不同）；异库在启动期确定性拒绝。
+            var runtimeIdentity = new NpgsqlConnectionStringBuilder(runtimeConnectionString);
+            var businessIdentity = new NpgsqlConnectionStringBuilder(businessConnectionString);
+            if (!string.Equals(runtimeIdentity.Host, businessIdentity.Host, StringComparison.OrdinalIgnoreCase)
+                || runtimeIdentity.Port != businessIdentity.Port
+                || !string.Equals(
+                    runtimeIdentity.Database ?? runtimeIdentity.Username,
+                    businessIdentity.Database ?? businessIdentity.Username,
+                    StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    "PORM-I09/D4: the PalORM business database must be the same PostgreSQL database as the runtime " +
+                    "persistence database; cross-database outbox composition is rejected at startup.");
+            }
+
             services.Replace(ServiceDescriptor.Scoped<ICurrentTenant, AssetExecutionCurrentTenant>());
             services.AddUnitOfWork();
             services.AddPalOrmUnitOfWork<PostgreSqlProvider>(_ => new DbOptions
@@ -247,6 +264,7 @@ internal sealed class AssetHostModule : ModuleBase
                     sp.GetRequiredService<ICurrentUser>(),
                     currentUserProvider: null,
                     sp.GetRequiredService<DataFilterState>()));
+            services.AddScoped<AssetOutboxAppender>();
             FeatureActivation.AddGeneratedCrud(services);
         }
         services.AddSingleton<ISchemaRegistry>(schemaRegistry);
@@ -297,6 +315,21 @@ internal sealed class AssetHostModule : ModuleBase
     public override async Task OnApplicationInitializationAsync(IHost host)
     {
         var services = host.Services;
+
+        // P5 D6/PORM-I09：PalORM × CAP 不共享受管事务——CAP 在该宿主组合中在场即启动期拒绝
+        // （只探测 CAP 校验器本身，不提前实例化其他 HostedService）。
+        if (_palormScenario)
+        {
+            var capReadinessType = Type.GetType(
+                "CrestCreates.DistributedTransaction.CAP.BackgroundServices.CapPublishReadinessValidator, " +
+                "CrestCreates.DistributedTransaction.CAP");
+            if (capReadinessType is not null && services.GetService(capReadinessType) is not null)
+            {
+                throw new InvalidOperationException(
+                    "PORM-I09: the CAP distributed transaction provider supports EF Core managed transactions only; " +
+                    "PalORM and CAP cannot be composed in the same host.");
+            }
+        }
 
         // #129 S2.3: compose the host capability registry from its static catalog plus exactly the
         // generated contributions this host activated; mapping verifies the frozen result.
