@@ -323,3 +323,14 @@ P5 在 P4a 收敛后的编译期持久化模型上完成 AssetManagement 金链�
   lease 借用（owner 帧签发、live 失效、借用规则与拒绝面）、Outbox 准入（同库启动期
   拒绝、双闸、提交/回滚原子、at-least-once + 回执 CAS、A/B 崩溃语义、探针端点与 seam
   的激活条件）、CAP 不支持（PORM-I09）与验证入口。逐条对照 S3–S7 实现与测试。
+- **S9（2026-12-09）完成**：证据收口——G5 对照表 + README/JSON 写入
+  `logs/issue-197-p5/g5/`（gitignored 本地归档）；最终串行回归于 HEAD `b07a037b`：
+  PalOrmHost 18/18、PalOrm 5/5、AssetManagement 31/31、E2E 148/148（2 跳）、
+  OrmProviders 538/538、Materialization 10/10、IntegrationTests ~PalOrm 76/76、
+  Boundary 333/333（11m41s）、整解构建 0 错误；native 证据沿用 S7（其后仅文档变更）。
+  回归期间 Materialization 两次 6/10 失败，诊断为 `cc-197-pg` 上 136 个测试残留
+  schema 抬高迁移末尾库级 `ANALYZE` 超过 `DbOptions.Testing` 5s 命令预算，清理后
+  10/10（2s）——环境卫生事件，非代码回归；E2E 夹具的 schema 泄漏为预存问题，
+  本波未改动，建议后续单独处理。诚实边界（CAP 不支持、同库约束、seam 覆盖范围、
+  平台承诺、single-file IL 盲区、远端 CI NOT_RUN）汇总于 G5 README。独立审查待
+  维护者经 PR 流程进行；无合并动作。
