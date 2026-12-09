@@ -170,6 +170,44 @@ query adapter；实体须携带 PalORM `[Table]`/`[Key]` 授权映射，且 `[En
 （NativeAOT publish/link/run 门禁）、`tests/Tooling/CrestCreates.JsonContracts.Build.PackageTests/Crud`
 （独立 MSBuild 消费者）。
 
+### 6.5 P5 金链组合边界（Issue #197 P5，2026-12-09）
+
+AssetManagement 金链在 palorm profile 下组合了「生成 CRUD 轨 + 领域聚合轨 + 同请求
+Outbox」。以下边界与既有保证：
+
+1. **暴露分类**：`AssetCatalogEntry` 为 `[Entity(OrmProvider="PalOrm", CrudExposure=Full)]`
+   + `[GenerateCrudService]`（双重显式授权，五个 CRUD 权限）；`Asset` 聚合显式
+   `CrudExposure.None`——聚合无生成写入口是设计约束，不是缺口。删除端点要求 `If-Match`
+   携带当前戳；stale 写返回非成功且不覆盖。
+2. **物化契约**：`Asset` 经消费者外部映射（§7，路线 B 直映）落到 `asset_records`；
+   `PalOrmAssetStore` 为薄适配；业务 DDL（`asset_records`/`asset_catalog_entries`/
+   `asset_record_change_effects`）由部署侧/脚本在宿主启动前应用（PORM-I08）。palorm
+   模式 `IAssetStore` 由 `UnitOfWorkAssetStore` 包装——每次 store 调用开/加入工作单元
+   窗口（per-call 原子性；跨调用原子性从未由 in-memory 路径承诺）。
+3. **lease 借用**：`PalOrmUnitOfWork` 实现 `IUnitOfWorkTransactionLeaseProvider`，仅在
+   owner 受管帧 + 活动事务时签发；lease 的 live 有效性绑定 owner `State`/`IsReleased`
+   与事务引用（终态/释放即失效，不依赖驱动清理）。原生句柄只能经
+   `IPalOrmTransactionBorrower.TryBorrow` 在本次调用内借出，不得 Dispose/Commit/
+   Rollback，不得跨 scope 持有；窗口外/过期 lease 确定性拒绝。
+4. **Outbox 准入**：业务库与 Runtime 库必须是同一物理 PostgreSQL 数据库（可不同
+   schema），异库组合在启动期拒绝（PORM-I09/D4）；appender 要求活动 PalORM lease +
+   `NpgsqlTransaction`，既有 writer 的 host/port/database 同一性校验作为第二道闸。
+   业务行与 outbox 行同事务提交、回滚零残留；投递 at-least-once，消费效果经回执
+   `on conflict (message_id) do nothing` CAS 达到效果恰好一次（不宣称投递恰好一次）。
+   崩溃语义：提交确认前崩溃 → 两行均回滚（A 类）；提交确认后崩溃（未投递）→ 重启后
+   由 dispatch claim 重放一次、效果 1（B 类）。palorm 探针端点（`/api/p5/health`、
+   `/api/p5/asset-record-change`）仅在 palorm 模式注册；崩溃 seam 需测试专属环境变量
+   且未启用时请求 seam 头确定性失败，Native/默认运行不设置该变量。
+5. **CAP 不支持**：CAP 受管事务 provider 仍仅 EF Core；palorm 模式初始化期探测
+   `CapPublishReadinessValidator` 在场即拒绝（PORM-I09），不为 PalORM 实现 CAP
+   provider，既有 CAP/EF 契约不变。
+
+验证入口：`samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.PalOrm.Tests`
+（store + 版本化 DDL）、`...PalOrmHost.Tests`（生成 CRUD、lease×Outbox 组合与拒绝矩阵、
+A/B 崩溃 kill/重启、palorm 金链 profile gate）、`...E2E.Tests`（默认/candidate/evolution
+零变化）、`samples/AssetManagement/scripts/run-nativeaot-golden-scenario.sh`
+（native palorm profile + 产物复合信号）。限定 linux-x64 / PostgreSQL 16 已执行。
+
 ## 7. PalORM 编译期持久化模型与物化契约（Issue #197 P4a，2026-12-09）
 
 P4a 起 PalORM 持久化走「消费者声明映射、编译期物化」：领域实体源码不新增 ORM 注解，

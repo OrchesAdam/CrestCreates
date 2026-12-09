@@ -317,3 +317,9 @@ P5 在 P4a 收敛后的编译期持久化模型上完成 AssetManagement 金链�
   含既有 management sentinel）、两类 invalid-selector 负控通过、产物断言通过；
   `AssetAotFixtureTests` 增 palorm sentinel 断言（预算 20 分钟）。回归：E2E 148/148
   （2 跳）、整解构建 0 错误。证据：`logs/issue-197-p5/s7/README.md`。
+- **S8（2026-12-09）完成**：文档同步——`docs/Feature/OrmProviderSupportMatrix.md` §6 增加
+  §6.5「P5 金链组合边界」：暴露分类（Full+GenerateCrudService 双授权、聚合 `None`、
+  删除 `If-Match`）、物化契约（路线 B 直映、启动前版本化 DDL、per-call 工作单元包装）、
+  lease 借用（owner 帧签发、live 失效、借用规则与拒绝面）、Outbox 准入（同库启动期
+  拒绝、双闸、提交/回滚原子、at-least-once + 回执 CAS、A/B 崩溃语义、探针端点与 seam
+  的激活条件）、CAP 不支持（PORM-I09）与验证入口。逐条对照 S3–S7 实现与测试。
