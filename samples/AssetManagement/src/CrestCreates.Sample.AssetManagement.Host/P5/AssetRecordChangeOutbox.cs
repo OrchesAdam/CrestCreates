@@ -216,4 +216,45 @@ public sealed class AssetRecordChangeRecorder(
         seam.Emit(crashSeam, AssetRecordChangeSeam.AfterCommit);
         return new AssetRecordChangeOutcome(entry.Id, messageId);
     }
+
+    /// <summary>回滚负控（金链轨 3）：同一窗口内写入业务行与 Outbox 后显式回滚，两侧零残留。</summary>
+    public async Task<AssetRecordChangeOutcome> RecordAndRollbackAsync(
+        string code, string name, CancellationToken cancellationToken = default)
+    {
+        var tenantId = currentTenant.Id
+            ?? throw new InvalidOperationException("The asset record-change probe requires a tenant execution identity.");
+
+        await using var work = unitOfWorkManager.BeginScope();
+        await work.StartAsync(cancellationToken);
+        var entry = new AssetCatalogEntry { Code = code, Name = name };
+        await repository.InsertAsync(entry, cancellationToken);
+
+        var messageId = $"asset.record-changed:{entry.Id:N}";
+        var occurredAt = DateTimeOffset.UtcNow;
+        var metadata = new OutboxMessageMetadata
+        {
+            MessageId = messageId,
+            TenantId = tenantId,
+            ContractId = AssetRecordChangedEvent.ContractId,
+            PayloadTypeId = AssetRecordChangedEvent.ContractId,
+            EventName = AssetRecordChangedEvent.ContractId,
+            EventVersion = 1,
+            RequiredConsumerIds = [],
+            OccurredAt = occurredAt,
+            CreatedAt = occurredAt
+        };
+        var payload = new AssetRecordChangedEvent
+        {
+            MessageId = messageId,
+            AssetId = entry.Id,
+            TenantId = tenantId,
+            Code = code
+        };
+        await appender.AppendAsync(
+            messageFactory.Create(metadata, payload, AssetHostJsonContext.Default.AssetRecordChangedEvent),
+            cancellationToken);
+
+        await work.RollbackAsync(cancellationToken);
+        return new AssetRecordChangeOutcome(entry.Id, messageId);
+    }
 }

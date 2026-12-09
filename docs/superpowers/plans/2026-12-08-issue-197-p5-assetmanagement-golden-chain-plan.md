@@ -294,3 +294,14 @@ P5 在 P4a 收敛后的编译期持久化模型上完成 AssetManagement 金链�
   （attempt≥2）效果仍 1。JIT 链：同请求提交、重复投递单效果、并发租户隔离、stale-stamp
   拒绝。PalOrmHost 套件 17/17；S5a 回归 E2E 148/148（2 跳）、AssetManagement 31/31。
   证据：`logs/issue-197-p5/s5/README.md`。
+- **S6（2026-12-09）完成**：palorm golden profile 三轨 + 总 sentinel。palorm 模式下
+  `IAssetStore` 由 `UnitOfWorkAssetStore`（每次调用开/加入工作单元窗口）包装
+  `PalOrmAssetStore`，既有金链断言经业务 schema 重新成立（SQLite 断言按 profile 分支，
+  默认模式不变）；`AssetPalormGoldenScenario` 依序运行轨 2（既有
+  `AssetGoldenScenario.RunAsync` 全链重跑）→ 轨 1（生成 CRUD 全矩阵：create/get/
+  search/update/stale 拒绝/If-Match 删除/删除后 404/跨租户/403）→ 轨 3（同请求 Outbox
+  提交两行一致 + 显式回滚零残留），全部通过后打印
+  `CRESTCREATES_ASSET_PALORM_GOLDEN_OK`。新增 `PalOrmGoldenProfileTests` spawn 真实
+  宿主执行 `--golden-scenario --golden-scenario-profile=palorm`，断言退出码 0 + sentinel。
+  PalOrmHost 18/18；回归 E2E 148/148（2 跳）、AssetManagement 31/31、Boundary
+  333/333、整解构建 0 错误。证据：`logs/issue-197-p5/s6/README.md`。

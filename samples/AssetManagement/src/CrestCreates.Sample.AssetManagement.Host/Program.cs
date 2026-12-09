@@ -85,9 +85,11 @@ if (palormProfile)
 if (goldenScenario)
 {
     await app.StartAsync();
-    try { return candidateGoldenScenario
-        ? await AssetGoldenScenario.RunCandidateV2Async(app)
-        : await AssetGoldenScenario.RunAsync(app); }
+    try { return palormProfile
+        ? await AssetPalormGoldenScenario.RunAsync(app)
+        : candidateGoldenScenario
+            ? await AssetGoldenScenario.RunCandidateV2Async(app)
+            : await AssetGoldenScenario.RunAsync(app); }
     finally { await app.StopAsync(); }
 }
 

@@ -273,6 +273,12 @@ internal sealed class AssetHostModule : ModuleBase
                     currentUserProvider: null,
                     sp.GetRequiredService<DataFilterState>()));
             services.AddScoped<AssetOutboxAppender>();
+            // P5 D7 轨 2：领域写路径改用 PalORM store（包装器每次调用开/加入工作单元窗口）。
+            services.RemoveAll<IAssetStore>();
+            services.AddScoped<PalOrmAssetStore>();
+            services.AddScoped<IAssetStore>(sp => new UnitOfWorkAssetStore(
+                sp.GetRequiredService<IUnitOfWorkManager>(),
+                sp.GetRequiredService<PalOrmAssetStore>()));
             services.AddScoped<AssetRecordChangeRecorder>();
             services.AddSingleton<AssetRecordChangeSeam>();
             services.AddSingleton(new AssetRecordChangeStoreOptions(businessConnectionString));
