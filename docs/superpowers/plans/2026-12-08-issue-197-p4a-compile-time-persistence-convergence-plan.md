@@ -482,9 +482,54 @@ internal interface ICrudProviderEmitter
   fork crest.4 正式包 + Crest 声明发射 + RMC 适配；路线 A：预生成 record/mapper + RMC
   适配。真实基类实体夹具转绿：映射成功、Rehydrate 物化、DomainEvents 不入库且仍归属
   实体、私有 setter 不被触碰、聚合 CRUD 暴露为 None、审计/并发/租户语义不回退。
+  - **S-A6 完成（2026-12-09，PR #209，`156c645c`/`3446cf77`/`a1856ad2`）**：冻结 crest.4
+    正式包（Core/PostgreSql/SourceGen `7.1.0-crest.4`，vendored 于 `third_party/palorm-feed/`
+    并附 SHA256；fork `OrchesAdam/PalORM` @ `9b34c4bb`），移除
+    `CrestCreatesPalOrmVersionOverride`、lock 文件重定向与全部 `#if PALORM_RMC`。声明管线
+    （路线 B，无同轮 SG-to-SG）：`@(CrestPalOrmMapping)` → CRUD 预编译 → 元数据符号解析
+    （真实实体，internal setter 不可达）→ CCCREPO006 fail-closed（未知/重复/非法 JSON、
+    factory 参数数/CLR 类型双射、`ISoftDelete` 拒绝）→ schemaVersion-1 声明 JSON 作为
+    AdditionalFile → crest.4 源生成器同轮 CoreCompile 生成 RowFactory/Migration；无映射项
+    的工程发射确定性空声明（`{"schemaVersion":1,"entities":[]}`，crest.4 解析器接受）。
+    真实聚合证据 `P4aMaterialization`（solution 外）8/8：17 列 snake_case、key `Id`、
+    factory `Rehydrate`、tenantAware、无 `DomainEvents`；`CrudExposure.None` → 输出清单
+    `Entries: []`；PG（`cc-197-pg`）运行时断言 schema 校验、私有 setter 不受触碰的往返
+    物化、DomainEvents 归属聚合/提交后发布/从不入库、戳轮换与陈旧写拒绝、审计与租户 gate
+    无回归。负控 `PalOrmExternalMappingPrecompileTests` 7/7（CCCREPO006 为 build-task 专属
+    诊断，按设计不入 `AnalyzerReleases.Unshipped.md`）。串行回归全绿：CodeGenerator
+    551/551（18.6 min）、BuildTasks 162/162、PackageTests 34/34、OrmProviders 532/532、
+    IntegrationTests `~PalOrm` 70/70（`cc-197-pg`）。证据归档
+    `logs/issue-197-p4a/sa6/phase2/`（gitignored）。
 - **S-A7 打包与 AOT/多程序集**：PackageTests 消费者（真实基类实体 + materializer +
   PalORM + AOT）；路线 B 同时验证 crest.4 包身份与 feed 消费；Native fixture 实跑；
   产物断言沿用 P4 复合信号。
+  - **S-A7 完成（2026-12-09）**：`PersistenceCompositionTests` 两例。测试 A
+    `Package_consumer_pulls_crest4_from_the_local_feed_and_emits_the_mapping_declaration`：
+    Package 运输消费者仅经 `third_party/palorm-feed` 还原 crest.4 三包（隔离
+    globalPackagesFolder），`project.assets.json` 断言三包 `{id}/{version}` 同版本且
+    packageFolders 指向隔离缓存（包身份 + feed 消费证明）；`@(CrestPalOrmMapping)` →
+    声明 JSON 全字段（type/table/key=`Id`/factory=`Rehydrate`/tenantAware/
+    softDelete=false/snake_case 列集）且文本不含 `DomainEvents`；`EmitCompilerGeneratedFiles`
+    产物含表名与 `Rehydrate`；`CrestCreates.Crud.inputs.json` 的 `palOrmMappings` 含
+    `FeedConsumer.FeedMappedItem -> p4a_sa7_feed_items`。测试 B
+    `Native_consumer_materializes_the_real_base_entity_and_keeps_the_p4_native_signal`：
+    真实基类实体（`MustHaveTenantOrganizationEntity<Guid>` + 11 参 `Rehydrate`，私有 ctor）
+    经外部映射走完 AOT 发布（`PublishAotAsync`，消费者工程自身 `PublishAot=true`；全局
+    `-p:PublishAot=true` 会流入所有仓库工程引用，令 netstandard2.0 分析器工程
+    NETSDK1207）；产物断言沿用 P4 复合信号（ELF magic、无入口 `runtimeconfig.json`、
+    无入口托管 DLL、无 `libcoreclr/libhostfxr/libhostpolicy`）；原生运行断言
+    `table/columns/materialize/ddl:PASS` + 总 sentinel
+    `CRESTCREATES_PALORM_EXTERNAL_MAPPING_NATIVE_OK`（工厂经 `DbDataReader` 逐列物化、
+    `CreateTableSqlByDialect` PostgreSQL DDL 就位）。**AOT 弃包缺陷（已修复，诊断为
+    计划偏差）**：.NET 11 SDK `ResolvePackageAssets` 对 `PackageReference
+    PrivateAssets="all"` 的库输出 `CopyToPublishDirectory=false`，publish 双通道均剔除 →
+    ILC 输入缺 `PalORM.Core` → 模块初始化器静态判定必抛
+    `Failed to load assembly 'PalORM.Core'`（运行期 FileNotFoundException）。基建原先对
+    spec 全部包引用硬编码 `PrivateAssets="all"`；新增 `ConsumerSpec.RuntimePackageReferences`
+    通道（运行时包不带私有），测试 A/B 的 PalORM Core/PostgreSql 迁入该通道，SourceGen 与
+    JsonContracts.Build 保持私有（构建时）。Native fixture 实跑：`NativeAotGate` 2/2
+    （crest.4，含负控）。验证（2026-12-09 串行）：PackageTests 全量 36/36（4m38s）。
+    诊断与证据归档 `logs/issue-197-p4a/sa7/`（gitignored）。
 - **S-A8 文档与偏差**：`OrmProviderSupportMatrix.md` 增补编译期模型/暴露边界/物化契约；
   路线 B 落地时同步路线设计 §3.5/§5 的映射发现机制；计划偏差记录；Issue #197 roadmap
   建议（P4a 插入，由维护者同步 Issue）。
