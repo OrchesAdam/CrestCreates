@@ -13,9 +13,16 @@ using CrestCreates.Capability;
 using CrestCreates.Capability.Abstractions;
 using CrestCreates.Capability.Middleware;
 using CrestCreates.Core.Abstractions.Identity;
+using CrestCreates.Data.Abstractions;
+using CrestCreates.Data.PalORM.Extensions;
+using CrestCreates.Data.PalORM.UnitOfWork;
+using CrestCreates.Domain.DataFilter;
+using CrestCreates.Domain.DomainEvents;
+using CrestCreates.Domain.Repositories;
 using CrestCreates.Domain.Shared.Permissions;
 using CrestCreates.DynamicApi;
 using CrestCreates.EventBus.Abstractions;
+using CrestCreates.EventBus.Local;
 using CrestCreates.Form;
 using CrestCreates.Form.Abstractions;
 using CrestCreates.Generated.HttpProjection;
@@ -41,6 +48,8 @@ using CrestCreates.Runtime.Persistence.PostgreSql;
 using CrestCreates.Sample.AssetManagement.Application;
 using CrestCreates.Sample.AssetManagement.Application.Authorization;
 using CrestCreates.Sample.AssetManagement.Application.Handlers;
+using CrestCreates.Sample.AssetManagement.Catalog.Domain;
+using CrestCreates.Sample.AssetManagement.Catalog.Domain.PalOrm.Repositories;
 using CrestCreates.Sample.AssetManagement.Contracts;
 using CrestCreates.Sample.AssetManagement.Contracts.Json;
 using CrestCreates.Sample.AssetManagement.Host.ApprovedReleases;
@@ -55,7 +64,12 @@ using CrestCreates.Workflow.Abstractions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Npgsql;
+using PalORM;
+using PalORM.PostgreSql;
+using FeatureActivation = CrestCreates.Generated.CrestCreates_Sample_AssetManagement_Catalog_Feature.GeneratedCrudActivation;
 
 namespace CrestCreates.Sample.AssetManagement.Host;
 
@@ -71,18 +85,21 @@ internal sealed class AssetHostModule : ModuleBase
     private readonly bool _goldenScenario;
     private readonly bool _candidateGoldenScenario;
     private readonly bool _evolutionScenario;
+    private readonly bool _palormScenario;
     private readonly SqliteAssetStore _assetStore;
 
     public AssetHostModule(
         ConfigurationManager configuration,
         bool goldenScenario,
         bool candidateGoldenScenario,
-        bool evolutionScenario)
+        bool evolutionScenario,
+        bool palormScenario = false)
     {
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _goldenScenario = goldenScenario;
         _candidateGoldenScenario = candidateGoldenScenario;
         _evolutionScenario = evolutionScenario || configuration.GetValue<bool>(AssetProductionEvolutionOperator.EnabledSetting);
+        _palormScenario = palormScenario;
 
         var databasePath = configuration["AssetManagement:DatabasePath"]
             ?? Path.Combine(Path.GetTempPath(), $"crestcreates-assets-{Environment.ProcessId}-{Guid.NewGuid():N}.db");
@@ -195,6 +212,43 @@ internal sealed class AssetHostModule : ModuleBase
         services.AddCrestCompatibilityProjection();
         services.AddGeneratedAppServiceHttp();
         services.AddCrestOpenApi();
+        if (_palormScenario)
+        {
+            // P5 D3/D4: palorm 模式激活——业务连接/租户绑定 + 生成的 PalORM 仓储闭包 +
+            // 每程序集生成 CRUD 激活（贡献、handler module、JSON root、权限目录）。
+            var palormConnectionString = _configuration["AssetManagement:PalOrmConnectionString"]
+                ?? Environment.GetEnvironmentVariable("ASSET_MANAGEMENT_PALORM_CONNECTION_STRING")
+                ?? runtimeConnectionString;
+            var palormSchema = _configuration["AssetManagement:PalOrmSchema"]
+                ?? Environment.GetEnvironmentVariable("ASSET_MANAGEMENT_PALORM_SCHEMA")
+                ?? "crest_asset_business";
+            var businessConnectionString = new NpgsqlConnectionStringBuilder(palormConnectionString)
+            {
+                SearchPath = palormSchema,
+                ApplicationName = "crest-asset-business",
+                Pooling = false
+            }.ConnectionString;
+
+            services.Replace(ServiceDescriptor.Scoped<ICurrentTenant, AssetExecutionCurrentTenant>());
+            services.AddUnitOfWork();
+            services.AddPalOrmUnitOfWork<PostgreSqlProvider>(_ => new DbOptions
+            {
+                ConnectionString = businessConnectionString,
+                ConnectionTimeout = TimeSpan.FromSeconds(5),
+                CommandTimeout = TimeSpan.FromSeconds(30),
+                MaxRetries = 0,
+                CircuitBreakerThreshold = 0
+            });
+            services.TryAddScoped<IDomainEventPublisher, DomainEventPublisher>();
+            services.AddScoped<ICrestRepositoryBase<AssetCatalogEntry, Guid>>(sp =>
+                new AssetCatalogEntryRepository<PostgreSqlProvider>(
+                    sp.GetRequiredService<PalOrmUnitOfWork<PostgreSqlProvider>>(),
+                    sp.GetRequiredService<ICurrentTenant>(),
+                    sp.GetRequiredService<ICurrentUser>(),
+                    currentUserProvider: null,
+                    sp.GetRequiredService<DataFilterState>()));
+            FeatureActivation.AddGeneratedCrud(services);
+        }
         services.AddSingleton<ISchemaRegistry>(schemaRegistry);
         services.AddSingleton<ICapabilityRegistry>(capabilityRegistry);
         services.AddSingleton<IHumanTaskRegistry>(humanTaskRegistry);

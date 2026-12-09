@@ -15,6 +15,12 @@
     <ProjectReference Include="../CrestCreates.Sample.AssetManagement.Domain/CrestCreates.Sample.AssetManagement.Domain.csproj" />
     <ProjectReference Include="../CrestCreates.Sample.AssetManagement.Application/CrestCreates.Sample.AssetManagement.Application.csproj" />
     <ProjectReference Include="../CrestCreates.Sample.AssetManagement.Persistence/CrestCreates.Sample.AssetManagement.Persistence.csproj" />
+    <!-- P5 S2: generated CRUD track — the PalORM-annotated reference-data entity and its
+         consumer Feature (CrestCreatesCrudQueryProvider=PalOrm). -->
+    <ProjectReference Include="../CrestCreates.Sample.AssetManagement.Catalog.Domain/CrestCreates.Sample.AssetManagement.Catalog.Domain.csproj" />
+    <ProjectReference Include="../CrestCreates.Sample.AssetManagement.Catalog.Feature/CrestCreates.Sample.AssetManagement.Catalog.Feature.csproj" />
+    <ProjectReference Include="../../../../src/Persistence/CrestCreates.Data.Abstractions/CrestCreates.Data.Abstractions.csproj" />
+    <ProjectReference Include="../../../../src/Persistence/CrestCreates.Data.PalORM/CrestCreates.Data.PalORM.csproj" />
     <ProjectReference Include="../../../../src/Runtime/Capability/CrestCreates.Capability/CrestCreates.Capability.csproj" />
     <ProjectReference Include="../../../../src/Framework/Api/CrestCreates.DynamicApi/CrestCreates.DynamicApi.csproj" />
     <ProjectReference Include="../../../../src/Framework/Api/CrestCreates.OpenApi/CrestCreates.OpenApi.csproj" />
@@ -46,5 +52,9 @@
     <ProjectReference Include="../../../../src/Runtime/Eventing/CrestCreates.EventBus.Abstractions/CrestCreates.EventBus.Abstractions.csproj" />
     <ProjectReference Include="../../../../src/Runtime/Eventing/CrestCreates.EventBus.Local/CrestCreates.EventBus.Local.csproj" />
     <ProjectReference Include="../../../../src/Framework/Modularity/CrestCreates.Modularity/CrestCreates.Modularity.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- P5 S2/D4: the PalORM provider binding lives in the host's business composition. -->
+    <PackageReference Include="CrestCreates.PalORM.PostgreSql" />
   </ItemGroup>
 </Project>

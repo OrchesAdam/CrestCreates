@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>CrestCreates.Sample.AssetManagement.Catalog.Domain</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- P5 S2: the reference-data entity carries the authored PalORM annotation set
+         ([Table]/[Column]) and [Entity(OrmProvider = "PalOrm")], so the entity generator
+         materializes the typed PalORM repository and the compile-time mapping description inside
+         this assembly. Same consumer shape as the P4 PalOrm fixture. -->
+    <ProjectReference Include="../../../../src/Tooling/CrestCreates.CodeGenerator/CrestCreates.CodeGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../../../src/Framework/Ddd/CrestCreates.Domain.Shared/CrestCreates.Domain.Shared.csproj" />
+    <ProjectReference Include="../../../../src/Framework/Ddd/CrestCreates.Domain/CrestCreates.Domain.csproj" />
+    <ProjectReference Include="../../../../src/Framework/Infrastructure/CrestCreates.DataFilter/CrestCreates.DataFilter.csproj" />
+    <ProjectReference Include="../../../../src/Persistence/CrestCreates.Data.PalORM/CrestCreates.Data.PalORM.csproj" />
+    <ProjectReference Include="../../../../src/Metadata/CrestCreates.Metadata/CrestCreates.Metadata.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CrestCreates.PalORM.SourceGen" PrivateAssets="all" />
+    <PackageReference Include="FluentValidation" />
+  </ItemGroup>
+
+</Project>

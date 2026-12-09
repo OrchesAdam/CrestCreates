@@ -170,6 +170,8 @@ jobs:
           dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.Tests --no-build
           # P5 S1: PalORM 薄适配 + 版本化 DDL 脚本在真实 PostgreSQL 上的回归（real UoW frames）。
           dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.PalOrm.Tests --no-build
+          # P5 S2: palorm 模式宿主激活——生成 CRUD 端点/JSON root/403/租户隔离（真实 HTTP + PG）。
+          dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.PalOrmHost.Tests --no-build
           dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.E2E.Tests --no-build
           dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.AotFixture.Tests --no-build
 

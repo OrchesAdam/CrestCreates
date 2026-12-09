@@ -238,3 +238,18 @@ P5 在 P4a 收敛后的编译期持久化模型上完成 AssetManagement 金链�
   `CREST_RUNTIME_PG_CONNECTION` 门控带环境单独验证）、AssetManagement 31/31、P4a
   Materialization 10/10、整解构建 0 错误。工程入 `CrestCreates.slnx` 与 CI
   （Asset Management Golden Sample 步骤）。
+- **S2（2026-12-09）完成**：Generated CRUD 轨落地——`AssetCatalogEntry`（`[Table
+  ("asset_catalog_entries")]`、`[Entity(OrmProvider="PalOrm", CrudExposure=Full)]`、可写
+  `[Key]` 基类链、公开 setter、无领域行为）位于新工程
+  `CrestCreates.Sample.AssetManagement.Catalog.Domain`；新 Feature 工程
+  `CrestCreates.Sample.AssetManagement.Catalog.Feature`（`CrestCreatesCrudQueryProvider
+  =PalOrm`、`[GenerateCrudService(typeof(AssetCatalogEntry), RoutePrefix=
+  "/api/asset-catalog-entries")]`、Rougamo 织入、JSON 反射关闭）；版本化 DDL
+  `asset_catalog_entries_v1.sql`。宿主新增 palorm 模式（`--golden-scenario-profile=
+  palorm` 或 `AssetManagement:GoldenScenarioProfile=palorm`）：业务连接/schema 绑定、
+  `AddUnitOfWork` + `AddPalOrmUnitOfWork<PostgreSqlProvider>`、`ICurrentTenant` 经执行
+  身份适配器、生成仓储闭包注册与 `FeatureActivation.AddGeneratedCrud`；生成贡献并入
+  `BuildFromHostCatalog`，静态治理基线不扩展（非 golden 路径不变）。新套件
+  `CrestCreates.Sample.AssetManagement.PalOrmHost.Tests`（真实宿主 + PG + 独立 schema）
+  4/4：生成端点落库、失败体 JSON root 闭合、403 负控、跨租户隔离。受影响回归：E2E
+  148/148（默认模式零变化）、Boundary 333/333（拆分环境门控）、整解构建 0 错误。

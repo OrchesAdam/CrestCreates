@@ -17,8 +17,12 @@ var builder = WebApplication.CreateBuilder(args);
 if (goldenScenario)
     builder.WebHost.UseUrls("http://127.0.0.1:0");
 
+// P5 D3/D4: palorm 模式同时接受命令行 profile 与宿主配置（测试宿主经配置开启）。
+var palormProfile = args.Contains("--golden-scenario-profile=palorm", StringComparer.Ordinal)
+    || string.Equals(builder.Configuration["AssetManagement:GoldenScenarioProfile"], "palorm", StringComparison.OrdinalIgnoreCase);
+
 // The host module owns composition; this entry point keeps arguments, activation and the pipeline.
-var host = new AssetHostModule(builder.Configuration, goldenScenario, candidateGoldenScenario, evolutionScenario);
+var host = new AssetHostModule(builder.Configuration, goldenScenario, candidateGoldenScenario, evolutionScenario, palormProfile);
 host.OnConfigureServices(builder.Services);
 
 var app = builder.Build();
