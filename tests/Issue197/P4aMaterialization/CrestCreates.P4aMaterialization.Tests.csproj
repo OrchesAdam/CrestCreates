@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>CrestCreates.P4aMaterialization.Tests</RootNamespace>
+    <AssemblyName>CrestCreates.P4aMaterialization.Tests</AssemblyName>
+    <OutputType>Library</OutputType>
+    <IsPackable>false</IsPackable>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <!-- S-A6: the PalORM generator output is asserted as a build artifact, so keep it on disk. -->
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../samples/AssetManagement/src/CrestCreates.Sample.AssetManagement.Domain/CrestCreates.Sample.AssetManagement.Domain.csproj" />
+    <ProjectReference Include="../../../src/Persistence/CrestCreates.Data.PalORM/CrestCreates.Data.PalORM.csproj" />
+    <ProjectReference Include="../../Shared/CrestCreates.TestServices/CrestCreates.TestServices.csproj" />
+    <ProjectReference Include="../../../src/Tooling/CrestCreates.JsonContracts.BuildTasks/CrestCreates.JsonContracts.BuildTasks.csproj"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all"
+                      ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="CrestCreates.PalORM.PostgreSql" />
+    <PackageReference Include="CrestCreates.PalORM.SourceGen" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- #197 P4a S-A6: the consumer-side external mapping selection. The entity stays ORM-free in the
+         Domain assembly; this host declares the storage identity and the CRUD precompile chain emits
+         the crest.4 *.palorm-mapping.json declaration for it before CoreCompile. -->
+    <CrestPalOrmMapping Include="CrestCreates.Sample.AssetManagement.Domain.Entities.Asset" Table="p4a_sa6_assets" />
+  </ItemGroup>
+
+  <Import Project="../../../src/Tooling/CrestCreates.JsonContracts.BuildTasks/build/CrestCreates.JsonContracts.Build.Repository.props" />
+  <Import Project="../../../src/Tooling/CrestCreates.JsonContracts.BuildTasks/build/CrestCreates.JsonContracts.Build.Repository.targets" />
+
+</Project>
