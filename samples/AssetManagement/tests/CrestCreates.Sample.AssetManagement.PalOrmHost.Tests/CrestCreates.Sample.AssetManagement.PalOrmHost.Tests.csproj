@@ -13,6 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/CrestCreates.Sample.AssetManagement.Host/CrestCreates.Sample.AssetManagement.Host.csproj" />
     <ProjectReference Include="../../src/CrestCreates.Sample.AssetManagement.Catalog.Feature/CrestCreates.Sample.AssetManagement.Catalog.Feature.csproj" />
+    <ProjectReference Include="../../../../src/Runtime/DistributedTransaction/CrestCreates.DistributedTransaction.CAP/CrestCreates.DistributedTransaction.CAP.csproj" />
     <ProjectReference Include="../../../../tests/Shared/CrestCreates.TestServices/CrestCreates.TestServices.csproj" />
   </ItemGroup>
 

@@ -270,3 +270,14 @@ P5 在 P4a 收敛后的编译期持久化模型上完成 AssetManagement 金链�
   （S2 CRUD 零回归）、S1 PalOrm 5/5、OrmProviders 538/538、P4a Materialization
   10/10、IntegrationTests `~PalOrm` 76/76、E2E 148/148（2 例 live 门控跳过）、
   Boundary 333/333、整解构建 0 错误。证据：`logs/issue-197-p5/s3/README.md`。
+- **S4（2026-12-09）完成**：Outbox 组合拒绝矩阵——宿主工厂增加两个负控开关
+  （`palOrmConnectionStringOverride`、`composeCap`）；新增
+  `PalOrmBusinessOutboxRejectionMatrixTests`（同 collection 串行）：业务库指向另一
+  database → 启动期抛 PORM-I09/D4「same PostgreSQL database」；把真实
+  `CapPublishReadinessValidator` 注册进宿主 → 启动期抛 PORM-I09「PalORM and CAP
+  cannot be composed」。另补 writer 级异库负控：Runtime options 指向
+  `crest_p5_foreign_runtime` 时，受管窗口内经 borrower 借出的 `NpgsqlTransaction`
+  被 writer 以「fixed PostgreSQL runtime database」拒绝（不依赖第二个物理库）。
+  「无 lease/过期 lease」负控沿用 S3 用例复跑通过。PalOrmHost 套件 11/11（S2 4 +
+  S3 4 + S4 3）；本步仅测试工程变更，无 src 回归面。证据：
+  `logs/issue-197-p5/s4/README.md`。

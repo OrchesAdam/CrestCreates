@@ -3,8 +3,10 @@ using CrestCreates.Data.PalORM.UnitOfWork;
 using CrestCreates.Domain.Repositories;
 using CrestCreates.Runtime.Delivery.Abstractions.Messages;
 using CrestCreates.Runtime.Delivery.Abstractions.Stores;
+using CrestCreates.Runtime.Persistence.PostgreSql;
 using CrestCreates.Sample.AssetManagement.Catalog.Domain;
 using CrestCreates.Sample.AssetManagement.Persistence.PalOrm;
+using CrestCreates.TestServices;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -130,6 +132,43 @@ public sealed class PalOrmBusinessOutboxCompositionTests : IAsyncLifetime
         afterWindow.Should().BeNull();
     }
 
+    [Fact]
+    public async Task A_writer_bound_to_another_database_rejects_the_borrowed_transaction()
+    {
+        var foreignDatabase = new NpgsqlConnectionStringBuilder(_factory.BusinessConnectionString)
+        {
+            Database = "crest_p5_foreign_runtime",
+            SearchPath = string.Empty
+        }.ConnectionString;
+        var runtimeServices = new ServiceCollection();
+        runtimeServices.AddCrestCreatesPostgreSqlRuntimePersistence(new PostgreSqlRuntimePersistenceOptions
+        {
+            ConnectionString = foreignDatabase,
+            Schema = _factory.RuntimeSchema
+        });
+        await using var runtimeProvider = runtimeServices.BuildServiceProvider();
+        var foreignWriter = runtimeProvider.GetRequiredService<IPostgreSqlOutboxAppender>();
+
+        using var scope = _factory.Services.CreateScope();
+        SetIdentity(scope);
+        var manager = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
+        var leaseProvider = (IUnitOfWorkTransactionLeaseProvider)scope.ServiceProvider
+            .GetRequiredService<PalOrmUnitOfWork<PalORM.PostgreSql.PostgreSqlProvider>>();
+        var borrower = scope.ServiceProvider.GetRequiredService<IPalOrmTransactionBorrower>();
+
+        await using var work = manager.BeginScope();
+        await work.StartAsync();
+        leaseProvider.TryAcquireCurrentLease(out var lease).Should().BeTrue();
+        borrower.TryBorrow(lease!, out var transaction).Should().BeTrue();
+        var npgsqlTransaction = transaction.Should().BeOfType<NpgsqlTransaction>().Subject;
+
+        var act = () => foreignWriter.AppendAsync(npgsqlTransaction, CreateMessage("p5-outbox-foreign-db")).AsTask();
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*fixed PostgreSQL runtime database*");
+        await work.CompleteAsync();
+    }
+
     private async Task InWorkAsync(Func<IServiceScope, Task> body, bool complete = true)
     {
         using var scope = _factory.Services.CreateScope();
@@ -190,5 +229,49 @@ public sealed class PalOrmBusinessOutboxCompositionTests : IAsyncLifetime
         }
 
         return Convert.ToInt64(command.ExecuteScalar());
+    }
+}
+
+/// <summary>
+/// P5 S4 拒绝矩阵：异库组合与 CAP 在场均为启动期确定性拒绝；
+/// 「无 lease」与「过期 lease」负控由 <see cref="PalOrmBusinessOutboxCompositionTests"/> 覆盖。
+/// </summary>
+[Collection("palorm-host")]
+public sealed class PalOrmBusinessOutboxRejectionMatrixTests
+{
+    [Fact]
+    public async Task Cross_database_host_composition_is_rejected_at_startup()
+    {
+        var server = ExternalTestServices.RequiredConnectionString(
+            "ASSET_MANAGEMENT_RUNTIME_CONNECTION_STRING", "PostgreSQL 16");
+        var foreignBusinessDatabase = new NpgsqlConnectionStringBuilder(server)
+        {
+            Database = "crest_p5_foreign_business",
+            Pooling = false
+        }.ConnectionString;
+        await using var factory = new AssetPalOrmHostFactory(
+            palOrmConnectionStringOverride: foreignBusinessDatabase);
+
+        Action act = () => factory.CreateClient();
+        var exception = act.Should().Throw<Exception>().Which;
+
+        exception.ToString().Should().Contain(
+            "same PostgreSQL database",
+            "a PalORM business database on another database must be rejected before the host starts");
+        await factory.DropSchemasAsync();
+    }
+
+    [Fact]
+    public async Task Cap_presence_is_rejected_at_startup_in_palorm_mode()
+    {
+        await using var factory = new AssetPalOrmHostFactory(composeCap: true);
+
+        Action act = () => factory.CreateClient();
+        var exception = act.Should().Throw<Exception>().Which;
+
+        exception.ToString().Should().Contain(
+            "PalORM and CAP cannot be composed",
+            "the CAP readiness validator being present must be rejected before the host serves");
+        await factory.DropSchemasAsync();
     }
 }

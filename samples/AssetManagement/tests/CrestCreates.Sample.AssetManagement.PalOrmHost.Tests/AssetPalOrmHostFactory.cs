@@ -2,6 +2,8 @@ using CrestCreates.Sample.AssetManagement.Host;
 using CrestCreates.TestServices;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace CrestCreates.Sample.AssetManagement.PalOrmHost.Tests;
@@ -13,8 +15,22 @@ namespace CrestCreates.Sample.AssetManagement.PalOrmHost.Tests;
 /// </summary>
 public sealed class AssetPalOrmHostFactory : WebApplicationFactory<Program>
 {
+    public const string CapReadinessValidatorTypeName =
+        "CrestCreates.DistributedTransaction.CAP.BackgroundServices.CapPublishReadinessValidator, " +
+        "CrestCreates.DistributedTransaction.CAP";
+
     private readonly string _serverConnectionString = ExternalTestServices.RequiredConnectionString(
         "ASSET_MANAGEMENT_RUNTIME_CONNECTION_STRING", "PostgreSQL 16");
+    private readonly string? _palOrmConnectionStringOverride;
+    private readonly bool _composeCap;
+
+    public AssetPalOrmHostFactory(string? palOrmConnectionStringOverride = null, bool composeCap = false)
+    {
+        _palOrmConnectionStringOverride = palOrmConnectionStringOverride;
+        _composeCap = composeCap;
+    }
+
+    public string ServerConnectionString => _serverConnectionString;
 
     public string BusinessSchema { get; } = $"p5_s2_{Guid.NewGuid():N}";
 
@@ -76,8 +92,21 @@ public sealed class AssetPalOrmHostFactory : WebApplicationFactory<Program>
         builder.UseSetting("AssetManagement:RuntimeConnectionString", _serverConnectionString);
         builder.UseSetting("AssetManagement:RuntimeSchema", RuntimeSchema);
         builder.UseSetting("AssetManagement:GoldenScenarioProfile", "palorm");
-        builder.UseSetting("AssetManagement:PalOrmConnectionString", _serverConnectionString);
+        builder.UseSetting(
+            "AssetManagement:PalOrmConnectionString",
+            _palOrmConnectionStringOverride ?? _serverConnectionString);
         builder.UseSetting("AssetManagement:PalOrmSchema", BusinessSchema);
+        if (_composeCap)
+        {
+            // S4 拒绝矩阵负控：把真实 CAP 校验器注册进宿主，验证 palorm 模式在场即启动期拒绝。
+            builder.ConfigureTestServices(services =>
+            {
+                var capType = Type.GetType(CapReadinessValidatorTypeName)
+                    ?? throw new InvalidOperationException(
+                        "The CAP readiness validator type must be loadable for the rejection matrix.");
+                services.AddSingleton(capType, sp => Activator.CreateInstance(capType, sp)!);
+            });
+        }
     }
 
     private static string ScriptPath(string fileName)
