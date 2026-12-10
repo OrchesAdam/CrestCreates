@@ -334,3 +334,23 @@ P5 在 P4a 收敛后的编译期持久化模型上完成 AssetManagement 金链�
   本波未改动，建议后续单独处理。诚实边界（CAP 不支持、同库约束、seam 覆盖范围、
   平台承诺、single-file IL 盲区、远端 CI NOT_RUN）汇总于 G5 README。独立审查待
   维护者经 PR 流程进行；无合并动作。
+- **R1（2026-12-10）独立审查修复**：PR #209 @ `5e014710` 的 P5/G5 独立审查裁定
+  `PENDING_FINAL_FIX`（0 P0 / 3 P1 / 3 P2；P5 架构 APPROVED）。窄修复闭环：
+  G5-R1-01 CAP 准入改为 CAP 入口显式注册的 `DistributedTransactionCompositionMarker`
+  （编译期类型解析，无 `Type.GetType`，AOT 友好；负控用与真实入口一致的 DI 形状，
+  真实入口注册由 CAP 侧单测锚定）；G5-R1-02 写入探针仅显式测试宿主模式注册
+  （`ASSET_MANAGEMENT_P5_TEST_HOST`/`AssetManagement:P5TestHost`，独立于 palorm
+  profile），seam 参数在任何业务副作用前校验（未知/未启用/缺标记，含 after-commit，
+  5 条准入负控断言零残留）；G5-R1-03 新增 `PalOrmBusinessSettlementContractTests`
+  （Unknown 两世界 + 通知失败与业务行/outbox 组合；Unknown 不发已提交通知、不自动
+  重放；确认提交 + 通知失败 outbox 保留且投递继续；进程 Kill 测试保留）；
+  G5-R1-04 `IsCompleted` 绑定原生事务活性（复用受管会话事实）+ 3 条负控；
+  G5-R1-05 回执效果身份限定 `(message_id, tenant_id, asset_id)` 并补语义测试；
+  G5-R1-06 提交独立可读的
+  `docs/superpowers/plans/2026-12-09-issue-197-p5-g5-evidence-manifest.md`
+  （Native 执行提交与最终 HEAD 区分、远端 CI 保持 NOT_RUN）。修复提交
+  `b24e8df7` / `d8d94b02` / `069d4eb7` / `a8abb49a` + 本文档提交。验证（串行）：
+  PalOrmHost 34/34、DistributedTransaction 42/42、OrmProviders ~PalOrm 117/117、
+  IntegrationTests ~PalOrm 76/76、AssetManagement 31/31、E2E 148/148（2 跳）、
+  整解构建 0 错误、Native palorm 复跑 SCRIPT_EXIT=0（sentinel + invalid-selector
+  负控 + 产物信号，`run-68g6y8`）。独立复审待维护者；无合并动作。

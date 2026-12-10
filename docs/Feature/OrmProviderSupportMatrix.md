@@ -185,26 +185,37 @@ Outbox」。以下边界与既有保证：
    模式 `IAssetStore` 由 `UnitOfWorkAssetStore` 包装——每次 store 调用开/加入工作单元
    窗口（per-call 原子性；跨调用原子性从未由 in-memory 路径承诺）。
 3. **lease 借用**：`PalOrmUnitOfWork` 实现 `IUnitOfWorkTransactionLeaseProvider`，仅在
-   owner 受管帧 + 活动事务时签发；lease 的 live 有效性绑定 owner `State`/`IsReleased`
-   与事务引用（终态/释放即失效，不依赖驱动清理）。原生句柄只能经
+   owner 受管帧 + 活动事务时签发；lease 的 live 有效性绑定 owner `State`/`IsReleased`、
+   事务引用与**原生事务活性**（复用 PalORM 受管会话事实：事务对象终结或连接不可操作即
+   失效，owner 未终态也不会误报有效）。原生句柄只能经
    `IPalOrmTransactionBorrower.TryBorrow` 在本次调用内借出，不得 Dispose/Commit/
-   Rollback，不得跨 scope 持有；窗口外/过期 lease 确定性拒绝。
+   Rollback，不得跨 scope 持有；窗口外/过期/死事务/外部资源 lease 确定性拒绝。
 4. **Outbox 准入**：业务库与 Runtime 库必须是同一物理 PostgreSQL 数据库（可不同
    schema），异库组合在启动期拒绝（PORM-I09/D4）；appender 要求活动 PalORM lease +
    `NpgsqlTransaction`，既有 writer 的 host/port/database 同一性校验作为第二道闸。
    业务行与 outbox 行同事务提交、回滚零残留；投递 at-least-once，消费效果经回执
-   `on conflict (message_id) do nothing` CAS 达到效果恰好一次（不宣称投递恰好一次）。
-   崩溃语义：提交确认前崩溃 → 两行均回滚（A 类）；提交确认后崩溃（未投递）→ 重启后
-   由 dispatch claim 重放一次、效果 1（B 类）。palorm 探针端点（`/api/p5/health`、
-   `/api/p5/asset-record-change`）仅在 palorm 模式注册；崩溃 seam 需测试专属环境变量
-   且未启用时请求 seam 头确定性失败，Native/默认运行不设置该变量。
-5. **CAP 不支持**：CAP 受管事务 provider 仍仅 EF Core；palorm 模式初始化期探测
-   `CapPublishReadinessValidator` 在场即拒绝（PORM-I09），不为 PalORM 实现 CAP
+   `on conflict (message_id) do nothing` CAS 达到效果恰好一次（不宣称投递恰好一次）；
+   回执的效果身份 = `(message_id, tenant_id, asset_id)`，同号身份差异 → Conflict，
+   载荷内容完整性由 writer 写入期保证。崩溃语义：提交确认前崩溃 → 两行均回滚（A 类）；
+   提交确认后崩溃（未投递）→ 重启后由 dispatch claim 重放一次、效果 1（B 类）；
+   Commit Unknown 两世界与「已确认提交 + 通知失败」由确定性结算夹具组合验证
+   （不发出错误已提交通知、不自动重放业务、持久 Outbox 投递继续）。
+   测试隔离：`/api/p5/health` 随 palorm 模式注册；**写入探针 `/api/p5/asset-record-change`
+   仅在显式测试宿主模式注册**（`ASSET_MANAGEMENT_P5_TEST_HOST=1` 或宿主配置
+   `AssetManagement:P5TestHost=1`，独立于 palorm profile），普通宿主不暴露写入入口；
+   崩溃 seam 需测试专属环境变量，且 seam 参数（未知切点/未启用/缺标记）在**任何业务
+   副作用之前**确定性拒绝（含 after-commit 请求，杜绝「先提交后报错」）。
+5. **CAP 不支持**：CAP 受管事务 provider 仍仅 EF Core；CAP 正式装配入口
+   （`AddCrestCapDistributedTransaction`）显式注册无反射的
+   `DistributedTransactionCompositionMarker`（`ProviderName="CAP"`），palorm 模式初始化期
+   以编译期类型解析该标记，在场即启动期拒绝（PORM-I09）——不依赖具体 hosted service
+   的 DI 注册形状，也不使用 `Type.GetType` 反射查找（AOT 友好）；不为 PalORM 实现 CAP
    provider，既有 CAP/EF 契约不变。
 
 验证入口：`samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.PalOrm.Tests`
 （store + 版本化 DDL）、`...PalOrmHost.Tests`（生成 CRUD、lease×Outbox 组合与拒绝矩阵、
-A/B 崩溃 kill/重启、palorm 金链 profile gate）、`...E2E.Tests`（默认/candidate/evolution
+探针/seam 准入、CAP 组合契约、结算语义组合、lease 活性、效果回执身份、A/B 崩溃
+kill/重启、palorm 金链 profile gate）、`...E2E.Tests`（默认/candidate/evolution
 零变化）、`samples/AssetManagement/scripts/run-nativeaot-golden-scenario.sh`
 （native palorm profile + 产物复合信号）。限定 linux-x64 / PostgreSQL 16 已执行。
 
