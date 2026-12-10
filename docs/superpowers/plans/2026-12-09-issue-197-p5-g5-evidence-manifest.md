@@ -58,8 +58,9 @@ Evidence Manifest 口径：准确 SHA、命令、计数、跳过数、Native pro
 - PostgreSQL：`cc-197-pg`（`127.0.0.1:38645`，trust，唯一用户 postgres）；
   Native 业务 DDL 由脚本在宿主启动前经临时 psql 容器显式应用（PORM-I08）。
 - 故障切点：进程 Kill（before-commit / after-commit，env 门控 seam）、PG backend 终止
-  （Unknown 未提交世界）、先行提交原生事务（Unknown 已提交世界）、确定性通知失败
-  （`IDomainEventPublisher` 测试替身）。
+  （Unknown 未提交世界）、先行提交原生事务后再让结算失败（Unknown 已提交世界，
+  **确定性结算结果证据**——模拟 COMMIT 确认丢失后的结算分支，不是传输层 COMMIT
+  回执拦截/网络故障注入）、确定性通知失败（`IDomainEventPublisher` 测试替身）。
 - **NOT_RUN**：远端 CI（R1 时该分支 Check Runs = 0）；未在本轮执行的还包括
   fork 侧 PalORM 包回归（由 fork 发布治理 PR 承载）与 `~PalOrm` 之外的完整
   IntegrationTests 矩阵。以上保持 `NOT_RUN`，不提升为 PASS。

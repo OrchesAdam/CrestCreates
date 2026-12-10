@@ -20,10 +20,11 @@ namespace CrestCreates.Sample.AssetManagement.PalOrmHost.Tests;
 
 /// <summary>
 /// G5-R1-03 验收：业务行 + 同事务 Outbox 与内核事务结算语义的组合证据。
-/// 复用 P4a 的 Commit Unknown 两世界夹具（terminate backend = 服务端未提交；先行提交原生事务
-/// = 丢失 COMMIT 回执）与内核通知失败路径：Unknown 不发已提交通知、不自动重放业务；
-/// 已确认提交后的通知失败保留提交事实与持久 Outbox，投递继续。
-/// 进程 Kill 测试（<see cref="PalOrmBusinessCrashRecoveryTests"/>）保持不变。
+/// 复用 P4a 的 Commit Unknown 两世界夹具（terminate backend = 服务端未提交；先行提交原生
+/// 事务后再让结算失败 = 服务端已提交的**确定性结算结果**世界，模拟 COMMIT 确认丢失后的
+/// 结算分支——这是结算语义证据，不是传输层 COMMIT 回执拦截测试）与内核通知失败路径：
+/// Unknown 不发已提交通知、不自动重放业务；已确认提交后的通知失败保留提交事实与持久
+/// Outbox，投递继续。进程 Kill 测试（<see cref="PalOrmBusinessCrashRecoveryTests"/>）保持不变。
 /// </summary>
 [Collection("palorm-host")]
 public sealed class PalOrmBusinessSettlementContractTests
