@@ -29,8 +29,9 @@ public sealed record AssetRecordChangeOutcome(Guid EntryId, string MessageId);
 
 /// <summary>
 /// P5 S5 崩溃注入 seam（仅受管测试宿主启用；Native 发布不带环境变量即无行为）。
-/// 在指定切点写就绪标记并阻塞请求线程，由父进程 kill 进程树；未启用时发 seam 头即失败，
-/// 防止生产误配置造成静默挂起。
+/// 请求准入在任何业务副作用之前完成：未知切点、未启用 seam、缺就绪标记一律确定性拒绝
+/// （fail closed），不允许「先提交、后报错」。通过准入后在指定切点写就绪标记并阻塞请求线程，
+/// 由父进程 kill 进程树。
 /// </summary>
 public sealed class AssetRecordChangeSeam
 {
@@ -40,17 +41,39 @@ public sealed class AssetRecordChangeSeam
     private const string EnabledVariable = "ASSET_MANAGEMENT_P5_CRASH_SEAMS";
     private const string MarkerVariable = "ASSET_MANAGEMENT_P5_CRASH_MARKER";
 
-    public void Emit(string? requestedPoint, string point)
+    /// <summary>副作用前准入：seam 参数与宿主能力不匹配时抛异常，调用方不得再写任何业务行。</summary>
+    public void Validate(string? requestedPoint)
     {
-        if (!string.Equals(requestedPoint, point, StringComparison.Ordinal))
+        if (string.IsNullOrEmpty(requestedPoint))
         {
             return;
+        }
+
+        if (!string.Equals(requestedPoint, BeforeCommit, StringComparison.Ordinal)
+            && !string.Equals(requestedPoint, AfterCommit, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Unknown P5 crash seam point '{requestedPoint}'; the request was refused before any business write.");
         }
 
         if (!string.Equals(Environment.GetEnvironmentVariable(EnabledVariable), "1", StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
-                "The P5 crash seam is not enabled in this host; refusing to block the request.");
+                "The P5 crash seam is not enabled in this host; refusing the request before any business write.");
+        }
+
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(MarkerVariable)))
+        {
+            throw new InvalidOperationException(
+                "ASSET_MANAGEMENT_P5_CRASH_MARKER is required when a P5 crash seam is requested.");
+        }
+    }
+
+    public void Emit(string? requestedPoint, string point)
+    {
+        if (!string.Equals(requestedPoint, point, StringComparison.Ordinal))
+        {
+            return;
         }
 
         var marker = Environment.GetEnvironmentVariable(MarkerVariable);
@@ -75,8 +98,10 @@ public enum AssetRecordChangeEffectResult
 }
 
 /// <summary>
-/// 消费效果回执（效果恰好一次的幂等锚点）：主键 message_id + on conflict do nothing 即 CAS；
-/// 重复投递返回 Duplicate，同号不同内容返回 Conflict。
+/// 消费效果回执（效果恰好一次的幂等锚点）：**效果身份 = (message_id, tenant_id, asset_id)**。
+/// 主键 message_id + on conflict do nothing 即 CAS：重复投递（同一效果身份）返回 Duplicate，
+/// 同一 MessageId 但效果身份不同返回 Conflict。Code 等载荷内容不参与回执身份比较——消息内容
+/// 完整性由 Runtime Outbox Writer 在写入期（payload integrity）保证，不在消费回执重复校验。
 /// </summary>
 public sealed class AssetRecordChangeEffectStore(AssetRecordChangeStoreOptions options)
 {
@@ -178,6 +203,7 @@ public sealed class AssetRecordChangeRecorder(
     public async Task<AssetRecordChangeOutcome> RecordAsync(
         string code, string name, string? crashSeam, CancellationToken cancellationToken = default)
     {
+        seam.Validate(crashSeam);
         var tenantId = currentTenant.Id
             ?? throw new InvalidOperationException("The asset record-change probe requires a tenant execution identity.");
 

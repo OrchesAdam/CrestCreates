@@ -23,7 +23,8 @@ public sealed class PalOrmBusinessOutboxChainTests : IAsyncLifetime
     private const string UserHeader = "X-Asset-User";
     private const string RolesHeader = "X-Asset-Roles";
 
-    private readonly AssetPalOrmHostFactory _factory = new();
+    // 本套件经 P5 写入探针驱动业务链路：显式开启测试宿主开关（普通宿主不注册该探针）。
+    private readonly AssetPalOrmHostFactory _factory = new(exposeTestProbe: true);
 
     public async Task InitializeAsync()
     {

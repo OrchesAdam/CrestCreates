@@ -12,6 +12,8 @@
   <ItemGroup>
     <ProjectReference Include="../CrestCreates.Sample.AssetManagement.Contracts/CrestCreates.Sample.AssetManagement.Contracts.csproj" />
     <ProjectReference Include="../../../../src/Runtime/Agent/CrestCreates.Agent.Orchestration/CrestCreates.Agent.Orchestration.csproj" />
+    <!-- P5 R1: compile-time composition marker probe (no reflection, AOT friendly). -->
+    <ProjectReference Include="../../../../src/Runtime/DistributedTransaction/CrestCreates.DistributedTransaction/CrestCreates.DistributedTransaction.csproj" />
     <ProjectReference Include="../CrestCreates.Sample.AssetManagement.Domain/CrestCreates.Sample.AssetManagement.Domain.csproj" />
     <ProjectReference Include="../CrestCreates.Sample.AssetManagement.Application/CrestCreates.Sample.AssetManagement.Application.csproj" />
     <ProjectReference Include="../CrestCreates.Sample.AssetManagement.Persistence/CrestCreates.Sample.AssetManagement.Persistence.csproj" />

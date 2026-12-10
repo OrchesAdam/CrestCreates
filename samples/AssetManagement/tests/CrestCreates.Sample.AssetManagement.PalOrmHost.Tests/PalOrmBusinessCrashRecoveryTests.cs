@@ -226,6 +226,7 @@ public sealed class PalOrmBusinessCrashRecoveryTests : IAsyncLifetime
             startInfo.Environment["AssetManagement__PalOrmSchema"] = factory.BusinessSchema;
             startInfo.Environment["AssetManagement__GoldenScenarioProfile"] = "palorm";
             startInfo.Environment["AssetManagement__DatabasePath"] = sqlitePath;
+            startInfo.Environment["ASSET_MANAGEMENT_P5_TEST_HOST"] = "1";
             startInfo.Environment["ASSET_MANAGEMENT_P5_CRASH_SEAMS"] = "1";
             startInfo.Environment["ASSET_MANAGEMENT_P5_CRASH_MARKER"] = markerPath;
             if (pauseOutbox)

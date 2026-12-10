@@ -73,16 +73,24 @@ app.MapCrestOpenApi();
 
 if (palormProfile)
 {
-    // P5 金链探针（palorm 模式限定）：同请求业务行 + Outbox；崩溃 seam 头由测试宿主启用。
+    // P5 金链探针：健康检查随 palorm 模式注册；写入探针仅在显式测试宿主模式注册
+    // （专用开关，独立于 palorm profile），普通 palorm 宿主不暴露任何测试写入入口。
+    var p5TestHost = string.Equals(
+            Environment.GetEnvironmentVariable("ASSET_MANAGEMENT_P5_TEST_HOST"), "1", StringComparison.Ordinal)
+        || string.Equals(builder.Configuration["AssetManagement:P5TestHost"], "1", StringComparison.Ordinal);
     app.MapGet("/api/p5/health", () => Results.Text("ok"));
-    app.MapPost("/api/p5/asset-record-change", async (string code, string name, HttpContext context) =>
+    if (p5TestHost)
     {
-        var recorder = context.RequestServices.GetRequiredService<AssetRecordChangeRecorder>();
-        var seam = context.Request.Headers["X-P5-Crash-Seam"].ToString();
-        var outcome = await recorder.RecordAsync(
-            code, name, string.IsNullOrWhiteSpace(seam) ? null : seam, context.RequestAborted);
-        return Results.Text($"{outcome.EntryId:N} {outcome.MessageId}");
-    });
+        // 同请求业务行 + Outbox；崩溃 seam 头由测试宿主启用，且在任何业务写入前完成准入。
+        app.MapPost("/api/p5/asset-record-change", async (string code, string name, HttpContext context) =>
+        {
+            var recorder = context.RequestServices.GetRequiredService<AssetRecordChangeRecorder>();
+            var seam = context.Request.Headers["X-P5-Crash-Seam"].ToString();
+            var outcome = await recorder.RecordAsync(
+                code, name, string.IsNullOrWhiteSpace(seam) ? null : seam, context.RequestAborted);
+            return Results.Text($"{outcome.EntryId:N} {outcome.MessageId}");
+        });
+    }
 }
 
 if (goldenScenario)

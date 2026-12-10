@@ -1,3 +1,5 @@
+using CrestCreates.DistributedTransaction.CAP.BackgroundServices;
+using CrestCreates.DistributedTransaction.Composition;
 using CrestCreates.Sample.AssetManagement.Host;
 using CrestCreates.TestServices;
 using Microsoft.AspNetCore.Hosting;
@@ -15,19 +17,23 @@ namespace CrestCreates.Sample.AssetManagement.PalOrmHost.Tests;
 /// </summary>
 public sealed class AssetPalOrmHostFactory : WebApplicationFactory<Program>
 {
-    public const string CapReadinessValidatorTypeName =
-        "CrestCreates.DistributedTransaction.CAP.BackgroundServices.CapPublishReadinessValidator, " +
-        "CrestCreates.DistributedTransaction.CAP";
-
     private readonly string _serverConnectionString = ExternalTestServices.RequiredConnectionString(
         "ASSET_MANAGEMENT_RUNTIME_CONNECTION_STRING", "PostgreSQL 16");
     private readonly string? _palOrmConnectionStringOverride;
     private readonly bool _composeCap;
+    private readonly bool _exposeTestProbe;
+    private readonly Action<IServiceCollection>? _testServices;
 
-    public AssetPalOrmHostFactory(string? palOrmConnectionStringOverride = null, bool composeCap = false)
+    public AssetPalOrmHostFactory(
+        string? palOrmConnectionStringOverride = null,
+        bool composeCap = false,
+        Action<IServiceCollection>? testServices = null,
+        bool exposeTestProbe = false)
     {
         _palOrmConnectionStringOverride = palOrmConnectionStringOverride;
         _composeCap = composeCap;
+        _testServices = testServices;
+        _exposeTestProbe = exposeTestProbe;
     }
 
     public string ServerConnectionString => _serverConnectionString;
@@ -101,16 +107,30 @@ public sealed class AssetPalOrmHostFactory : WebApplicationFactory<Program>
             "AssetManagement:PalOrmConnectionString",
             _palOrmConnectionStringOverride ?? _serverConnectionString);
         builder.UseSetting("AssetManagement:PalOrmSchema", BusinessSchema);
+        if (_exposeTestProbe)
+        {
+            // 显式测试宿主等价开关（生产宿主以 ASSET_MANAGEMENT_P5_TEST_HOST=1 环境变量表达）。
+            builder.UseSetting("AssetManagement:P5TestHost", "1");
+        }
+
         if (_composeCap)
         {
-            // S4 拒绝矩阵负控：把真实 CAP 校验器注册进宿主，验证 palorm 模式在场即启动期拒绝。
+            // G5-R1-01 负控：与真实 AddCrestCapDistributedTransaction 完全一致的相关 DI 注册形状
+            // ——显式组合标记 + CapPublishReadinessValidator HostedService（真实入口的标记注册由
+            // CAP 侧单测 CapCompositionMarkerTests 锚定）。palorm 宿主必须在托管服务启动前拒绝。
             builder.ConfigureTestServices(services =>
             {
-                var capType = Type.GetType(CapReadinessValidatorTypeName)
-                    ?? throw new InvalidOperationException(
-                        "The CAP readiness validator type must be loadable for the rejection matrix.");
-                services.AddSingleton(capType, sp => Activator.CreateInstance(capType, sp)!);
+                services.AddSingleton(new DistributedTransactionCompositionMarker
+                {
+                    ProviderName = DistributedTransactionCompositionMarker.CapProvider
+                });
+                services.AddHostedService<CapPublishReadinessValidator>();
             });
+        }
+
+        if (_testServices is not null)
+        {
+            builder.ConfigureTestServices(_testServices);
         }
     }
 

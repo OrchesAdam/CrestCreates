@@ -16,6 +16,7 @@ using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Data.Abstractions;
 using CrestCreates.Data.PalORM.Extensions;
 using CrestCreates.Data.PalORM.UnitOfWork;
+using CrestCreates.DistributedTransaction.Composition;
 using CrestCreates.Domain.DataFilter;
 using CrestCreates.Domain.DomainEvents;
 using CrestCreates.Domain.Repositories;
@@ -335,14 +336,17 @@ internal sealed class AssetHostModule : ModuleBase
     {
         var services = host.Services;
 
-        // P5 D6/PORM-I09：PalORM × CAP 不共享受管事务——CAP 在该宿主组合中在场即启动期拒绝
-        // （只探测 CAP 校验器本身，不提前实例化其他 HostedService）。
+        // P5 D6/PORM-I09：PalORM × CAP 不共享受管事务——CAP 在该宿主组合中在场即启动期拒绝。
+        // 探测走 CAP 模块显式注册的组合标记（编译期类型；不依赖具体 hosted service 的 DI
+        // 注册形状，也不使用 Type.GetType 反射查找——NativeAOT 下的权威准入机制）。
         if (_palormScenario)
         {
-            var capReadinessType = Type.GetType(
-                "CrestCreates.DistributedTransaction.CAP.BackgroundServices.CapPublishReadinessValidator, " +
-                "CrestCreates.DistributedTransaction.CAP");
-            if (capReadinessType is not null && services.GetService(capReadinessType) is not null)
+            var compositionMarker = services.GetService<DistributedTransactionCompositionMarker>();
+            if (compositionMarker is not null
+                && string.Equals(
+                    compositionMarker.ProviderName,
+                    DistributedTransactionCompositionMarker.CapProvider,
+                    StringComparison.Ordinal))
             {
                 throw new InvalidOperationException(
                     "PORM-I09: the CAP distributed transaction provider supports EF Core managed transactions only; " +
