@@ -48,7 +48,7 @@ public sealed class AssetProductionReleaseAcceptanceTests
         var receipt = await IssueProductionReleaseAsync(governance, workflow);
         using var mesDatabase = new MesDatabase();
         await using var mes = await mesDatabase.StartAsync();
-        var database = new HostDatabase();
+        using var database = new HostDatabase();
         using var host = new ProductionHostFactory(database, receipt, mes.BaseAddress);
         using var client = host.CreateClient();
 
@@ -135,7 +135,8 @@ public sealed class AssetProductionReleaseAcceptanceTests
         var receipt = await IssueProductionReleaseAsync(governance, workflow);
         using var mesDatabase = new MesDatabase();
         await using var mes = await mesDatabase.StartAsync("00:00:00.0000001");
-        using var host = new ProductionHostFactory(new HostDatabase(), receipt, mes.BaseAddress);
+        using var database = new HostDatabase();
+        using var host = new ProductionHostFactory(database, receipt, mes.BaseAddress);
         using var client = host.CreateClient();
         using var mesClient = mes.Client();
         var asset = await RegisterCriticalAssetAsync(client);
@@ -188,7 +189,7 @@ public sealed class AssetProductionReleaseAcceptanceTests
         var receipt = await IssueProductionReleaseAsync(governance, proposal);
         using var mesDatabase = new MesDatabase();
         await using var mes = await mesDatabase.StartAsync();
-        var database = new HostDatabase();
+        using var database = new HostDatabase();
         AssetOperationResult inFlight;
         WorkflowInstance baseline;
         using (var before = new ProductionHostFactory(database, null, mes.BaseAddress))
@@ -240,7 +241,8 @@ public sealed class AssetProductionReleaseAcceptanceTests
     [Fact]
     public async Task EvolutionOperator_SeparatesProposalFromExplicitHumanApprovalAndIssuesReceipt()
     {
-        using var host = new ProductionHostFactory(new HostDatabase(), null, "http://127.0.0.1:1", evolutionEnabled: true);
+        using var database = new HostDatabase();
+        using var host = new ProductionHostFactory(database, null, "http://127.0.0.1:1", evolutionEnabled: true);
         using var client = host.CreateClient();
         const string intent = "Require critical equipment MES evidence and independent quality sign-off.";
         var proposal = await AssetProductionEvolutionOperator.ProposeAsync(host.Services, Tenant, intent);
@@ -272,7 +274,7 @@ public sealed class AssetProductionReleaseAcceptanceTests
         var v3Receipt = await IssueProductionReleaseAsync(v3Governance, v3Workflow);
         using var mesDatabase = new MesDatabase();
         await using var mes = await mesDatabase.StartAsync();
-        var database = new HostDatabase();
+        using var database = new HostDatabase();
         AssetOperationResult inFlight;
         RuntimeDescriptorPin v2Pin;
         string finalTaskId;
@@ -312,7 +314,7 @@ public sealed class AssetProductionReleaseAcceptanceTests
         var receipt = await IssueProductionReleaseAsync(governance, workflow);
         using var mesDatabase = new MesDatabase();
         await using var mes = await mesDatabase.StartAsync();
-        var database = new HostDatabase();
+        using var database = new HostDatabase();
         using var host = new ProductionHostFactory(database, receipt, mes.BaseAddress);
         using var client = host.CreateClient();
         var asset = await RegisterCriticalAssetAsync(client);
@@ -365,7 +367,8 @@ public sealed class AssetProductionReleaseAcceptanceTests
         var receipt = await IssueProductionReleaseAsync(governance, workflow);
         using var mesDatabase = new MesDatabase();
         await using var mes = await mesDatabase.StartAsync();
-        using var host = new ProductionHostFactory(new HostDatabase(), receipt, mes.BaseAddress);
+        using var database = new HostDatabase();
+        using var host = new ProductionHostFactory(database, receipt, mes.BaseAddress);
         using var client = host.CreateClient();
         var asset = await RegisterCriticalAssetAsync(client);
 
@@ -676,10 +679,21 @@ public sealed class AssetProductionReleaseAcceptanceTests
         throw new TimeoutException($"The Workflow did not create '{humanTaskId}'.");
     }
 
-    private sealed class HostDatabase
+    private sealed class HostDatabase : IDisposable
     {
         public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"crest-assets-production-{Guid.NewGuid():N}.db");
         public string Schema { get; } = $"crest_asset_production_{Guid.NewGuid():N}";
+
+        // P6 Q5: the process-exit failsafe is not guaranteed to run inside the vstest
+        // testhost, so the owning test scope drops the schema explicitly. Restart flows
+        // that share one HostDatabase across sequential factories still drop last.
+        public void Dispose()
+        {
+            if (Environment.GetEnvironmentVariable("ASSET_MANAGEMENT_RUNTIME_CONNECTION_STRING") is { Length: > 0 } connectionString)
+            {
+                CrestCreates.TestServices.PostgreSqlTestSchemaCleanup.TryDrop(connectionString, Schema);
+            }
+        }
     }
 
     private sealed class ProductionHostFactory(HostDatabase database, string? receipt, string mesBaseAddress,

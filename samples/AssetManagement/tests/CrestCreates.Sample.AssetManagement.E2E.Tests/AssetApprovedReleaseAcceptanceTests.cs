@@ -39,7 +39,7 @@ public sealed class AssetApprovedReleaseAcceptanceTests
         var (initialTask, workflow) = await SubmitPairAsync(governance);
         await governance.CompleteHumanAsync(workflow, "workflow-reviewer", "Approve");
         var receipt = await governance.IssueApprovedReleaseAsync(initialTask, workflow, SigningKey);
-        var database = new HostDatabase();
+        using var database = new HostDatabase();
 
         MaintenanceRequest baselineRequest;
         RuntimeDescriptorPin baselinePin;
@@ -187,7 +187,8 @@ public sealed class AssetApprovedReleaseAcceptanceTests
 
     private static void AssertStartupRejected(string receipt, string? key, string message)
     {
-        using var host = new ReleaseHostFactory(new HostDatabase(), receipt, key, invalidRelease: true);
+        using var database = new HostDatabase();
+        using var host = new ReleaseHostFactory(database, receipt, key, invalidRelease: true);
         var failure = Record.Exception(() => host.CreateClient());
         failure.Should().NotBeNull();
         failure!.ToString().Should().Contain(message);
@@ -255,10 +256,21 @@ public sealed class AssetApprovedReleaseAcceptanceTests
 
     private sealed record MaintenanceRequest(Guid AssetId, string WorkflowId, string TaskId);
 
-    private sealed class HostDatabase
+    private sealed class HostDatabase : IDisposable
     {
         public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"crest-assets-release-{Guid.NewGuid():N}.db");
         public string Schema { get; } = $"crest_asset_release_{Guid.NewGuid():N}";
+
+        // P6 Q5: the process-exit failsafe is not guaranteed to run inside the vstest
+        // testhost, so the owning test scope drops the schema explicitly. Restart flows
+        // that share one HostDatabase across sequential factories still drop last.
+        public void Dispose()
+        {
+            if (Environment.GetEnvironmentVariable("ASSET_MANAGEMENT_RUNTIME_CONNECTION_STRING") is { Length: > 0 } connectionString)
+            {
+                CrestCreates.TestServices.PostgreSqlTestSchemaCleanup.TryDrop(connectionString, Schema);
+            }
+        }
     }
 
     private sealed class ReleaseHostFactory(HostDatabase database, string? receipt = null, string? key = null, bool invalidRelease = false)
