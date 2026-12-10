@@ -328,6 +328,93 @@ public sealed class PalOrmRepositoryContractTests : PalOrmRepositoryTestBase
     }
 
     [Fact]
+    public async Task Failed_update_leaves_the_snapshot_untrusted_and_only_a_reread_recovers()
+    {
+        // R5-02: the failed attempt rotates the in-memory stamp before the guarded write, so the
+        // same instance can never win a retry — only a fresh read restores a trustworthy snapshot.
+        Tenant.Id = "tenant-a";
+        User = FixedCurrentUser.TenantMember(CurrentUser);
+
+        var id = Guid.NewGuid();
+        SeedDoc(id, tenantId: "tenant-a", name: "before", stamp: "stamp-0");
+
+        await using var work = await BeginWorkScopeAsync();
+        await work.UnitOfWorkScope.StartAsync();
+        var repository = NewDocRepository(ResolveUnitOfWork(work.Scope));
+
+        var entity = (await repository.GetAsync(id))!;
+        entity.Name = "mine";
+
+        ExecuteRaw(
+            $"""UPDATE "{SchemaName}".palorm_probe_doc SET concurrency_stamp = 'stamp-raw', name = 'raw' WHERE id = @id""",
+            ("id", id));
+
+        await FluentActions.Awaiting(() => repository.UpdateAsync(entity))
+            .Should().ThrowAsync<CrestConcurrencyException>();
+        entity.ConcurrencyStamp.Should().NotBe("stamp-0", "the failed attempt rotated the in-memory stamp");
+
+        await FluentActions.Awaiting(() => repository.UpdateAsync(entity))
+            .Should().ThrowAsync<CrestConcurrencyException>(
+                "the same instance must keep failing until it is re-read");
+
+        ReadDoc(id)!.Name.Should().Be("raw");
+
+        var fresh = (await repository.GetAsync(id))!;
+        fresh.ConcurrencyStamp.Should().Be("stamp-raw");
+        fresh.Name = "recovered";
+        await repository.UpdateAsync(fresh);
+        await work.UnitOfWorkScope.CompleteAsync();
+
+        ReadDoc(id)!.Name.Should().Be("recovered", "the re-read snapshot commits");
+    }
+
+    [Fact]
+    public async Task Abandoned_unit_of_work_rolls_back_the_update_and_the_snapshot_stays_untrusted()
+    {
+        // R5-02: abandoning the transaction keeps the database untouched, but the in-memory stamp
+        // was already rotated — reusing the snapshot in the next unit of work must fail, re-read wins.
+        Tenant.Id = "tenant-a";
+        User = FixedCurrentUser.TenantMember(CurrentUser);
+
+        var id = Guid.NewGuid();
+        SeedDoc(id, tenantId: "tenant-a", name: "before", stamp: "stamp-0");
+
+        PalOrmProbeDoc abandonedEntity;
+        await using (var abandoned = await BeginWorkScopeAsync())
+        {
+            await abandoned.UnitOfWorkScope.StartAsync();
+            var repository = NewDocRepository(ResolveUnitOfWork(abandoned.Scope));
+            abandonedEntity = (await repository.GetAsync(id))!;
+            abandonedEntity.Name = "mine";
+            await repository.UpdateAsync(abandonedEntity);
+            // No CompleteAsync: disposing the scope abandons (rolls back) the transaction.
+        }
+
+        abandonedEntity.ConcurrencyStamp.Should().NotBe("stamp-0",
+            "the repository rotates the in-memory stamp before the transactional write");
+        ReadDoc(id)!.Name.Should().Be("before", "the abandoned unit of work must discard the update");
+        ReadDoc(id)!.ConcurrencyStamp.Should().Be("stamp-0");
+
+        await using (var work = await BeginWorkScopeAsync())
+        {
+            await work.UnitOfWorkScope.StartAsync();
+            var repository = NewDocRepository(ResolveUnitOfWork(work.Scope));
+
+            await FluentActions.Awaiting(() => repository.UpdateAsync(abandonedEntity))
+                .Should().ThrowAsync<CrestConcurrencyException>(
+                    "a snapshot from the abandoned unit of work must not be reused");
+
+            var fresh = (await repository.GetAsync(id))!;
+            fresh.ConcurrencyStamp.Should().Be("stamp-0");
+            fresh.Name = "recovered";
+            await repository.UpdateAsync(fresh);
+            await work.UnitOfWorkScope.CompleteAsync();
+        }
+
+        ReadDoc(id)!.Name.Should().Be("recovered", "only the re-read snapshot may commit");
+    }
+
+    [Fact]
     public async Task Soft_delete_marks_state_rotates_stamp_and_repeat_delete_is_noop()
     {
         Tenant.Id = "tenant-a";

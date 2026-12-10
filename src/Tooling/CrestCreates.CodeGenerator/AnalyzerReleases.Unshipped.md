@@ -45,6 +45,9 @@ CCCRUD006 | CrudService | Error | PrecompileInputCorrupted
 CCCRUD007 | CrudService | Error | FilterSortUnsupported
 CCCRUD008 | CrudService | Error | LegacySerializationInconsistent
 CCCRUD009 | CrudService | Error | QueryProviderUnsupported
+CCCRUD010 | CrudService | Error | CrudExposureNotGranted
+CCCRUD011 | CrudService | Error | CrudExposureUnsupported
+CCCRUD012 | CrudService | Error | AggregateCrudUnsupported
 CCHTTP001 | CrestCreates.HttpProjection | Error | Formal AppService HTTP projection configuration
 CCHTTP002 | CrestCreates.HttpProjection | Error | NotMaterialized
 CCOCA001 | CrestCreates.Runtime.Delivery.Activation | Error | CCOCA001_NonPartialOrUnsupportedShape

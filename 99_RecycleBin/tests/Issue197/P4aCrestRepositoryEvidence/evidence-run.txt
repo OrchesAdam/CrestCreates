@@ -1,0 +1,52 @@
+[PASS] E00a 外部映射建表后 ValidateSchemaAsync<Asset> 无缺口（actual: []）
+[PASS] E00b 基线实体建表后 ValidateSchemaAsync<BaselineAssetRow> 无缺口（actual: []）
+[PASS] E00c Asset 表无 DomainEvents 列（事件存储不入映射）
+[PASS] E01 真实聚合 Asset 无公共无参构造（new() 约束放松是领域实体直映的编译前提）
+[PASS] E02 PalOrmRepository<Asset, Guid, PostgreSqlProvider> 经 DI 解析成功
+[PASS] E03 无活动 UoW 时仓储确定性拒绝（PORM-I02，无自治会话回退）
+[PASS] E04a Insert 保留提交租户（与当前租户一致）
+[PASS] E04b Insert 由仓储盖创建审计 CreatorId = 当前用户（提交值 9b1c2d3e-4f50-4a61-8b72-0c1d2e3f4a5b 被覆盖）
+[PASS] E04c Insert 创建审计分支清空修改审计字段（提交哨兵值被清空）
+[PASS] E04d Insert 由仓储盖 CreationTime（提交哨兵值被覆盖为当前 UTC）
+[PASS] E04e 提交前域事件不发布（仅提交后通知）
+[PASS] E06a Insert 携带的新 DomainEvent 经真实 UoW 提交后发布
+[PASS] E06b 发布后聚合事件被清空
+[PASS] E04f Insert 真实落库（原始 SQL 观测）
+[PASS] E04g 空 Guid 主键经 IEntityIdSetter 铸键（无反射）
+[PASS] E04h 铸键后的行真实落库
+[PASS] E05a GetAsync 经 StaticFactory(Rehydrate) 物化成功
+[PASS] E05b 物化为新实例（非缓存实例）
+[PASS] E05c 物化标量字段往返一致
+[PASS] E05d 物化可空字段往返一致
+[PASS] E05e 物化枚举按字符串存储往返一致
+[PASS] E05f 物化 CreationTime 往返一致（≤1ms 容差）
+[PASS] E05g 物化 ConcurrencyStamp 往返一致
+[PASS] E05h Rehydrate 物化不重放历史 DomainEvents（R2-03）
+[PASS] E05i0 领域方法保持持久化并发戳不变（并发戳归持久化独占；无手工恢复）
+[PASS] E05i Update 轮换并发戳
+[PASS] E05j Update 由仓储盖修改审计
+[PASS] E05k Update 保全持久化创建审计（CreationTime 不被覆盖）
+[PASS] E05l Update 提交前域事件不发布
+[PASS] E06c Update 携带的新 DomainEvent 经真实 UoW 提交后发布
+[PASS] E05m 业务方法变更经仓储真实落库（原始 SQL 观测）
+[PASS] E05n 可空字段变更真实落库
+[PASS] E07q 旧戳快照读可见（用于后续条件写拒绝）
+[PASS] E07a 旧并发戳 Update 被条件写 guard 拒绝（0 行 fail-closed）
+[PASS] E07b 按键删除携带错误期望戳被拒绝
+[PASS] E07c 被拒绝的旧戳写未改动行
+[PASS] E08a 跨租户行对当前租户不可见
+[PASS] E08b 读路径租户门只返回当前租户行
+[PASS] E08c 跨租户提交在内存校验阶段被拒绝
+[PASS] E08d 伪造租户的写被条件写 guard 拒绝（0 行）
+[PASS] E08e 跨租户写未改动行（原始 SQL 观测）
+[PASS] E09a Self 数据权限只读本人创建的行
+[PASS] E09b Self 范围下他人行不可见
+[PASS] E09c Self 范围改他人行被归属谓词拒绝（0 行）
+[PASS] E09d Organization 范围只读本组织行（当前无本组织行）
+[PASS] E12a 按键删除（正确期望戳）物理移除行
+[PASS] E11a 两条物化路径返回相同行数（500）
+[INFO] E11b StaticFactory(Asset)      alloc=375344 B (750.7 B/row) elapsed=3.86 ms
+[INFO] E11c ObjectInitializer(Row)   alloc=299976 B (600.0 B/row) elapsed=3.33 ms
+[PASS] E11d 有界谓词查询与全量查询共享同一强制谓词组
+
+P4a Crest 侧证据：48/48 assertions passed + 2 informational measurements

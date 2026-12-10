@@ -113,7 +113,7 @@ public class ReviewS22AEmitterR3Probes
             using CrestCreates.Domain.Shared.Attributes;
             using CrestCreates.Domain.Shared.Entities.Auditing;
             namespace ReviewCrud {
-            public class Product : IHasConcurrencyStamp {public Guid Id {get;set;} public string Name {get;set;}=""; public string ConcurrencyStamp {get;set;}="";}
+            [Entity(CrudExposure = CrudExposure.Full)] public class Product : IHasConcurrencyStamp {public Guid Id {get;set;} public string Name {get;set;}=""; public string ConcurrencyStamp {get;set;}="";}
             [GenerateCrudService(typeof(Product),RoutePrefix="/api/products")] public partial class ProductAppService {}
             }
             """;

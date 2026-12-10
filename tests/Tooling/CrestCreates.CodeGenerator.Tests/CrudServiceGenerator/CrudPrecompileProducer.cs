@@ -88,7 +88,8 @@ internal static class CrudPrecompileProducer
         }
     }
 
-    internal static JsonElement Invoke(string command, string directory, object request)
+    internal static JsonElement Invoke(
+        string command, string directory, object request, bool allowFailure = false)
     {
         var requestPath = Path.Combine(directory, command + ".request.json");
         var responsePath = Path.Combine(directory, command + ".response.json");
@@ -112,7 +113,8 @@ internal static class CrudPrecompileProducer
         var output = stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult();
         if (!File.Exists(responsePath)) throw new InvalidOperationException(command + " produced no response: " + output);
         using var document = JsonDocument.Parse(File.ReadAllText(responsePath));
-        if (process.ExitCode != 0) throw new InvalidOperationException(command + " failed: " + document.RootElement + output);
+        if (process.ExitCode != 0 && !allowFailure)
+            throw new InvalidOperationException(command + " failed: " + document.RootElement + output);
         return document.RootElement.Clone();
     }
 

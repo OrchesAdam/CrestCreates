@@ -1,5 +1,5 @@
-using System.Collections.Generic;
 using System.Linq;
+using CrestCreates.Tooling.CrudGeneration;
 using Microsoft.CodeAnalysis;
 
 namespace CrestCreates.CodeGenerator.RepositoryGenerator
@@ -75,24 +75,33 @@ namespace CrestCreates.CodeGenerator.RepositoryGenerator
 
         private static Diagnostic? ValidatePalOrm(INamedTypeSymbol entityClass, Location location)
         {
-            if (FindPalOrmAttribute(entityClass, "Table") is null)
+            var entity = EntityModelReader.Read(entityClass);
+
+            if (entity.PalOrm?.HasDirectTableAnnotation != true)
             {
                 return Diagnostic.Create(
                     PalOrmMappingMissing, location, entityClass.Name,
                     "no PalORM [Table] annotation was found (or the PalORM annotation types are unavailable)");
             }
 
-            List<IPropertySymbol> mapped = GetMappedProperties(entityClass);
-            List<IPropertySymbol> keys = mapped.Where(property => HasPalOrmAttribute(property, "Key")).ToList();
-            if (keys.Count != 1)
+            // The repository generator materializes only public get/set mapped columns; the model owns
+            // the attribute facts while this gate keeps its frozen public-writable predicate.
+            var mapped = entity.Fields
+                .Where(field => !field.IsIndexer
+                    && field.HasPublicGetter
+                    && field.HasPublicSetter
+                    && !field.IsPalOrmNotMapped)
+                .ToArray();
+            var keys = mapped.Where(field => field.IsPalOrmKey).ToArray();
+            if (keys.Length != 1)
             {
                 return Diagnostic.Create(
                     PalOrmKeyInvalid, location, entityClass.Name,
-                    $"expected exactly one [Key] property, found {keys.Count}");
+                    $"expected exactly one [Key] property, found {keys.Length}");
             }
 
-            IPropertySymbol key = keys[0];
-            if (key.SetMethod is null || key.SetMethod.IsInitOnly)
+            var key = keys[0];
+            if (!key.HasAnySetter || key.IsInitOnlySetter)
             {
                 return Diagnostic.Create(
                     PalOrmKeyInvalid, location, entityClass.Name,
@@ -101,7 +110,7 @@ namespace CrestCreates.CodeGenerator.RepositoryGenerator
 
             if (entityClass.AllInterfaces.Any(candidate => candidate.Name == "IMustHaveTenant"))
             {
-                IPropertySymbol? tenantId = mapped.FirstOrDefault(property => property.Name == "TenantId");
+                var tenantId = mapped.FirstOrDefault(field => field.Name == "TenantId");
                 if (tenantId is null)
                 {
                     return Diagnostic.Create(
@@ -109,7 +118,7 @@ namespace CrestCreates.CodeGenerator.RepositoryGenerator
                         "TenantId is missing, not writable, or marked [NotMapped]");
                 }
 
-                if (IsNullable(tenantId.Type))
+                if (tenantId.IsNullable)
                 {
                     return Diagnostic.Create(
                         PalOrmTenantShapeInvalid, location, entityClass.Name,
@@ -119,58 +128,5 @@ namespace CrestCreates.CodeGenerator.RepositoryGenerator
 
             return null;
         }
-
-        private static bool IsNullable(ITypeSymbol type)
-            => type.NullableAnnotation == NullableAnnotation.Annotated
-                || type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T };
-
-        private static List<IPropertySymbol> GetMappedProperties(INamedTypeSymbol entityClass)
-        {
-            var properties = new List<IPropertySymbol>();
-            var names = new HashSet<string>(System.StringComparer.Ordinal);
-            for (INamedTypeSymbol? current = entityClass; current is not null; current = current.BaseType)
-            {
-                foreach (ISymbol member in current.GetMembers())
-                {
-                    if (member is not IPropertySymbol property || property.IsStatic || property.IsIndexer)
-                    {
-                        continue;
-                    }
-
-                    if (!names.Add(property.Name))
-                    {
-                        continue;
-                    }
-
-                    if (property.GetMethod is null
-                        || property.GetMethod.DeclaredAccessibility != Accessibility.Public
-                        || property.SetMethod is null
-                        || property.SetMethod.DeclaredAccessibility != Accessibility.Public)
-                    {
-                        continue;
-                    }
-
-                    if (HasPalOrmAttribute(property, "NotMapped"))
-                    {
-                        continue;
-                    }
-
-                    properties.Add(property);
-                }
-            }
-
-            return properties;
-        }
-
-        private static AttributeData? FindPalOrmAttribute(ISymbol symbol, string attributeName)
-            => symbol.GetAttributes().FirstOrDefault(attribute => IsPalOrmAttribute(attribute, attributeName));
-
-        private static bool HasPalOrmAttribute(ISymbol symbol, string attributeName)
-            => FindPalOrmAttribute(symbol, attributeName) is not null;
-
-        private static bool IsPalOrmAttribute(AttributeData attribute, string attributeName)
-            => attribute.AttributeClass is { } attributeClass
-                && attributeClass.Name == attributeName + "Attribute"
-                && attributeClass.ContainingNamespace?.ToDisplayString() == "PalORM";
     }
 }

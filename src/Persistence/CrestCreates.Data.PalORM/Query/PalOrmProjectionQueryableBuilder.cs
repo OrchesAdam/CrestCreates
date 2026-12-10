@@ -16,7 +16,7 @@ namespace CrestCreates.Data.PalORM.Query;
 /// 投影后的再过滤/再排序确定性 <see cref="NotSupportedException"/>。
 /// </summary>
 internal sealed class PalOrmProjectionQueryableBuilder<TEntity, TResult, TProvider> : IQueryableBuilder<TResult>
-    where TEntity : class, new()
+    where TEntity : class
     where TResult : class
     where TProvider : IDbProvider
 {

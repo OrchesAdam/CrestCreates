@@ -31,17 +31,22 @@
       <CrestCrudOutputsManifest Condition="'$(CrestCrudOutputsManifest)' == ''">$(_CrestCrudOutputBase)CrestCreates.Crud.outputs.json</CrestCrudOutputsManifest>
       <CrestCrudGenerationStamp Condition="'$(CrestCrudGenerationStamp)' == ''">$(_CrestCrudOutputBase)CrestCreates.Crud.stamp</CrestCrudGenerationStamp>
       <CrestCrudTemporaryDirectory Condition="'$(CrestCrudTemporaryDirectory)' == ''">$(_CrestCrudOutputBase)CrestCreates.Crud.tmp</CrestCrudTemporaryDirectory>
+      <!-- #197 P4a S-A6: external PalORM mapping declaration fed to the PalORM generator as an
+           AdditionalFile in the same CoreCompile. -->
+      <CrestCrudPalOrmMappingFile Condition="'$(CrestCrudPalOrmMappingFile)' == ''">$(_CrestCrudOutputBase)CrestCreates.PalOrmMappings.palorm-mapping.json</CrestCrudPalOrmMappingFile>
 
       <_CrestCrudBundleFullPath>$([System.IO.Path]::GetFullPath('$(CrestCrudBundleFile)'))</_CrestCrudBundleFullPath>
       <_CrestCrudInputManifestFullPath>$([System.IO.Path]::GetFullPath('$(CrestCrudInputManifest)'))</_CrestCrudInputManifestFullPath>
       <_CrestCrudOutputsManifestFullPath>$([System.IO.Path]::GetFullPath('$(CrestCrudOutputsManifest)'))</_CrestCrudOutputsManifestFullPath>
       <_CrestCrudStampFullPath>$([System.IO.Path]::GetFullPath('$(CrestCrudGenerationStamp)'))</_CrestCrudStampFullPath>
       <_CrestCrudTemporaryFullPath>$([System.IO.Path]::GetFullPath('$(CrestCrudTemporaryDirectory)'))</_CrestCrudTemporaryFullPath>
+      <_CrestCrudPalOrmMappingFullPath>$([System.IO.Path]::GetFullPath('$(CrestCrudPalOrmMappingFile)'))</_CrestCrudPalOrmMappingFullPath>
       <_CrestCrudBundleRelative>$([System.IO.Path]::GetRelativePath('$(_CrestCrudAllowedOutputRoot)', '$(CrestCrudBundleFile)'))</_CrestCrudBundleRelative>
       <_CrestCrudInputRelative>$([System.IO.Path]::GetRelativePath('$(_CrestCrudAllowedOutputRoot)', '$(CrestCrudInputManifest)'))</_CrestCrudInputRelative>
       <_CrestCrudOutputsRelative>$([System.IO.Path]::GetRelativePath('$(_CrestCrudAllowedOutputRoot)', '$(CrestCrudOutputsManifest)'))</_CrestCrudOutputsRelative>
       <_CrestCrudStampRelative>$([System.IO.Path]::GetRelativePath('$(_CrestCrudAllowedOutputRoot)', '$(CrestCrudGenerationStamp)'))</_CrestCrudStampRelative>
       <_CrestCrudTempRelative>$([System.IO.Path]::GetRelativePath('$(_CrestCrudAllowedOutputRoot)', '$(CrestCrudTemporaryDirectory)'))</_CrestCrudTempRelative>
+      <_CrestCrudPalOrmMappingRelative>$([System.IO.Path]::GetRelativePath('$(_CrestCrudAllowedOutputRoot)', '$(CrestCrudPalOrmMappingFile)'))</_CrestCrudPalOrmMappingRelative>
       <_CrestCrudSourceGeneratorDirectory>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)source-generators'))</_CrestCrudSourceGeneratorDirectory>
     </PropertyGroup>
   </Target>
@@ -62,6 +67,8 @@
            Code="CCCRUD006" Text="CrestCrudGenerationStamp must remain inside IntermediateOutputPath." />
     <Error Condition="$([System.IO.Path]::IsPathRooted('$(_CrestCrudTempRelative)')) OR '$(_CrestCrudTempRelative)' == '..' OR $([System.String]::Copy('$(_CrestCrudTempRelative)').StartsWith('../')) OR $([System.String]::Copy('$(_CrestCrudTempRelative)').StartsWith('..\'))"
            Code="CCCRUD006" Text="CrestCrudTemporaryDirectory must remain inside IntermediateOutputPath." />
+    <Error Condition="$([System.IO.Path]::IsPathRooted('$(_CrestCrudPalOrmMappingRelative)')) OR '$(_CrestCrudPalOrmMappingRelative)' == '..' OR $([System.String]::Copy('$(_CrestCrudPalOrmMappingRelative)').StartsWith('../')) OR $([System.String]::Copy('$(_CrestCrudPalOrmMappingRelative)').StartsWith('..\'))"
+           Code="CCCRUD006" Text="CrestCrudPalOrmMappingFile must remain inside IntermediateOutputPath." />
   </Target>
 
   <!-- Hooked into the JSON chain so it always runs before the JSON inputs are collected. -->
@@ -100,7 +107,8 @@
         ModelSchemaVersion="$(CrestCreatesCrudModelSchemaVersion)"
         ToolSemanticVersion="$(CrestCreatesJsonContractsTaskSemanticVersion)"
         ToolAssemblyPath="$(CrestCreatesJsonContractsToolPath)"
-        QueryProvider="$(CrestCreatesCrudQueryProvider)">
+        QueryProvider="$(CrestCreatesCrudQueryProvider)"
+        PalOrmMappings="@(CrestPalOrmMapping)">
       <Output TaskParameter="OutputChanged" PropertyName="CrestCrudInputManifestChanged" />
     </CrestCreates.JsonContracts.BuildTasks.Tasks.WriteCrestCrudInputManifest>
   </Target>
@@ -111,6 +119,7 @@
     <CrestCreates.JsonContracts.BuildTasks.Tasks.CrestPrecompileGenerationState
         StampPath="$(_CrestCrudStampFullPath)" InputManifestPath="$(_CrestCrudInputManifestFullPath)"
         BundlePath="$(_CrestCrudBundleFullPath)" OutputsManifestPath="$(_CrestCrudOutputsManifestFullPath)"
+        PalOrmMappingPath="$(_CrestCrudPalOrmMappingFullPath)"
         AllowedOutputRoot="$(_CrestCrudAllowedOutputRoot)" TemporaryDirectory="$(_CrestCrudTemporaryFullPath)">
       <Output TaskParameter="IsValid" PropertyName="_CrestCrudStateValid" />
     </CrestCreates.JsonContracts.BuildTasks.Tasks.CrestPrecompileGenerationState>
@@ -138,6 +147,8 @@
         ExpectedModelSchemaVersion="$(CrestCreatesCrudModelSchemaVersion)"
         ValidateOnly="$(CrestCreatesCodeGenerationIsDisabled)"
         QueryProvider="$(CrestCreatesCrudQueryProvider)"
+        PalOrmMappings="@(CrestPalOrmMapping)"
+        PalOrmMappingPath="$(_CrestCrudPalOrmMappingFullPath)"
         ToolPath="$(CrestCreatesJsonContractsToolPath)">
       <Output TaskParameter="DeclarationCount" PropertyName="CrestCrudDeclarationCount" />
       <Output TaskParameter="ArtifactCount" PropertyName="CrestCrudArtifactCount" />
@@ -147,6 +158,7 @@
     <CrestCreates.JsonContracts.BuildTasks.Tasks.CrestPrecompileGenerationState Write="true"
         StampPath="$(_CrestCrudStampFullPath)" InputManifestPath="$(_CrestCrudInputManifestFullPath)"
         BundlePath="$(_CrestCrudBundleFullPath)" OutputsManifestPath="$(_CrestCrudOutputsManifestFullPath)"
+        PalOrmMappingPath="$(_CrestCrudPalOrmMappingFullPath)"
         AllowedOutputRoot="$(_CrestCrudAllowedOutputRoot)" TemporaryDirectory="$(_CrestCrudTemporaryFullPath)" />
   </Target>
 
@@ -163,6 +175,9 @@
       <AdditionalFiles Remove="$(_CrestCrudOutputsManifestFullPath)" />
       <AdditionalFiles Include="$(_CrestCrudOutputsManifestFullPath)"
                        Condition="Exists('$(_CrestCrudOutputsManifestFullPath)')" />
+      <AdditionalFiles Remove="$(_CrestCrudPalOrmMappingFullPath)" />
+      <AdditionalFiles Include="$(_CrestCrudPalOrmMappingFullPath)"
+                       Condition="Exists('$(_CrestCrudPalOrmMappingFullPath)')" />
     </ItemGroup>
   </Target>
 
@@ -170,7 +185,7 @@
           DependsOnTargets="SetCrestCrudPaths"
           AfterTargets="Clean"
           Condition="'$(CrestCreatesCrudPrecompileEnabled)' == 'true' AND '$(IsCrossTargetingBuild)' != 'true'">
-    <Delete Files="$(_CrestCrudBundleFullPath);$(_CrestCrudInputManifestFullPath);$(_CrestCrudOutputsManifestFullPath);$(_CrestCrudStampFullPath)" />
+    <Delete Files="$(_CrestCrudBundleFullPath);$(_CrestCrudInputManifestFullPath);$(_CrestCrudOutputsManifestFullPath);$(_CrestCrudStampFullPath);$(_CrestCrudPalOrmMappingFullPath)" />
     <RemoveDir Directories="$(IntermediateOutputPath)design-time" Condition="Exists('$(IntermediateOutputPath)design-time')" />
     <RemoveDir Directories="$(_CrestCrudTemporaryFullPath)" Condition="Exists('$(_CrestCrudTemporaryFullPath)')" />
   </Target>

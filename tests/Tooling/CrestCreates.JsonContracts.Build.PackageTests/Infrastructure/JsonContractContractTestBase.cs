@@ -41,6 +41,20 @@ public class JsonContractContractTestBase
         return await DotNetProcess.RunAsync(project.ProjectDirectory, arguments, timeout: TimeSpan.FromMinutes(2));
     }
 
+    /// <summary>
+    /// #197 P4a S-A7: a self-contained NativeAOT publish of a consumer. The AOT/ILCompiler steps
+    /// dwarf an ordinary build, so this helper runs with a wider budget than <see cref="PublishAsync"/>.
+    /// AOT is enabled by the consumer project itself: <c>-p:PublishAot=true</c> would be a global
+    /// property, reach every repository project reference, and fail their netstandard2.0 analyzer
+    /// projects with NETSDK1207.
+    /// </summary>
+    protected async Task<DotNetProcessResult> PublishAotAsync(ProjectLayout project, string output)
+    {
+        var arguments = $"publish \"{project.ProjectFile}\" --configuration Release -r linux-x64 "
+            + $"--self-contained true --disable-build-servers -o \"{output}\"";
+        return await DotNetProcess.RunAsync(project.ProjectDirectory, arguments, timeout: TimeSpan.FromMinutes(20));
+    }
+
     protected async Task<DotNetProcessResult> RebuildAsync(ProjectLayout project, params string[] args)
     {
         var arguments = $"build \"{project.ProjectFile}\" --no-incremental --disable-build-servers";

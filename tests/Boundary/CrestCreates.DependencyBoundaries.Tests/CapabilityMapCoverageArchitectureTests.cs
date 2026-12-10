@@ -122,7 +122,11 @@ public class CapabilityMapCoverageArchitectureTests
             }
 
             var resolved = Path.GetFullPath(Path.Combine(mapDirectory, target));
-            if (!Directory.Exists(resolved) && !File.Exists(resolved))
+            // logs/ is gitignored evidence storage: a map link into it is broken for every
+            // clean checkout even when the file happens to exist on the authoring machine.
+            var gitIgnoredLogsRoot = Path.Combine(root, "logs") + Path.DirectorySeparatorChar;
+            if (resolved.StartsWith(gitIgnoredLogsRoot, StringComparison.Ordinal)
+                || (!Directory.Exists(resolved) && !File.Exists(resolved)))
             {
                 unresolved.Add(target);
             }

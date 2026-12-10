@@ -34,6 +34,7 @@ public sealed class AssetAotFixtureTests
         result.ExitCode.Should().Be(0, result.Output);
         result.Output.Should().Contain("CRESTCREATES_ASSET_MANAGEMENT_GOLDEN_OK");
         result.Output.Should().Contain("CRESTCREATES_ASSET_MANAGEMENT_CANDIDATE_V2_GOLDEN_OK");
+        result.Output.Should().Contain("CRESTCREATES_ASSET_PALORM_GOLDEN_OK");
     }
 
     private static async Task<NativeAotRunResult> RunNativeAotScenarioAsync()
@@ -50,7 +51,7 @@ public sealed class AssetAotFixtureTests
         using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start NativeAOT gate.");
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(12));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(20));
         await process.WaitForExitAsync(timeout.Token);
         return new NativeAotRunResult(process.ExitCode, string.Concat(await stdout, Environment.NewLine, await stderr));
     }

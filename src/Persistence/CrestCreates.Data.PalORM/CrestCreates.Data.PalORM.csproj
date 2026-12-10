@@ -14,6 +14,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="CrestCreates.IntegrationTests" />
     <InternalsVisibleTo Include="CrestCreates.OrmProviders.Tests" />
+    <!-- P5 R1: settlement composition fixtures need the native transaction seat (commit-unknown world). -->
+    <InternalsVisibleTo Include="CrestCreates.Sample.AssetManagement.PalOrmHost.Tests" />
   </ItemGroup>
 
   <PropertyGroup>

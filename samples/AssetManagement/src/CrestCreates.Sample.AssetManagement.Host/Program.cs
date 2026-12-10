@@ -17,8 +17,15 @@ var builder = WebApplication.CreateBuilder(args);
 if (goldenScenario)
     builder.WebHost.UseUrls("http://127.0.0.1:0");
 
+// P5 D3/D4: palorm 模式同时接受命令行 profile 与宿主配置（测试宿主经配置开启）。
+var palormArgProfile = args.Contains("--golden-scenario-profile=palorm", StringComparer.Ordinal);
+if (palormArgProfile && !goldenScenario)
+    throw new InvalidOperationException("The palorm profile is only valid with --golden-scenario.");
+var palormProfile = palormArgProfile
+    || string.Equals(builder.Configuration["AssetManagement:GoldenScenarioProfile"], "palorm", StringComparison.OrdinalIgnoreCase);
+
 // The host module owns composition; this entry point keeps arguments, activation and the pipeline.
-var host = new AssetHostModule(builder.Configuration, goldenScenario, candidateGoldenScenario, evolutionScenario);
+var host = new AssetHostModule(builder.Configuration, goldenScenario, candidateGoldenScenario, evolutionScenario, palormProfile);
 host.OnConfigureServices(builder.Services);
 
 var app = builder.Build();
@@ -64,12 +71,36 @@ app.UseAccountabilityHttpOperationScope();
 app.MapCrestCapabilityEndpoints();
 app.MapCrestOpenApi();
 
+if (palormProfile)
+{
+    // P5 金链探针：健康检查随 palorm 模式注册；写入探针仅在显式测试宿主模式注册
+    // （专用开关，独立于 palorm profile），普通 palorm 宿主不暴露任何测试写入入口。
+    var p5TestHost = string.Equals(
+            Environment.GetEnvironmentVariable("ASSET_MANAGEMENT_P5_TEST_HOST"), "1", StringComparison.Ordinal)
+        || string.Equals(builder.Configuration["AssetManagement:P5TestHost"], "1", StringComparison.Ordinal);
+    app.MapGet("/api/p5/health", () => Results.Text("ok"));
+    if (p5TestHost)
+    {
+        // 同请求业务行 + Outbox；崩溃 seam 头由测试宿主启用，且在任何业务写入前完成准入。
+        app.MapPost("/api/p5/asset-record-change", async (string code, string name, HttpContext context) =>
+        {
+            var recorder = context.RequestServices.GetRequiredService<AssetRecordChangeRecorder>();
+            var seam = context.Request.Headers["X-P5-Crash-Seam"].ToString();
+            var outcome = await recorder.RecordAsync(
+                code, name, string.IsNullOrWhiteSpace(seam) ? null : seam, context.RequestAborted);
+            return Results.Text($"{outcome.EntryId:N} {outcome.MessageId}");
+        });
+    }
+}
+
 if (goldenScenario)
 {
     await app.StartAsync();
-    try { return candidateGoldenScenario
-        ? await AssetGoldenScenario.RunCandidateV2Async(app)
-        : await AssetGoldenScenario.RunAsync(app); }
+    try { return palormProfile
+        ? await AssetPalormGoldenScenario.RunAsync(app)
+        : candidateGoldenScenario
+            ? await AssetGoldenScenario.RunCandidateV2Async(app)
+            : await AssetGoldenScenario.RunAsync(app); }
     finally { await app.StopAsync(); }
 }
 

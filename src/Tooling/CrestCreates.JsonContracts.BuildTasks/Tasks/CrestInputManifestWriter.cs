@@ -29,6 +29,7 @@ internal static class CrestInputManifestWriter
         string toolAssemblyPath,
         string queryProvider,
         string defineConstants,
+        IEnumerable<string> palOrmMappings,
         IEnumerable<string> sources,
         IEnumerable<string> references,
         out bool outputChanged)
@@ -56,6 +57,10 @@ internal static class CrestInputManifestWriter
             }
             WriteArray(writer, "defineConstants", defineConstants.Split(';',
                 StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            if (palOrmMappings.Any())
+            {
+                WriteArray(writer, "palOrmMappings", palOrmMappings);
+            }
             WriteFiles(writer, "sources", sources);
             WriteFiles(writer, "references", references);
             writer.WriteEndObject();

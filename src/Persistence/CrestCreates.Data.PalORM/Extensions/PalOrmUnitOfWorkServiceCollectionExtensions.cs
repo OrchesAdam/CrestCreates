@@ -3,6 +3,7 @@ using CrestCreates.Data.Abstractions;
 using CrestCreates.Data.PalORM.UnitOfWork;
 using CrestCreates.Domain.DomainEvents;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using PalORM;
 
 namespace CrestCreates.Data.PalORM.Extensions
@@ -53,6 +54,11 @@ namespace CrestCreates.Data.PalORM.Extensions
                 static sp => sp.GetRequiredService<PalOrmUnitOfWork<TProvider>>(),
                 supportsRequiresNew: false,
                 capabilities: capabilities ?? CreateDefaultCapabilities());
+            // P5 D5：lease 签发者即工作单元本体的受限视图（与 EF Provider 的注册形态一致）。
+            services.TryAddScoped<IUnitOfWorkTransactionLeaseProvider>(
+                static sp => sp.GetRequiredService<PalOrmUnitOfWork<TProvider>>());
+            // P5 D5：原生事务借用边界（appender/Outbox 组合经 lease + borrower 参与同一受管事务）。
+            services.TryAddScoped<IPalOrmTransactionBorrower, PalOrmTransactionBorrower<TProvider>>();
             return services;
         }
     }

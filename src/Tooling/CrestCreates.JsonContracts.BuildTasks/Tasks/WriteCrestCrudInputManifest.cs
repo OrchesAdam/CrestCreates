@@ -59,6 +59,9 @@ public class WriteCrestCrudInputManifest : ITask
     /// <summary>#197 P4: ORM provider the CRUD typed query adapter binds to; part of the fingerprint.</summary>
     public string QueryProvider { get; set; } = string.Empty;
 
+    /// <summary>#197 P4a S-A6: external PalORM mapping selections; a table rename re-runs the producer.</summary>
+    public ITaskItem[] PalOrmMappings { get; set; } = [];
+
     /// <summary>Diagnostic prefix for path-boundary failures (CCCRUD / CCHTTP).</summary>
     protected virtual string ErrorPrefix => "CCCRUD";
 
@@ -99,6 +102,9 @@ public class WriteCrestCrudInputManifest : ITask
             ToolAssemblyPath,
             QueryProvider,
             DefineConstants,
+            PalOrmMappings
+                .Select(item => item.ItemSpec + " -> " + item.GetMetadata("Table"))
+                .ToArray(),
             SourceFiles.Select(item => item.ItemSpec),
             ReferencePaths.Select(item => item.ItemSpec),
             out var changed);

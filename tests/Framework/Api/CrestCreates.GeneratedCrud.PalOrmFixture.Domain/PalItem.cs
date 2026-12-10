@@ -14,7 +14,7 @@ namespace CrestCreates.GeneratedCrud.PalOrmFixture.Domain;
 /// only the entity and the generator-emitted PalORM repository/mapping description.
 /// </summary>
 [Table("pal_generated_item")]
-[Entity(OrmProvider = "PalOrm", GenerateAuditing = false, GeneratePermissions = false)]
+[Entity(OrmProvider = "PalOrm", GenerateAuditing = false, GeneratePermissions = false, CrudExposure = CrudExposure.Full)]
 public class PalItem : Entity<Guid>, IMustHaveTenant, ISoftDelete, IAuditedEntity, IMayHaveOrganization
 {
     [Column("tenant_id")]

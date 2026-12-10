@@ -10,9 +10,10 @@
     <PackageReference Include="Microsoft.Extensions.Configuration" />
   </ItemGroup>
 
-  <!-- Provider 包（EF Core）签发 CAP 参与 lease：受限构造仅限 Provider 边界。 -->
+  <!-- Provider 包（EF Core / PalORM）签发 CAP 参与 lease：受限构造仅限 Provider 边界。 -->
   <ItemGroup>
     <InternalsVisibleTo Include="CrestCreates.Data.EFCore" />
+    <InternalsVisibleTo Include="CrestCreates.Data.PalORM" />
   </ItemGroup>
 
   <PropertyGroup>

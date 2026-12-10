@@ -4,7 +4,10 @@ using CrestCreates.Sample.AssetManagement.Contracts;
 
 namespace CrestCreates.Sample.AssetManagement.Domain.Entities;
 
-[Entity]
+// P5 D1: the aggregate never gets a generated write surface; writes flow only through the
+// domain behaviors and the PalOrmAssetStore thin adapter. None is the default, declared here
+// explicitly so the boundary is reviewable.
+[Entity(CrudExposure = CrudExposure.None)]
 public sealed class Asset : MustHaveTenantOrganizationEntity<Guid>
 {
     public string AssetTag { get; private set; } = string.Empty;
@@ -40,6 +43,7 @@ public sealed class Asset : MustHaveTenantOrganizationEntity<Guid>
         Status = AssetStatus.Available;
     }
 
+    [EntityMaterializer]
     public static Asset Rehydrate(
         Guid id,
         string tenantId,
@@ -167,7 +171,8 @@ public sealed class Asset : MustHaveTenantOrganizationEntity<Guid>
     {
         LastModificationTime = DateTime.UtcNow;
         LastModifierId = Guid.TryParse(modifierId, out var parsed) ? parsed : null;
-        ConcurrencyStamp = Guid.NewGuid().ToString("N");
+        // ConcurrencyStamp 归持久化独占轮换（R4-01 冻结）：Store/Repository 以旧戳做条件写
+        // 并在成功后回写新戳；领域方法不自轮换，否则条件写 guard 必然失配。
     }
 
     private static string ValidateAssetTag(string value)

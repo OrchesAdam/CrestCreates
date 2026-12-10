@@ -1,0 +1,11 @@
+<Project>
+  <!-- 隔离根仓库中央包管理：本夹具只消费 #197 P4a 的 spike 包，版本由命令行属性给出。 -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="CrestCreates.PalORM.Core" Version="$(CrestCreatesPalOrmVersionOverride)" />
+    <PackageVersion Include="CrestCreates.PalORM.PostgreSql" Version="$(CrestCreatesPalOrmVersionOverride)" />
+    <PackageVersion Include="CrestCreates.PalORM.SourceGen" Version="$(CrestCreatesPalOrmVersionOverride)" />
+  </ItemGroup>
+</Project>

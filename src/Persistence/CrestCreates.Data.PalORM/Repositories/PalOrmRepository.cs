@@ -38,7 +38,7 @@ public class PalOrmRepository<TEntity, TKey, TProvider> :
     CrestRepositoryBase<TEntity, TKey>,
     DataAbstractions.IRepository<TEntity, TKey>,
     IPalOrmQuerySource<TEntity>
-    where TEntity : class, IEntity<TKey>, new()
+    where TEntity : class, IEntity<TKey>
     where TKey : IEquatable<TKey>
     where TProvider : IDbProvider
 {
@@ -930,7 +930,7 @@ public class PalOrmRepository<TEntity, TKey, TProvider> :
 
 /// <summary>Guid 主键便捷形态。</summary>
 public class PalOrmRepository<TEntity, TProvider> : PalOrmRepository<TEntity, Guid, TProvider>
-    where TEntity : class, IEntity<Guid>, new()
+    where TEntity : class, IEntity<Guid>
     where TProvider : IDbProvider
 {
     public PalOrmRepository(

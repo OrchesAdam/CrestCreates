@@ -13,9 +13,17 @@ using CrestCreates.Capability;
 using CrestCreates.Capability.Abstractions;
 using CrestCreates.Capability.Middleware;
 using CrestCreates.Core.Abstractions.Identity;
+using CrestCreates.Data.Abstractions;
+using CrestCreates.Data.PalORM.Extensions;
+using CrestCreates.Data.PalORM.UnitOfWork;
+using CrestCreates.DistributedTransaction.Composition;
+using CrestCreates.Domain.DataFilter;
+using CrestCreates.Domain.DomainEvents;
+using CrestCreates.Domain.Repositories;
 using CrestCreates.Domain.Shared.Permissions;
 using CrestCreates.DynamicApi;
 using CrestCreates.EventBus.Abstractions;
+using CrestCreates.EventBus.Local;
 using CrestCreates.Form;
 using CrestCreates.Form.Abstractions;
 using CrestCreates.Generated.HttpProjection;
@@ -41,6 +49,8 @@ using CrestCreates.Runtime.Persistence.PostgreSql;
 using CrestCreates.Sample.AssetManagement.Application;
 using CrestCreates.Sample.AssetManagement.Application.Authorization;
 using CrestCreates.Sample.AssetManagement.Application.Handlers;
+using CrestCreates.Sample.AssetManagement.Catalog.Domain;
+using CrestCreates.Sample.AssetManagement.Catalog.Domain.PalOrm.Repositories;
 using CrestCreates.Sample.AssetManagement.Contracts;
 using CrestCreates.Sample.AssetManagement.Contracts.Json;
 using CrestCreates.Sample.AssetManagement.Host.ApprovedReleases;
@@ -48,6 +58,7 @@ using CrestCreates.Sample.AssetManagement.Host.Json;
 using CrestCreates.Sample.AssetManagement.Host.Projections;
 using CrestCreates.Sample.AssetManagement.Host.ProductionRelease;
 using CrestCreates.Sample.AssetManagement.Persistence;
+using CrestCreates.Sample.AssetManagement.Persistence.PalOrm;
 using CrestCreates.Schema;
 using CrestCreates.Schema.Abstractions;
 using CrestCreates.Workflow;
@@ -55,7 +66,12 @@ using CrestCreates.Workflow.Abstractions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Npgsql;
+using PalORM;
+using PalORM.PostgreSql;
+using FeatureActivation = CrestCreates.Generated.CrestCreates_Sample_AssetManagement_Catalog_Feature.GeneratedCrudActivation;
 
 namespace CrestCreates.Sample.AssetManagement.Host;
 
@@ -71,18 +87,21 @@ internal sealed class AssetHostModule : ModuleBase
     private readonly bool _goldenScenario;
     private readonly bool _candidateGoldenScenario;
     private readonly bool _evolutionScenario;
+    private readonly bool _palormScenario;
     private readonly SqliteAssetStore _assetStore;
 
     public AssetHostModule(
         ConfigurationManager configuration,
         bool goldenScenario,
         bool candidateGoldenScenario,
-        bool evolutionScenario)
+        bool evolutionScenario,
+        bool palormScenario = false)
     {
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _goldenScenario = goldenScenario;
         _candidateGoldenScenario = candidateGoldenScenario;
         _evolutionScenario = evolutionScenario || configuration.GetValue<bool>(AssetProductionEvolutionOperator.EnabledSetting);
+        _palormScenario = palormScenario;
 
         var databasePath = configuration["AssetManagement:DatabasePath"]
             ?? Path.Combine(Path.GetTempPath(), $"crestcreates-assets-{Environment.ProcessId}-{Guid.NewGuid():N}.db");
@@ -168,6 +187,14 @@ internal sealed class AssetHostModule : ModuleBase
         {
             if (_goldenScenario)
                 options.PollingInterval = TimeSpan.FromMilliseconds(100);
+            // S5 崩溃负控：首进程暂停 outbox 派发（首个 tick 早于写入即无影响），
+            // kill 后由不带该变量的重启进程完成重放。
+            if (string.Equals(
+                    Environment.GetEnvironmentVariable("ASSET_MANAGEMENT_P5_OUTBOX_PAUSED"), "1",
+                    StringComparison.Ordinal))
+            {
+                options.PollingInterval = TimeSpan.FromMinutes(1);
+            }
         });
         services.AddTransient<AccountabilityHttpTerminalObserverMiddleware>();
         services.AddTransient<AccountabilityHttpOperationScopeMiddleware>();
@@ -195,6 +222,71 @@ internal sealed class AssetHostModule : ModuleBase
         services.AddCrestCompatibilityProjection();
         services.AddGeneratedAppServiceHttp();
         services.AddCrestOpenApi();
+        if (_palormScenario)
+        {
+            // P5 D3/D4: palorm 模式激活——业务连接/租户绑定 + 生成的 PalORM 仓储闭包 +
+            // 每程序集生成 CRUD 激活（贡献、handler module、JSON root、权限目录）。
+            var palormConnectionString = _configuration["AssetManagement:PalOrmConnectionString"]
+                ?? Environment.GetEnvironmentVariable("ASSET_MANAGEMENT_PALORM_CONNECTION_STRING")
+                ?? runtimeConnectionString;
+            var palormSchema = _configuration["AssetManagement:PalOrmSchema"]
+                ?? Environment.GetEnvironmentVariable("ASSET_MANAGEMENT_PALORM_SCHEMA")
+                ?? "crest_asset_business";
+            var businessConnectionString = new NpgsqlConnectionStringBuilder(palormConnectionString)
+            {
+                SearchPath = palormSchema,
+                ApplicationName = "crest-asset-business",
+                Pooling = false
+            }.ConnectionString;
+
+            // P5 D4：Outbox 共享事务要求业务库与 Runtime 库是同一物理 PostgreSQL 数据库
+            // （schema 可不同）；异库在启动期确定性拒绝。
+            var runtimeIdentity = new NpgsqlConnectionStringBuilder(runtimeConnectionString);
+            var businessIdentity = new NpgsqlConnectionStringBuilder(businessConnectionString);
+            if (!string.Equals(runtimeIdentity.Host, businessIdentity.Host, StringComparison.OrdinalIgnoreCase)
+                || runtimeIdentity.Port != businessIdentity.Port
+                || !string.Equals(
+                    runtimeIdentity.Database ?? runtimeIdentity.Username,
+                    businessIdentity.Database ?? businessIdentity.Username,
+                    StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    "PORM-I09/D4: the PalORM business database must be the same PostgreSQL database as the runtime " +
+                    "persistence database; cross-database outbox composition is rejected at startup.");
+            }
+
+            services.Replace(ServiceDescriptor.Scoped<ICurrentTenant, AssetExecutionCurrentTenant>());
+            services.AddUnitOfWork();
+            services.AddPalOrmUnitOfWork<PostgreSqlProvider>(_ => new DbOptions
+            {
+                ConnectionString = businessConnectionString,
+                ConnectionTimeout = TimeSpan.FromSeconds(5),
+                CommandTimeout = TimeSpan.FromSeconds(30),
+                MaxRetries = 0,
+                CircuitBreakerThreshold = 0
+            });
+            services.TryAddScoped<IDomainEventPublisher, DomainEventPublisher>();
+            services.AddScoped<ICrestRepositoryBase<AssetCatalogEntry, Guid>>(sp =>
+                new AssetCatalogEntryRepository<PostgreSqlProvider>(
+                    sp.GetRequiredService<PalOrmUnitOfWork<PostgreSqlProvider>>(),
+                    sp.GetRequiredService<ICurrentTenant>(),
+                    sp.GetRequiredService<ICurrentUser>(),
+                    currentUserProvider: null,
+                    sp.GetRequiredService<DataFilterState>()));
+            services.AddScoped<AssetOutboxAppender>();
+            // P5 D7 轨 2：领域写路径改用 PalORM store（包装器每次调用开/加入工作单元窗口）。
+            services.RemoveAll<IAssetStore>();
+            services.AddScoped<PalOrmAssetStore>();
+            services.AddScoped<IAssetStore>(sp => new UnitOfWorkAssetStore(
+                sp.GetRequiredService<IUnitOfWorkManager>(),
+                sp.GetRequiredService<PalOrmAssetStore>()));
+            services.AddScoped<AssetRecordChangeRecorder>();
+            services.AddSingleton<AssetRecordChangeSeam>();
+            services.AddSingleton(new AssetRecordChangeStoreOptions(businessConnectionString));
+            services.AddSingleton<AssetRecordChangeEffectStore>();
+            services.AddOutboxDeliveryHandler<AssetRecordChangedOutboxHandler>(AssetRecordChangedEvent.ContractId);
+            FeatureActivation.AddGeneratedCrud(services);
+        }
         services.AddSingleton<ISchemaRegistry>(schemaRegistry);
         services.AddSingleton<ICapabilityRegistry>(capabilityRegistry);
         services.AddSingleton<IHumanTaskRegistry>(humanTaskRegistry);
@@ -243,6 +335,24 @@ internal sealed class AssetHostModule : ModuleBase
     public override async Task OnApplicationInitializationAsync(IHost host)
     {
         var services = host.Services;
+
+        // P5 D6/PORM-I09：PalORM × CAP 不共享受管事务——CAP 在该宿主组合中在场即启动期拒绝。
+        // 探测走 CAP 模块显式注册的组合标记（编译期类型；不依赖具体 hosted service 的 DI
+        // 注册形状，也不使用 Type.GetType 反射查找——NativeAOT 下的权威准入机制）。
+        if (_palormScenario)
+        {
+            var compositionMarker = services.GetService<DistributedTransactionCompositionMarker>();
+            if (compositionMarker is not null
+                && string.Equals(
+                    compositionMarker.ProviderName,
+                    DistributedTransactionCompositionMarker.CapProvider,
+                    StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    "PORM-I09: the CAP distributed transaction provider supports EF Core managed transactions only; " +
+                    "PalORM and CAP cannot be composed in the same host.");
+            }
+        }
 
         // #129 S2.3: compose the host capability registry from its static catalog plus exactly the
         // generated contributions this host activated; mapping verifies the frozen result.

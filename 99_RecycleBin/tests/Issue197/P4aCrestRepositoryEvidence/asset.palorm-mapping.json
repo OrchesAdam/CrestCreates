@@ -1,0 +1,31 @@
+{
+  "entities": [
+    {
+      "type": "CrestCreates.Sample.AssetManagement.Domain.Entities.Asset",
+      "table": "p4a_crest_assets",
+      "key": "Id",
+      "factory": "Rehydrate",
+      "tenantAware": true,
+      "softDelete": false,
+      "columns": [
+        { "property": "Id", "column": "id" },
+        { "property": "TenantId", "column": "tenant_id" },
+        { "property": "AssetTag", "column": "asset_tag" },
+        { "property": "Name", "column": "name" },
+        { "property": "Description", "column": "description" },
+        { "property": "Category", "column": "category" },
+        { "property": "OrganizationId", "column": "organization_id" },
+        { "property": "Location", "column": "location" },
+        { "property": "Status", "column": "status" },
+        { "property": "AssignedUserId", "column": "assigned_user_id" },
+        { "property": "ActiveAssignmentId", "column": "active_assignment_id" },
+        { "property": "MaintenanceWorkflowInstanceId", "column": "maintenance_workflow_instance_id" },
+        { "property": "ConcurrencyStamp", "column": "concurrency_stamp" },
+        { "property": "CreationTime", "column": "creation_time" },
+        { "property": "LastModificationTime", "column": "last_modification_time" },
+        { "property": "CreatorId", "column": "creator_id" },
+        { "property": "LastModifierId", "column": "last_modifier_id" }
+      ]
+    }
+  ]
+}

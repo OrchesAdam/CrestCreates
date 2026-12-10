@@ -89,6 +89,28 @@ public static class ConsumerProjectBuilder
             csproj.AppendLine("  </ItemGroup>");
         }
 
+        if (spec.RuntimePackageReferences is { Length: > 0 })
+        {
+            csproj.AppendLine("  <ItemGroup>");
+            foreach (var reference in spec.RuntimePackageReferences)
+            {
+                var separator = reference.IndexOf('@');
+                var id = separator < 0 ? reference : reference[..separator];
+                var version = separator < 0 ? null : reference[(separator + 1)..];
+                var versionAttribute = version is null ? "" : $" Version=\"{version}\"";
+                csproj.AppendLine($"    <PackageReference Include=\"{id}\"{versionAttribute} />");
+            }
+            csproj.AppendLine("  </ItemGroup>");
+        }
+
+        if (spec.ExtraItems is { Length: > 0 })
+        {
+            csproj.AppendLine("  <ItemGroup>");
+            foreach (var item in spec.ExtraItems)
+                csproj.AppendLine($"    {item}");
+            csproj.AppendLine("  </ItemGroup>");
+        }
+
         if (spec.Transport == "Package" && feedDirectory != null)
         {
             csproj.AppendLine("  <ItemGroup>");

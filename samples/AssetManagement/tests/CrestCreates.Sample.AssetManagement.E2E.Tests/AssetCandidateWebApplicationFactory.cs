@@ -14,6 +14,7 @@ using CrestCreates.Workflow;
 using CrestCreates.Workflow.Abstractions;
 using CrestCreates.Schema.Abstractions;
 using CrestCreates.Sample.AssetManagement.Application.Handlers;
+using CrestCreates.TestServices;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,6 +33,7 @@ namespace CrestCreates.Sample.AssetManagement.E2E.Tests;
 public sealed class AssetCandidateWebApplicationFactory : WebApplicationFactory<Program>
 {
     private readonly IReadOnlyList<IDescriptor>? _inventory;
+    private string? _runtimeConnectionString;
 
     public AssetCandidateWebApplicationFactory()
     {
@@ -54,6 +56,9 @@ public sealed class AssetCandidateWebApplicationFactory : WebApplicationFactory<
     {
         var connectionString = Environment.GetEnvironmentVariable("ASSET_MANAGEMENT_RUNTIME_CONNECTION_STRING")
             ?? throw new InvalidOperationException("ASSET_MANAGEMENT_RUNTIME_CONNECTION_STRING must point at the durable PostgreSQL test service.");
+        // P6 Q5: this factory owns its runtime schema; register for teardown and ProcessExit failsafe.
+        _runtimeConnectionString = connectionString;
+        PostgreSqlTestSchemaCleanup.Register(connectionString, RuntimeSchema);
         var hostDir = Path.GetDirectoryName(typeof(Program).Assembly.Location)!;
         builder.UseContentRoot(hostDir);
         builder.UseSetting("AssetManagement:DatabasePath", DatabasePath);
@@ -90,6 +95,17 @@ public sealed class AssetCandidateWebApplicationFactory : WebApplicationFactory<
                     (IHumanTaskRuntime)ActivatorUtilities.CreateInstance(sp, runtimeType), CompletionGate));
             }
         });
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && _runtimeConnectionString is not null)
+        {
+            // P6 Q5: each candidate factory owns a unique runtime schema; drop it with the host.
+            PostgreSqlTestSchemaCleanup.TryDrop(_runtimeConnectionString, RuntimeSchema);
+        }
+
+        base.Dispose(disposing);
     }
 
     private static IReadOnlyList<IDescriptor> BuildDefaultCandidateInventory()

@@ -23,6 +23,7 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace CrestCreates.Sample.AssetManagement.Host;
 
@@ -398,6 +399,22 @@ public static class AssetGoldenScenario
 
     private static async Task<int> ReadMaintenanceRecordCountAsync(WebApplication app, Guid assetId, bool approved)
     {
+        // P5 D7：palorm 模式下维保记录落在业务 schema，其余模式沿用 SQLite 终端存储。
+        if (string.Equals(
+                app.Configuration["AssetManagement:GoldenScenarioProfile"], "palorm",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            using var scope = app.Services.CreateScope();
+            var connectionString = scope.ServiceProvider.GetRequiredService<AssetRecordChangeStoreOptions>().ConnectionString;
+            await using var pg = new NpgsqlConnection(connectionString);
+            await pg.OpenAsync();
+            await using var pgCommand = pg.CreateCommand();
+            pgCommand.CommandText = "SELECT COUNT(*) FROM maintenance_records WHERE asset_id = @asset AND approved = @approved";
+            pgCommand.Parameters.AddWithValue("asset", assetId);
+            pgCommand.Parameters.AddWithValue("approved", approved);
+            return Convert.ToInt32(await pgCommand.ExecuteScalarAsync());
+        }
+
         var path = app.Configuration["AssetManagement:DatabasePath"]
             ?? throw new InvalidOperationException("Candidate verification database path is unavailable.");
         await using var connection = new SqliteConnection($"Data Source={path}");

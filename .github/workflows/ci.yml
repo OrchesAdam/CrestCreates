@@ -129,6 +129,12 @@ jobs:
       - name: Test — Persistence / ORM providers (UnitOfWork kernel, chain, capabilities, AOP weave, CAP lease)
         run: dotnet test tests/Persistence/CrestCreates.OrmProviders.Tests --no-build
 
+      # S-A6 fixture promoted into the regular suite (R4-05): the mapping artifacts, the real Asset
+      # materialization over PostgreSQL, the R4-02 same-shape benchmark and the R4-03 organization
+      # scope controls all run here against the shared pg16 service.
+      - name: Test — Persistence / PalORM materialization (S-A6 fixture, R4-02/R4-03/R4-05)
+        run: dotnet test tests/Persistence/CrestCreates.PalORM.Materialization.Tests --no-build
+
       # The framework platform HTTP surface (User / Role / PermissionGrant / Setting /
       # SettingDefinition / Feature / FeatureDefinition / Tenant / AuditLog query) is now
       # re-published through the formal ExplicitHost projection (G-09, clean REST) via
@@ -162,6 +168,10 @@ jobs:
       - name: Test — Asset Management Golden Sample
         run: |
           dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.Tests --no-build
+          # P5 S1: PalORM 薄适配 + 版本化 DDL 脚本在真实 PostgreSQL 上的回归（real UoW frames）。
+          dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.PalOrm.Tests --no-build
+          # P5 S2: palorm 模式宿主激活——生成 CRUD 端点/JSON root/403/租户隔离（真实 HTTP + PG）。
+          dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.PalOrmHost.Tests --no-build
           dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.E2E.Tests --no-build
           dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.AotFixture.Tests --no-build
 

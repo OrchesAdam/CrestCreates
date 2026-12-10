@@ -5,6 +5,7 @@ using CrestCreates.DistributedTransaction.CAP.Abstractions;
 using CrestCreates.DistributedTransaction.CAP.BackgroundServices;
 using CrestCreates.DistributedTransaction.CAP.Implementations;
 using CrestCreates.DistributedTransaction.CAP.Options;
+using CrestCreates.DistributedTransaction.Composition;
 using CrestCreates.EventBus.Abstract;
 using CrestCreates.MultiTenancy.Abstract;
 using Microsoft.Extensions.Configuration;
@@ -52,6 +53,13 @@ public static class DistributedTransactionCapServiceCollectionExtensions
         {
             services.Configure(configure);
         }
+
+        // 显式组合标记：宿主（如 PalORM 准入守卫）以编译期类型探测 CAP 在场，不依赖
+        // 具体 hosted service 的 DI 注册形状，也不使用 Type.GetType 反射查找（AOT 友好）。
+        services.AddSingleton(new DistributedTransactionCompositionMarker
+        {
+            ProviderName = DistributedTransactionCompositionMarker.CapProvider
+        });
 
         services.AddScoped<ITransactionLogger, PersistentTransactionLogger>();
         services.AddScoped<ITransactionCompensator, PersistentTransactionCompensator>();

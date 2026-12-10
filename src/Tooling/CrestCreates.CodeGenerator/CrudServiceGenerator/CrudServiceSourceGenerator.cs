@@ -233,6 +233,9 @@ namespace CrestCreates.CodeGenerator.CrudServiceGenerator
             CrudDiagnosticIds.QueryConfigurationUnsupported => CrudServiceDiagnostics.FilterSortUnsupported,
             CrudDiagnosticIds.LegacyContractMismatch => CrudServiceDiagnostics.LegacySerializationInconsistent,
             CrudDiagnosticIds.QueryProviderUnsupported => CrudServiceDiagnostics.QueryProviderUnsupported,
+            CrudDiagnosticIds.CrudExposureNotGranted => CrudServiceDiagnostics.CrudExposureNotGranted,
+            CrudDiagnosticIds.CrudExposureUnsupported => CrudServiceDiagnostics.CrudExposureUnsupported,
+            CrudDiagnosticIds.AggregateCrudUnsupported => CrudServiceDiagnostics.AggregateCrudUnsupported,
             _ => CrudServiceDiagnostics.InvalidDeclaration,
         };
     }

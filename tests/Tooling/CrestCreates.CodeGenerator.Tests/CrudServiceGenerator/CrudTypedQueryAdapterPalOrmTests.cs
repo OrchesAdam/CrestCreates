@@ -70,6 +70,7 @@ public class CrudTypedQueryAdapterPalOrmTests
                 Retired = 2,
             }
 
+            [Entity(CrudExposure = CrudExposure.Full)]
             public class Product : IMustHaveTenant, IHasConcurrencyStamp
             {
                 public Guid Id { get; set; }
@@ -120,6 +121,7 @@ public class CrudTypedQueryAdapterPalOrmTests
             }
 
             [PalORM.Table("products")]
+            [Entity(OrmProvider = "PalOrm", CrudExposure = CrudExposure.Full)]
             public class Product : IMustHaveTenant, IHasConcurrencyStamp
             {
                 [PalORM.Key(AutoIncrement = false)]

@@ -86,14 +86,14 @@ tests/Persistence/CrestCreates.Data.PalORM.AotHost/           Runtime.Persistenc
 
 ### 3.5 P4：映射、SourceGen 与 Generated CRUD 接入
 
-- 映射：`[Entity]` 生成链现有产物是 EF 专属 `{Entity}Mapping : IEntityTypeConfiguration<T>`（`EntitySourceGenerator`）。新增 PalORM 分支：生成 `[Table]/[Key]/[Column]`（含 `[TenantAware]`/`[SoftDelete]`/`[ConcurrencyCheck]`/`[OwnedJson]` 对位）声明或等价的编译期映射描述，由 `PalORM.SourceGen` 消费；不改变 EF 路径产物。`[GenerateObjectMapping]`（DTO↔实体内存映射）与持久化映射边界不变。
-- **编译顺序（评审 P2，G4 验收条件）**：PalORM SourceGen 经 `ForAttributeWithMetadataName("PalORM.TableAttribute")` 发现实体，**看不到同一编译轮内其他生成器的输出**。因此 PalORM 映射必须来自源码声明，或来自 `CoreCompile` 之前的普通 `Compile` 输入（沿用 #128 的 BuildTasks 前置物化模式：Crest 预编译步骤把映射文件物化为普通 Compile 项）。禁止「Crest SG 同轮生成 `[Table]` 再指望 PalORM SG 发现」方案。G4 以真实 MSBuild 消费者断言发现顺序与 `CoreCompile` 输入清单；负控：映射缺失时确定性失败，无静默空映射。
+- 映射：`[Entity]` 生成链现有产物是 EF 专属 `{Entity}Mapping : IEntityTypeConfiguration<T>`（`EntitySourceGenerator`）。PalORM 侧**落地为外部映射声明**（路线 B，2026-12-09）：实体源码不新增 ORM 注解，消费者以 MSBuild 项 `@(CrestPalOrmMapping)`（实体全名 + `Table` 元数据）声明映射，Crest 预编译步骤校验后生成 schemaVersion-1 声明 JSON（AdditionalFile），由 crest.4 `PalORM.SourceGen` 经外部映射协议消费；`[GenerateObjectMapping]`（DTO↔实体内存映射）与持久化映射边界不变。原「Crest SG 生成 `[Table]/[Key]/[Column]` 声明」方案不再实施。
+- **编译顺序（评审 P2，G4 验收条件；落地修订 2026-12-09）**：PalORM SourceGen 经 `ForAttributeWithMetadataName("PalORM.TableAttribute")` 发现实体，**看不到同一编译轮内其他生成器的输出**。落地机制满足该约束：声明 JSON 由 BuildTasks 在 `CoreCompile` 之前生成（普通 AdditionalFile 输入，沿用 #128 的 BuildTasks 前置物化模式），crest.4 SG 只消费声明文件，无 SG-to-SG 依赖；无声明项时确定性输出空集 `{"schemaVersion":1,"entities":[]}` 且被 crest.4 接受，非法声明（未知/重复/非法 JSON、工厂参数与列 CLR 类型/可空性双射、`ISoftDelete`、未知类型）由 `CCCREPO006` fail-closed 拒绝。G4 以真实 MSBuild 消费者断言发现顺序与 `CoreCompile` 输入清单（`PersistenceCompositionTests` 断言声明 JSON、生成产物与 `CrestCreates.Crud.inputs.json` 指纹）。
 - 仓储生成（评审 P2 修正）：正式入口是 `[Entity(GenerateRepository=true)]` → `EntitySourceGenerator.GenerateRepositoryImplementation`（`EntityGenerator/EntitySourceGenerator.cs:94-97` 调用、`:309` 实现），诊断在 `RepositoryGeneratorDiagnostics`（非 EF → `CCCREPO001`、未知值 → `CCCREPO002`，error、无 fallback）。P4 新增 `"PalOrm"` 分支（生成 `PalOrmRepository` 派生或独立 base）并调整 `CCCREPO001` 对 PalOrm 的适用性；`RepositorySourceGenerator.GenerateRepositoryImplementation`（`:509`，switch 在 `:516-530`）是死代码（调用点 `:230` 注释），不修改。验收以真实 MSBuild 消费者验证声明→诊断→生成全链（含 netstandard2.0 生成器在消费者工程中的行为）。
 - Generated CRUD 查询适配：typed adapter 当前静态生成 `IQueryable<T>` 形状（`CrudTypedQueryAdapterEmitter`：过滤器 switch → `Where` 表达式组合、`Count/Skip/Take/ToList`）。P4 将 emitter 参数化为**按 Provider 输出**：EF 保持现状；PalORM 变体输出 `PalOrmQueryableBuilder` 调用（静态、编译期生成、无表达式翻译、无伪 IQueryable）。生成服务实现（`CrudServiceImplementationEmitter`）的 `GetQueryable()` 读路径同批参数化；`[UnitOfWorkMo]` 与 `IDataPermissionFilter` 绑定维持内核路径。
 - 注册与 JSON：复用现有每程序集激活（`AddGeneratedCrud` 贡献 + handler module + per-Host JSON configurator）与 JsonContracts 预编译 root 闭合；PalORM 变体不得引入运行时反射或宽泛 preservation root。多程序集模型、继承/值转换/nullable、真实表 drift（`ValidateSchemaAsync` 夹具）纳入验收。
 - 部署：生产 schema 版本化沿用既有显式部署迁移路径（PORM-I08），不引入第二迁移框架；`MigrateAsync` 仅限测试夹具/专用容器。
 
-验收：`PalOrmGeneratedCrudNativePipelineTests`（独立 NuGet 消费者 + Trim + Native publish/link/run + 真实 PG）；映射负控（缺主键/租户列可空/未知 Provider → 编译期诊断，无静默回退）。
+验收（落地入口，2026-12-09）：`PalOrmGeneratedCrudNativePipelineTests`（Native publish/link/run + 真实 PG，含错误期望负控）；`PersistenceCompositionTests`（隔离 feed 的 crest.4 包身份与独立 NuGet 消费 + 真实基类实体 AOT 消费者）；`tests/Persistence/CrestCreates.PalORM.Materialization.Tests`（真实 `Asset` 聚合声明→生成→PG 运行时全链，含 R4-02 同形状基准与 R4-03 组织范围对照；已并入 solution/CI）；映射负控（未知/重复/非法声明、工厂参数双射、`ISoftDelete`、未知类型 → `CCCREPO006`，无静默回退）。
 
 ### 3.6 P5：业务金链（AssetManagement 先行）
 
@@ -129,7 +129,7 @@ tests/Persistence/CrestCreates.Data.PalORM.AotHost/           Runtime.Persistenc
 | I04 未知提交语义 | 内核四维结果；PalORM commit 异常 → Unknown；`PalOrmCommitOutcomeAndResourceOwnershipTests` |
 | I05 租户/权限不可弱化 | 仓储内租户/软删谓词 + builder 形状数据权限 + 混合形状负控矩阵；受管入口无逃逸 API |
 | I06 等价语义 | EF vs PalORM 差分套件（observable semantics，非语法）；显式写入、无隐式客户端过滤 |
-| I07 无反射/无静默回退 | SG 编译期产物 + JsonContracts root + 原生门禁 IL 断言；禁 wide preservation root |
+| I07 无反射/无静默回退 | SG 编译期产物 + JsonContracts root + 原生门禁 IL 断言；外部映射声明管线（`@(CrestPalOrmMapping)` → 声明 JSON，`CCCREPO006` fail-closed）与 PalORM 原生复合信号证据（`PalOrmGeneratedCrudNativePipelineTests`、`PersistenceCompositionTests`）；禁 wide preservation root |
 | I08 显式 schema | 既有部署迁移路径；`ValidateSchemaAsync` 仅 drift 测试 |
 | I09 组合不混淆 | CAP/Outbox 共享事务探针在 P5 独立激活；不支持组合准入前拒绝 |
 | I10 fork 来源可复现 | P0 ADR §5/§8：包身份、SBOM、许可、CI 加固、上游失败登记 |

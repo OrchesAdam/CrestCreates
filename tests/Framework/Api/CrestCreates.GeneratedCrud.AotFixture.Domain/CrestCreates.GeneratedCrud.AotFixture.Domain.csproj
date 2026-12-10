@@ -5,6 +5,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- #128 S4 architecture: the CRUD surface is materialized into the Feature assembly by the
+         CRUD precompile; the [Entity] attribute here only carries the authors' exposure contract.
+         Entity-level generation must not run in this lean Domain assembly (no EF/FluentValidation
+         references by design). S-A4 added [Entity(CrudExposure = Full)] for dual authorization,
+         which otherwise makes the entity generator emit the surface here. -->
+    <CrestCreatesCodeGeneration>false</CrestCreatesCodeGeneration>
   </PropertyGroup>
 
   <ItemGroup>

@@ -21,7 +21,7 @@ namespace CrestCreates.Data.PalORM.Query;
 /// （JIT-only，PalORM 部分投影不可执行）。</para>
 /// </summary>
 internal sealed class PalOrmQueryableBuilder<TEntity, TProvider> : IQueryableBuilder<TEntity>, IPalOrmTypedQuery<TEntity>
-    where TEntity : class, new()
+    where TEntity : class
     where TProvider : IDbProvider
 {
     private readonly DataSession<TProvider> _session;

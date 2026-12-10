@@ -60,6 +60,50 @@ public class EfCoreConcurrencyTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateAsync_AfterFailure_TheSameEntityKeepsFailingAndOnlyARereadRecovers()
+    {
+        // R5-02: a failed conditional write rotates the in-memory stamp before SaveChanges, so the
+        // entity becomes untrusted — retrying it can never win, only a re-read restores a valid snapshot.
+        var id = Guid.NewGuid();
+        var entity = new TestConcurrentEntity(id) { Name = "Original" };
+        _dbContext.TestEntities.Add(entity);
+        await _dbContext.SaveChangesAsync();
+        _dbContext.Entry(entity).State = EntityState.Detached;
+
+        var rival = await _dbContext.TestEntities.SingleAsync(e => e.Id == id);
+        rival.Name = "rival";
+        rival.ConcurrencyStamp = "stamp-rival";
+        await _dbContext.SaveChangesAsync();
+        _dbContext.Entry(rival).State = EntityState.Detached;
+
+        var stampBeforeFailure = entity.ConcurrencyStamp;
+        entity.Name = "mine";
+        await Assert.ThrowsAsync<CrestConcurrencyException>(() => _repository.UpdateAsync(entity));
+        Assert.NotEqual(stampBeforeFailure, entity.ConcurrencyStamp);
+
+        await Assert.ThrowsAsync<CrestConcurrencyException>(
+            () => _repository.UpdateAsync(entity));
+
+        var persistedBeforeReread = await _dbContext.TestEntities.AsNoTracking()
+            .SingleAsync(e => e.Id == id);
+        Assert.Equal("rival", persistedBeforeReread.Name);
+        Assert.Equal("stamp-rival", persistedBeforeReread.ConcurrencyStamp);
+
+        _dbContext.Entry(entity).State = EntityState.Detached;
+        var fresh = await _repository.GetAsync(id);
+        Assert.NotNull(fresh);
+        Assert.Equal("stamp-rival", fresh!.ConcurrencyStamp);
+
+        fresh.Name = "recovered";
+        var updated = await _repository.UpdateAsync(fresh);
+        Assert.NotEqual("stamp-rival", updated.ConcurrencyStamp);
+
+        var persisted = await _dbContext.TestEntities.AsNoTracking().SingleAsync(e => e.Id == id);
+        Assert.Equal("recovered", persisted.Name);
+        Assert.Equal(updated.ConcurrencyStamp, persisted.ConcurrencyStamp);
+    }
+
+    [Fact]
     public async Task UpdateRangeAsync_WithConcurrentEntity_ShouldThrowNotSupported()
     {
         var entities = new[] {
