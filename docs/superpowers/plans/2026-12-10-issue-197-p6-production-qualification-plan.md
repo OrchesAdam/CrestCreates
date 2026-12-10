@@ -82,7 +82,7 @@ Q5 关闭后，按维护者批准的时长/并发预算执行金链长跑与并�
 
 ## 6. 执行记录（2026-12-10）
 
-### Q5 Test Infrastructure Hygiene — 实现完成，双跑终验进行中
+### Q5 Test Infrastructure Hygiene — DONE（双跑零增长）
 
 - 初始实现 `061dff4c`：`PostgreSqlTestSchemaCleanup`（进程级注册表 +
   `AppDomain.ProcessExit` 兜底、`GeneratedRegex` 校验 schema 名）+ E2E/PalOrm 夹具接线 +
@@ -96,10 +96,12 @@ Q5 关闭后，按维护者批准的时长/并发预算执行金链长跑与并�
 - 修复 `2af6bec7`：`HostDatabase` 成为 schema 所有者（`IDisposable` → 显式 `TryDrop`），
   全部构造点改为测试作用域 `using var database`；同测试跨 factory 重启场景在作用域末尾
   最后释放，语义不变；ProcessExit 仅保留为崩溃兜底。
-- 验证：E2E 重跑 149/149（+2 skipped），schema 集合 64 → 64 零增长。
-- 遗留：修复后完整矩阵第二遍（pass 2）零增长终验与两轮连续性记录；Q5 接线前的历史残留
-  （crest-test-pg16 57 个 / cc-197-pg 22 个，主体为 11-19/11-20 及更早运行）保持原样，
-  由 `drop-orphaned-test-schemas.sh` 可枚举回收，不在测试路径中自动删除。
+- 双跑终验：修复后**连续两遍完整等价矩阵**（build + JIT 全段 + NativeAOT 14 门）均
+  **102/102 PASS**，且两遍前后 crest-test-pg16 与 cc-197-pg 的 schema 集合均**零增长**
+  （台账 `logs/issue-197-p6/q1/status-pass2.tsv` / `status.tsv`）。Q5 接线前的历史残留
+  （crest-test-pg16 57 个 / cc-197-pg 22 个，主体为 11-19/11-20 及更早运行，另含修复前
+  本次首轮遗留的 7 个）保持原样，由 `drop-orphaned-test-schemas.sh` 可枚举回收，
+  不在测试路径中自动删除。
 
 ### Q2 G5-R2-N01 — DONE
 
@@ -130,7 +132,11 @@ Q5 关闭后，按维护者批准的时长/并发预算执行金链长跑与并�
   假绿）。后续台账门与 NativeAOT 门未执行（skipped）。
 - 修复 `20a3936f`：navigation 改指已提交的 P3 计划文档；`MapLinks_AllResolve` 增加
   防护——解析目标落入仓库 `logs/`（gitignored 证据目录）即视为断链，杜绝同类假绿。
-  本地重编译验证后推送触发新一轮远端 CI。
+- 修复后远端运行 `48474002852`（@ `52fb038a`）：**success，1h41m31s**，全步骤执行通过
+  ——含 `Dependency Boundaries`、Control Plane 台账门、全部 NativeAOT 门（Capability/
+  Core/GeneratedCrud/GeneratedCrud PalORM/Ticket/Authorization/MCP/Agent.Tools/UoW/
+  LocalEvent/RabbitMQ 真 broker/Memory JSON/ControlPlane JsonContracts）、
+  native 证据 artifact 上传与 Phase 9c 元组守卫。Q1 远端执行门关闭。
 - 本地驱动 `logs/issue-197-p6/q1/run-matrix.sh` 逐步镜像 `ci.yml`（多项目步骤拆为
   单套件行，严格串行、逐行 continue-on-error 汇总）。台账 103 行：102 PASS；
   唯一 FAIL 为 `IntegrationTests` 首跑 —— `TestServiceControl` 的 docker 分支要求
