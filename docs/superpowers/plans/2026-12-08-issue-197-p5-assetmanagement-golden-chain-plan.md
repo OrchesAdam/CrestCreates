@@ -354,3 +354,15 @@ P5 在 P4a 收敛后的编译期持久化模型上完成 AssetManagement 金链�
   IntegrationTests ~PalOrm 76/76、AssetManagement 31/31、E2E 148/148（2 跳）、
   整解构建 0 错误、Native palorm 复跑 SCRIPT_EXIT=0（sentinel + invalid-selector
   负控 + 产物信号，`run-68g6y8`）。独立复审待维护者；无合并动作。
+- **R2（2026-12-10）独立复审与新阶段裁定**：PR #209 @ `b4ee1596` 的 G5 独立复审 R2：
+  R1 六项阻断/跟进映射全部 `CLOSED`，**G5 实现审查 APPROVED**；Full G5 Execution
+  Certification 保持 `PENDING_CI`（远端 CI 仍 `NOT_RUN`，不提升为 PASS）。新增 3 项
+  非阻断结转（P5 代码冻结，不就地开发）：G5-R2-N01 lease 签发语义——死原生事务应
+  返回 `false`/`null` 而不是签发出 `IsValid=false` 的新 lease（借用方/appender 现拒绝
+  不变）；G5-R2-N02 探针边界——保持仅显式测试宿主域，缺执行身份拒绝不得表述为完整
+  Capability 授权，缺标记准入登记为聚焦跟进用例，生产资格必须禁止测试专属激活设置；
+  G5-R2-N03 故障证据归因——先行提交原生事务的世界属确定性结算结果证据，不等于
+  传输层 COMMIT 回执拦截测试。维护者裁定：**P5 产品代码停止开发，G5 实现审查正式
+  APPROVED，进入 P6**；Final Gate 的未执行矩阵（远端 CI/完整验证矩阵）按 R2 条款
+  作为执行义务结转 P6，`NOT_RUN` 保持。P6 设计稿：
+  `docs/superpowers/plans/2026-12-10-issue-197-p6-production-qualification-plan.md`。
