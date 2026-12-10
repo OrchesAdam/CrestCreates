@@ -157,3 +157,19 @@ Q5 关闭后，按维护者批准的时长/并发预算执行金链长跑与并�
 
 - CI 性能优化（NuGet 缓存、并行 job 拆分、NativeAOT 独立 job；容器运行时保持 Docker）
   另立 follow-up issue #210，不并入 P6 验收。
+
+### Final Review P2 收尾（2026-12-10）
+
+Final Production Qualification Review（HEAD `dd625ff4`，0 P0 / 0 P1 / 2 non-blocking P2，
+APPROVED_TO_MERGE）的两条 P2 处置：
+
+- **P6-N01（DONE，`207c4489`）**：`PostgreSqlTestSchemaCleanup.TryDrop` 改为 **DROP 成功后
+  才注销**；连接/DDL 失败保留登记并记录可观察诊断（`CleanupFailures` + 进程退出 stderr），
+  进程退出兜底会重试失败项。新增判别测试
+  `Failed_drop_keeps_registration_so_the_exit_failsafe_retries`（不可达连接 → 返回 false、
+  登记保留、诊断可观察）。`drop-orphaned-test-schemas.sh` 注明 `--apply` 不得接入 CI 自动化。
+- **P6-N02（DONE，`d3111c63`）**：`CapabilityProjectIndex.json` 的 #197 条目更新为
+  「JIT 与 NativeAOT 均已资格验证」，navigation 增补 Support Matrix §6 与 P6 资格记录
+  （链接守卫保持全绿）。
+- 验证（串行）：Boundary 映射类 5/5、卫生探针 2/2、E2E 全量 150/152（+2 skipped）、
+  PalOrmHost 35/35、PalOrm 5/5；随后推送触发远端 CI，该 run 终态作为合并前门。
