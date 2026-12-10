@@ -95,6 +95,32 @@ public sealed class PalOrmProbeAdmissionTests
         await AssertDisabledSeamLeavesZeroResidueAsync("during-write");
     }
 
+    [Fact]
+    public async Task Missing_marker_admission_is_rejected_before_business_write()
+    {
+        // G5-R2-N02：seam 模式已启用但缺就绪标记 env——请求在任何业务写入前拒绝。
+        await using var factory = new AssetPalOrmHostFactory();
+        await factory.PrepareBusinessSchemaAsync();
+        var sqlitePath = TempSqlitePath();
+        try
+        {
+            await using var host = await ProbeHost.StartAsync(factory, sqlitePath, crashSeamsEnabled: true);
+            var code = $"P5-PROBE-MARKER-{Guid.NewGuid():N}";
+
+            using var response = await host.PostRecordAsync(code, AssetRecordChangeSeam.BeforeCommit, includeIdentity: true);
+
+            response.StatusCode.Should().Be(HttpStatusCode.InternalServerError,
+                "a seam request without the readiness marker must fail closed");
+            BusinessCount(factory, code).Should().Be(0);
+            OutboxCount(factory).Should().Be(0);
+        }
+        finally
+        {
+            File.Delete(sqlitePath);
+            await factory.DropSchemasAsync();
+        }
+    }
+
     private static async Task AssertDisabledSeamLeavesZeroResidueAsync(string seam)
     {
         await using var factory = new AssetPalOrmHostFactory();
@@ -167,7 +193,8 @@ public sealed class PalOrmProbeAdmissionTests
             _stderr = stderr;
         }
 
-        public static async Task<ProbeHost> StartAsync(AssetPalOrmHostFactory factory, string sqlitePath)
+        public static async Task<ProbeHost> StartAsync(
+            AssetPalOrmHostFactory factory, string sqlitePath, bool crashSeamsEnabled = false)
         {
             var hostDll = ResolveHostDll();
             var port = FreePort();
@@ -187,7 +214,13 @@ public sealed class PalOrmProbeAdmissionTests
             startInfo.Environment["AssetManagement__GoldenScenarioProfile"] = "palorm";
             startInfo.Environment["AssetManagement__DatabasePath"] = sqlitePath;
             startInfo.Environment["ASSET_MANAGEMENT_P5_TEST_HOST"] = "1";
-            // Crash-seam mode stays OFF on purpose: the admission gate must refuse seam requests
+            if (crashSeamsEnabled)
+            {
+                // Seam mode ON without ASSET_MANAGEMENT_P5_CRASH_MARKER: admission must still
+                // refuse the request before any business write.
+                startInfo.Environment["ASSET_MANAGEMENT_P5_CRASH_SEAMS"] = "1";
+            }
+            // By default crash-seam mode stays OFF: the admission gate must refuse seam requests
             // before any business write instead of failing after a commit.
 
             var process = Process.Start(startInfo)

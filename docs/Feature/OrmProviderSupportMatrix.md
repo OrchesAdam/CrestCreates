@@ -205,6 +205,10 @@ Outbox」。以下边界与既有保证：
    `AssetManagement:P5TestHost=1`，独立于 palorm profile），普通宿主不暴露写入入口；
    崩溃 seam 需测试专属环境变量，且 seam 参数（未知切点/未启用/缺标记）在**任何业务
    副作用之前**确定性拒绝（含 after-commit 请求，杜绝「先提交后报错」）。
+   测试宿主缺执行身份的请求拒绝属于适配器鉴权缺失，**不构成 Capability 授权语义**；
+   生产部署检查清单必须禁用测试专属激活设置（`ASSET_MANAGEMENT_P5_TEST_HOST` /
+   `AssetManagement:P5TestHost` / `ASSET_MANAGEMENT_P5_CRASH_SEAMS` /
+   `ASSET_MANAGEMENT_P5_CRASH_MARKER`），Native/默认运行不设置这些变量。
 5. **CAP 不支持**：CAP 受管事务 provider 仍仅 EF Core；CAP 正式装配入口
    （`AddCrestCapDistributedTransaction`）显式注册无反射的
    `DistributedTransactionCompositionMarker`（`ProviderName="CAP"`），palorm 模式初始化期
