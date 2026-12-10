@@ -121,7 +121,16 @@ Q5 关闭后，按维护者批准的时长/并发预算执行金链长跑与并�
 ### Q1 Final Execution Gate — 本地 CI 等价矩阵 DONE，远端 CI 运行中
 
 - 远端 CI 工作流此前 `disabled_manually`，已启用（`CI` = active；`pull_request` +
-  `workflow_dispatch`）。本次推送后远端 CI 首次运行，结果另行记录。
+  `workflow_dispatch`）。
+- 远端首次运行 `48463172572`（@ `a812c843`）：前 38 步全 PASS（含 AssetManagement 全链、
+  Integration、CAP、Tooling、MCP），在 `Test — Dependency Boundaries` 失败——
+  `CapabilityMapCoverageArchitectureTests.MapLinks_AllResolve`：
+  `CapabilityProjectIndex.json` 的 #197 navigation 指向 gitignored 的
+  `logs/issue-197-p3/g3/README.md`，干净 checkout 必然断链（本地因工作树残留该文件而
+  假绿）。后续台账门与 NativeAOT 门未执行（skipped）。
+- 修复 `20a3936f`：navigation 改指已提交的 P3 计划文档；`MapLinks_AllResolve` 增加
+  防护——解析目标落入仓库 `logs/`（gitignored 证据目录）即视为断链，杜绝同类假绿。
+  本地重编译验证后推送触发新一轮远端 CI。
 - 本地驱动 `logs/issue-197-p6/q1/run-matrix.sh` 逐步镜像 `ci.yml`（多项目步骤拆为
   单套件行，严格串行、逐行 continue-on-error 汇总）。台账 103 行：102 PASS；
   唯一 FAIL 为 `IntegrationTests` 首跑 —— `TestServiceControl` 的 docker 分支要求
