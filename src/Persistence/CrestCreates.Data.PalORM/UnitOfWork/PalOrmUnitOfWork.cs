@@ -417,7 +417,22 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
             public bool IsCompleted
                 => _ownerSource.State != UnitOfWorkState.Active
                    || _ownerSource.IsReleased
-                   || !ReferenceEquals(_owner._transaction, _transaction);
+                   || !ReferenceEquals(_owner._transaction, _transaction)
+                   // 复用 PalORM 受管会话的活性事实（Connection 位失 = 事务对象终结），并进一步
+                   // 要求连接处于可操作状态：连接已断开/破裂时事务同样不得再参与组合。
+                   || !IsNativeTransactionUsable(_transaction);
+
+            private static bool IsNativeTransactionUsable(DbTransaction transaction)
+            {
+                try
+                {
+                    return transaction.Connection is { State: ConnectionState.Open };
+                }
+                catch (Exception)
+                {
+                    return false;
+                }
+            }
 
             public IsolationLevel? IsolationLevel
             {
