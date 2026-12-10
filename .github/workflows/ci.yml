@@ -408,9 +408,11 @@ jobs:
       - name: Test — Phase 10a organization scope contracts
         run: dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.Tests --no-build --filter "FullyQualifiedName~OrganizationScope"
 
-  tooling:
+  codegen:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    # The CodeGenerator suite runs real dotnet/MSBuild builds; give it the
+    # room it needs on its own runner instead of sharing a job with other gates.
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -443,9 +445,46 @@ jobs:
       - name: Build
         run: dotnet build CrestCreates.slnx --no-restore
 
-      - name: Test — Tooling (CodeGenerator + BuildTasks)
+      - name: Test — Tooling / CodeGenerator (real MSBuild build matrix)
+        run: dotnet test tests/Tooling/CrestCreates.CodeGenerator.Tests --no-build
+
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Start external test services
+        run: >-
+          timeout 240s docker compose -p crest-test-services -f infra/docker-compose.test-services.yml
+          up -d --wait --wait-timeout 180 pg16 rabbitmq cap-pg cap-rabbitmq health-pg redis
+
+      - name: Restore
+        run: dotnet restore CrestCreates.slnx
+
+      - name: Restore legacy compatibility fixture
+        run: dotnet restore tests/Runtime/Agent/CrestCreates.Agent.Memory.TypeForwardLegacyConsumer/CrestCreates.Agent.Memory.TypeForwardLegacyConsumer.csproj
+
+      - name: Bootstrap BuildTasks
+        run: dotnet build src/Tooling/CrestCreates.BuildTasks/CrestCreates.BuildTasks.csproj --no-restore
+
+      - name: Build
+        run: dotnet build CrestCreates.slnx --no-restore
+
+      - name: Test — Tooling (BuildTasks + DraftContractGenerator)
         run: |
-          dotnet test tests/Tooling/CrestCreates.CodeGenerator.Tests --no-build
           dotnet test tests/Tooling/CrestCreates.BuildTasks.Tests --no-build
           dotnet test tests/Tooling/CrestCreates.Agent.DraftContractGenerator.Tests --no-build
 
