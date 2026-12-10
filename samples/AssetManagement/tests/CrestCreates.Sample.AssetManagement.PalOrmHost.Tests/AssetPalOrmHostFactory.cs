@@ -34,6 +34,10 @@ public sealed class AssetPalOrmHostFactory : WebApplicationFactory<Program>
         _composeCap = composeCap;
         _testServices = testServices;
         _exposeTestProbe = exposeTestProbe;
+        // P6 Q5: register for the process-exit failsafe; DropSchemasAsync unregisters on the
+        // normal path (including assertion failures, because test classes drop in DisposeAsync).
+        PostgreSqlTestSchemaCleanup.Register(_serverConnectionString, BusinessSchema);
+        PostgreSqlTestSchemaCleanup.Register(_serverConnectionString, RuntimeSchema);
     }
 
     public string ServerConnectionString => _serverConnectionString;
@@ -92,6 +96,11 @@ public sealed class AssetPalOrmHostFactory : WebApplicationFactory<Program>
         catch (NpgsqlException)
         {
             // Cleanup is best-effort so a failed assertion never hides behind schema teardown.
+        }
+        finally
+        {
+            PostgreSqlTestSchemaCleanup.TryDrop(_serverConnectionString, BusinessSchema);
+            PostgreSqlTestSchemaCleanup.TryDrop(_serverConnectionString, RuntimeSchema);
         }
     }
 

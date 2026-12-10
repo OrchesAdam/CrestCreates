@@ -12,7 +12,13 @@ PUBLISH_DIR="$RUN_DIR/publish"
 mkdir -p "$PUBLISH_DIR"
 CONTAINER_NAME="crestcreates-asset-pg-${$}"
 CONTAINER_STARTED=0
+EXTERNAL_DB=0
 cleanup() {
+  # P6 Q5：外部 PG 上本次运行创建的测试 schema 一并回收（SIGKILL 遗留由
+  # drop-orphaned-test-schemas.sh 处理）；临时容器数据库随容器删除。
+  if [[ "$EXTERNAL_DB" == 1 ]] && declare -F drop_run_schemas >/dev/null; then
+    drop_run_schemas || true
+  fi
   if [[ "$CONTAINER_STARTED" == 1 ]]; then
     docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
   fi
@@ -40,6 +46,8 @@ if [[ -z "${ASSET_MANAGEMENT_RUNTIME_CONNECTION_STRING:-}" ]]; then
   fi
   PORT="$(docker port "$CONTAINER_NAME" 5432/tcp | sed -E 's/.*:([0-9]+)$/\1/')"
   export ASSET_MANAGEMENT_RUNTIME_CONNECTION_STRING="Host=127.0.0.1;Port=$PORT;Database=crest_asset_management;Username=crest;Password=crest"
+else
+  EXTERNAL_DB=1
 fi
 dotnet publish "$HOST_PROJECT" \
   --disable-build-servers \
@@ -78,6 +86,18 @@ assert_native_artifacts() {
   done
 }
 assert_native_artifacts
+
+# P6 Q5：回收本次运行在外部 PG 上创建的测试 schema（脚本 PID 后缀精确匹配）。
+drop_run_schemas() {
+  local connection="${ASSET_MANAGEMENT_RUNTIME_CONNECTION_STRING:-}"
+  [[ -z "$connection" ]] && return 0
+  local uri
+  uri="$(conn_uri "$connection")" || return 0
+  {
+    printf "select format('drop schema if exists %%I cascade;', nspname) from pg_namespace where nspname like 'crest_asset_runtime_aot_%%_${$}' or nspname = 'crest_asset_business_aot_${$}';\n"
+    printf '\\gexec\n'
+  } | docker run --rm -i --network host postgres:16-alpine psql "$uri" -q >/dev/null 2>&1 || true
+}
 
 conn_uri() {
   local cs="$1" host port db user pass

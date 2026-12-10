@@ -25,19 +25,24 @@ internal sealed class AssetProposalReplayPostgreSqlFixture : IAsyncLifetime
             ConnectionString = ConnectionString,
             Schema = _schema
         };
-        await new PostgreSqlRuntimeMigrationRunner(Options).ApplyAsync(
-            new PostgreSqlRuntimeMigrationOptions { ApplyMigrations = true });
+        CrestCreates.TestServices.PostgreSqlTestSchemaCleanup.Register(ConnectionString, _schema);
+        try
+        {
+            await new PostgreSqlRuntimeMigrationRunner(Options).ApplyAsync(
+                new PostgreSqlRuntimeMigrationOptions { ApplyMigrations = true });
+        }
+        catch
+        {
+            // P6 Q5: xUnit skips DisposeAsync when InitializeAsync throws; reclaim the schema here.
+            CrestCreates.TestServices.PostgreSqlTestSchemaCleanup.TryDrop(ConnectionString, _schema);
+            throw;
+        }
     }
 
-    public async Task DisposeAsync()
+    public Task DisposeAsync()
     {
-        if (!string.IsNullOrWhiteSpace(ConnectionString))
-        {
-            await using var connection = new NpgsqlConnection(ConnectionString);
-            await connection.OpenAsync();
-            await using var command = new NpgsqlCommand(
-                $"drop schema if exists \"{Options.Schema}\" cascade;", connection);
-            await command.ExecuteNonQueryAsync();
-        }
+        // P6 Q5: registry drop is idempotent and also unregisters the schema.
+        CrestCreates.TestServices.PostgreSqlTestSchemaCleanup.TryDrop(ConnectionString, _schema);
+        return Task.CompletedTask;
     }
 }

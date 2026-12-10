@@ -52,6 +52,9 @@ public sealed class PalOrmAssetStoreDatabase : IAsyncLifetime
             await command.ExecuteNonQueryAsync();
         }
 
+        // P6 Q5: register for explicit teardown plus the process-exit failsafe.
+        CrestCreates.TestServices.PostgreSqlTestSchemaCleanup.Register(_postgres, Schema);
+
         await ApplyVersionedDdlAsync();
 
         var services = new ServiceCollection();
@@ -75,11 +78,7 @@ public sealed class PalOrmAssetStoreDatabase : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await Provider.DisposeAsync();
-        await using var connection = new NpgsqlConnection(_postgres);
-        await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
-        command.CommandText = $"DROP SCHEMA IF EXISTS \"{Schema}\" CASCADE";
-        await command.ExecuteNonQueryAsync();
+        CrestCreates.TestServices.PostgreSqlTestSchemaCleanup.TryDrop(_postgres, Schema);
     }
 
     public void SetTenant(string tenantId, Guid actor)

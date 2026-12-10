@@ -688,8 +688,11 @@ public sealed class AssetProductionReleaseAcceptanceTests
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseContentRoot(System.IO.Path.GetDirectoryName(typeof(Program).Assembly.Location)!);
-            builder.UseSetting("AssetManagement:RuntimeConnectionString", Environment.GetEnvironmentVariable("ASSET_MANAGEMENT_RUNTIME_CONNECTION_STRING")
-                ?? throw new InvalidOperationException("ASSET_MANAGEMENT_RUNTIME_CONNECTION_STRING is required."));
+            var connectionString = Environment.GetEnvironmentVariable("ASSET_MANAGEMENT_RUNTIME_CONNECTION_STRING")
+                ?? throw new InvalidOperationException("ASSET_MANAGEMENT_RUNTIME_CONNECTION_STRING is required.");
+            // P6 Q5: shared HostDatabase instances are cleaned at process exit (assertion-failure safe).
+            CrestCreates.TestServices.PostgreSqlTestSchemaCleanup.Register(connectionString, database.Schema);
+            builder.UseSetting("AssetManagement:RuntimeConnectionString", connectionString);
             builder.UseSetting("AssetManagement:RuntimeSchema", database.Schema);
             builder.UseSetting("AssetManagement:DatabasePath", database.Path);
             if (evolutionEnabled)

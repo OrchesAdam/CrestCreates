@@ -8,6 +8,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/CrestCreates.Sample.AssetManagement.Host/CrestCreates.Sample.AssetManagement.Host.csproj" />
+    <!-- P6 Q5: test schema hygiene registry (ProcessExit failsafe). -->
+    <ProjectReference Include="../../../../tests/Shared/CrestCreates.TestServices/CrestCreates.TestServices.csproj" />
     <ProjectReference Include="../../src/CrestCreates.Sample.AssetManagement.Mes/CrestCreates.Sample.AssetManagement.Mes.csproj" />
     <ProjectReference Include="../../src/CrestCreates.Sample.AssetManagement.MicrosoftAgent/CrestCreates.Sample.AssetManagement.MicrosoftAgent.csproj" />
     <ProjectReference Include="../../../../src/Runtime/Agent/CrestCreates.Agent.Orchestration/CrestCreates.Agent.Orchestration.csproj" />
