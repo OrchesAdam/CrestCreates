@@ -79,3 +79,66 @@ Q5 关闭后，按维护者批准的时长/并发预算执行金链长跑与并�
 1. 本设计稿是否照此执行，或调整工作项范围/顺序。
 2. Q1 矩阵的远端 CI 路径（CI 若可运行，优先 CI；否则等价本地矩阵 + 书面风险接受口径）。
 3. Q6 是否在 P6 内执行及其时长/并发预算。
+
+## 6. 执行记录（2026-12-10）
+
+### Q5 Test Infrastructure Hygiene — 实现完成，双跑终验进行中
+
+- 初始实现 `061dff4c`：`PostgreSqlTestSchemaCleanup`（进程级注册表 +
+  `AppDomain.ProcessExit` 兜底、`GeneratedRegex` 校验 schema 名）+ E2E/PalOrm 夹具接线 +
+  `TestSchemaHygieneTests`（candidate factory dispose 后 schema 消失，1/1）+
+  `drop-orphaned-test-schemas.sh`（dry-run 默认）+ Native 脚本 trap 清理。
+- 首轮全矩阵（green）后归因发现缺口：**vstest testhost 中 ProcessExit 兜底不可靠** —
+  E2E 套件绿色通过仍遗留 6 个 `crest_asset_production_*` + 1 个 `crest_asset_release_*`
+  schema；显式 `TryDrop` 路径（runtime_e2e/itest_/candidate/golden/fixture）集合零增长。
+  旧 schema 上个别「今日」文件经 `pg_stat_user_tables` 与文件 mtime 交叉核对，为
+  ANALYZE/hint-bit 触碰噪声，非今日测试写入。
+- 修复 `2af6bec7`：`HostDatabase` 成为 schema 所有者（`IDisposable` → 显式 `TryDrop`），
+  全部构造点改为测试作用域 `using var database`；同测试跨 factory 重启场景在作用域末尾
+  最后释放，语义不变；ProcessExit 仅保留为崩溃兜底。
+- 验证：E2E 重跑 149/149（+2 skipped），schema 集合 64 → 64 零增长。
+- 遗留：修复后完整矩阵第二遍（pass 2）零增长终验与两轮连续性记录；Q5 接线前的历史残留
+  （crest-test-pg16 57 个 / cc-197-pg 22 个，主体为 11-19/11-20 及更早运行）保持原样，
+  由 `drop-orphaned-test-schemas.sh` 可枚举回收，不在测试路径中自动删除。
+
+### Q2 G5-R2-N01 — DONE
+
+- `36952268`：`PalOrmUnitOfWork.TryAcquireCurrentLease` 在原生事务不可用
+  （连接非 `Open` 或读取异常）时返回 `false` 且 lease 为 `null`；
+  `PalOrmLeaseLivenessContractTests` 断言死事务不再获得 lease。
+
+### Q3 G5-R2-N02 — DONE
+
+- `12544e45`：新增 missing-marker 准入用例（seam 开启、无就绪标记 → 500、业务/outbox
+  零残留）；支持矩阵补充「缺执行身份 = 适配器鉴权缺失，非 Capability 授权语义」与
+  生产禁用测试专属激活设置的清单。
+
+### Q4 G5-R2-N03 — DONE
+
+- `bb216281`：结算契约注释与证据 manifest 统一为「确定性结算结果证据
+  （settlement-outcome）」，与传输层 COMMIT 回执拦截/网络故障注入区分。
+
+### Q1 Final Execution Gate — 本地 CI 等价矩阵 DONE，远端 CI 运行中
+
+- 远端 CI 工作流此前 `disabled_manually`，已启用（`CI` = active；`pull_request` +
+  `workflow_dispatch`）。本次推送后远端 CI 首次运行，结果另行记录。
+- 本地驱动 `logs/issue-197-p6/q1/run-matrix.sh` 逐步镜像 `ci.yml`（多项目步骤拆为
+  单套件行，严格串行、逐行 continue-on-error 汇总）。台账 103 行：102 PASS；
+  唯一 FAIL 为 `IntegrationTests` 首跑 —— `TestServiceControl` 的 docker 分支要求
+  `DOCKER_HOST`，本机 `docker` 为 podman shim（无 `/var/run/docker.sock`）；
+  切换受支持的 `CREST_TEST_CONTAINER_CLI=podman` 本地映射后重跑 **179/179 PASS**。
+  属环境映射，非产品缺陷；CI（真 Docker）保持 docker 分支不变。
+- PASS 步骤累计 4930s（≈82 min）+ 构建段（restore 4s / build 67s / compose 14s）；
+  NativeAOT 14/14 PASS（含 GeneratedCrud PalORM 原生门、RabbitMQ 真 broker、
+  Memory/ControlPlane JSON 契约门）；Phase 9c 元组守卫 PASS；全部步骤实际执行，
+  无 NOT_RUN 提升。
+- 证据：`logs/issue-197-p6/q1/status.tsv` + 每步独立日志（gitignored）。
+
+### Q6 — 未启动
+
+等待维护者批准时长/并发预算。
+
+### 范围外流转
+
+- CI 性能优化（NuGet 缓存、并行 job 拆分、NativeAOT 独立 job；容器运行时保持 Docker）
+  另立 follow-up issue #210，不并入 P6 验收。
