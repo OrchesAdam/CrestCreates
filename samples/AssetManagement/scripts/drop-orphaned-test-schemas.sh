@@ -10,6 +10,8 @@
 #
 # 警告：--apply 只在确认本机/本主机无并发测试会话时使用；所有匹配前缀的 schema
 # 都会被视为孤儿（包含其他 worktree 正在运行的测试 schema）。
+# P6-N01 评审注记：--apply 按前缀清理、无法判断并发使用者；不得在 CI 自动化中
+# 无条件调用。
 set -euo pipefail
 
 APPLY=0

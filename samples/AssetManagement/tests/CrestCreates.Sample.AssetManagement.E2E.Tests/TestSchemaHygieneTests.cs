@@ -1,3 +1,4 @@
+using CrestCreates.TestServices;
 using FluentAssertions;
 using Npgsql;
 using Xunit;
@@ -30,6 +31,23 @@ public sealed class TestSchemaHygieneTests
         SchemaExists(connectionString, schema).Should().BeFalse(
             "disposing the factory must drop its runtime schema instead of leaking it into the shared service");
         await Task.CompletedTask;
+    }
+
+    [Fact]
+    public void Failed_drop_keeps_registration_so_the_exit_failsafe_retries()
+    {
+        // P6-N01：DROP 失败不得提前注销——登记保留到进程退出兜底重试，且失败可观察。
+        const string unreachable = "Host=127.0.0.1;Port=1;Database=fixture;Username=fixture;Timeout=1";
+        var schema = $"crest_hygiene_probe_{Guid.NewGuid():N}";
+        PostgreSqlTestSchemaCleanup.Register(unreachable, schema);
+
+        PostgreSqlTestSchemaCleanup.TryDrop(unreachable, schema).Should().BeFalse();
+
+        PostgreSqlTestSchemaCleanup.RegisteredCount.Should().BeGreaterThanOrEqualTo(1,
+            "a failed drop must keep the registration so the process-exit failsafe retries it");
+        PostgreSqlTestSchemaCleanup.CleanupFailures.Should().Contain(
+            failure => failure.Contains(schema, StringComparison.Ordinal),
+            "cleanup failures must leave an observable diagnostic record");
     }
 
     private static bool SchemaExists(string connectionString, string schema)
