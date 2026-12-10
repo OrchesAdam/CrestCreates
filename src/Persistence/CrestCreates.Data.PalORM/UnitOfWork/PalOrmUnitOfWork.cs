@@ -362,6 +362,13 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
                 return false;
             }
 
+            // G5-R2-N01：死原生事务（对象终结/连接不可操作）不签发 lease——返回 false 且
+            // lease 为 null，而不是交出一个 IsValid=false 的新 lease。
+            if (!IsNativeTransactionUsable(transaction))
+            {
+                return false;
+            }
+
             var resource = new UnitOfWorkResourceIdentity(
                 OrmProvider.PalORM,
                 typeof(DataSession<TProvider>).FullName ?? typeof(DataSession<TProvider>).Name,
@@ -370,6 +377,18 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
                 resource,
                 new PalOrmTransactionIdentity(this, transaction, owner, _transactionLeaseId));
             return true;
+        }
+
+        private static bool IsNativeTransactionUsable(DbTransaction transaction)
+        {
+            try
+            {
+                return transaction.Connection is { State: ConnectionState.Open };
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         /// <summary>
@@ -421,18 +440,6 @@ namespace CrestCreates.Data.PalORM.UnitOfWork
                    // 复用 PalORM 受管会话的活性事实（Connection 位失 = 事务对象终结），并进一步
                    // 要求连接处于可操作状态：连接已断开/破裂时事务同样不得再参与组合。
                    || !IsNativeTransactionUsable(_transaction);
-
-            private static bool IsNativeTransactionUsable(DbTransaction transaction)
-            {
-                try
-                {
-                    return transaction.Connection is { State: ConnectionState.Open };
-                }
-                catch (Exception)
-                {
-                    return false;
-                }
-            }
 
             public IsolationLevel? IsolationLevel
             {

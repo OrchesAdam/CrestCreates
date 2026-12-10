@@ -40,6 +40,11 @@ public sealed class PalOrmLeaseLivenessContractTests
             lease.IsValid.Should().BeFalse(
                 "an unusable native transaction must lapse the lease even before the owner reaches a terminal state");
 
+            // G5-R2-N01：签发本身也必须拒绝死事务，而不是交出一个无效 lease。
+            leaseProvider.TryAcquireCurrentLease(out var deadLease).Should().BeFalse(
+                "a dead native transaction must not produce a freshly issued lease");
+            deadLease.Should().BeNull();
+
             var act = () => work.CompleteAsync();
             await act.Should().ThrowAsync<Exception>(
                 "the settlement can never confirm a commit on the dead native transaction");
