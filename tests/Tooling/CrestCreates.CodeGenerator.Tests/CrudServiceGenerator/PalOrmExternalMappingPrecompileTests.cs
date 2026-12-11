@@ -12,7 +12,7 @@ using Xunit;
 namespace CrestCreates.CodeGenerator.Tests.CrudServiceGenerator;
 
 /// <summary>
-/// #197 P4a S-A6: the <c>prepare-crud</c> external mapping transport must emit the crest.4
+/// #197 P4a S-A6: the <c>prepare-crud</c> external mapping transport must emit the crest.6
 /// <c>*.palorm-mapping.json</c> declaration (schemaVersion 1) from the one entity model, and every
 /// contract violation must fail closed with CCCREPO006 instead of a silent partial mapping.
 /// </summary>
@@ -103,7 +103,7 @@ public class PalOrmExternalMappingPrecompileTests
     {
         // G4A-R6-03: the schemaVersion-1 wire contract is frozen for both materialization kinds.
         // ObjectInitializer (public parameterless constructor, no [EntityMaterializer]) must omit the
-        // "factory" key entirely — crest.4 rejects a present-but-null factory (PALORM060), so an
+        // "factory" key entirely — crest.6 rejects a present-but-null factory (PALORM065), so an
         // explicit "factory":null or "factory":"" is invalid protocol, and StaticFactory must emit a
         // valid factory name (locked by the exact JSON in the test above). The invalid kind emits no
         // declaration at all (locked by the missing-factory negative control below).

@@ -20,7 +20,7 @@ public sealed record PalOrmExternalMappingColumn(string PropertyName, string Col
 /// <c>ObjectInitializer</c> omits the <c>factory</c> key entirely (absent = object initializer);
 /// <c>StaticFactory</c> emits a valid factory method name; <c>Invalid</c> declarations are never
 /// emitted (the precompile fails closed with CCCREPO006). A present-but-null or empty
-/// <c>factory</c> is invalid protocol — crest.4 rejects it (PALORM060) — so the writer must omit the
+/// <c>factory</c> is invalid protocol — crest.6 rejects it (PALORM065) — so the writer must omit the
 /// key instead of writing a null placeholder.
 /// </para>
 /// </summary>
@@ -77,7 +77,7 @@ public sealed record PalOrmExternalMappingDeclaration(
         AppendJsonString(builder, TableName);
         builder.Append(",\"key\":");
         AppendJsonString(builder, KeyPropertyName);
-        // crest.4 rejects a present-but-null factory, so the object-initializer strategy omits the
+        // crest.6 rejects a present-but-null factory, so the object-initializer strategy omits the
         // key entirely; the fork treats an absent factory as the object-initializer materialization.
         if (FactoryMethodName is not null)
         {
@@ -137,7 +137,7 @@ public sealed record PalOrmExternalMappingDeclaration(
 
 /// <summary>
 /// #197 P4a S-A6: the one validation authority between <see cref="EntityCompilationModel"/> and the
-/// external PalORM mapping declaration. It mirrors the fork-side contract (crest.4 F01–F04) from the
+/// external PalORM mapping declaration. It mirrors the fork-side contract (crest.6 F01–F04) from the
 /// same model facts the analyzer reads, so a declaration that passes here is the declaration the
 /// generator will accept — and every violation is a deterministic CCCREPO006 instead of a silent
 /// partial mapping.
