@@ -12,7 +12,7 @@ consumer-side storage selection:
 The CRUD precompile chain emits `obj/<Configuration>/net11.0/CrestCreates.PalOrmMappings.palorm-mapping.json`
 (schemaVersion 1) before `CoreCompile`; the PalORM generator consumes it as an AdditionalFile in the
 same compiler run and binds the `[EntityMaterializer]` factory (`Asset.Rehydrate`) or, for the
-baseline, the object-initializer strategy (the `factory` key is omitted, which crest.4 treats as
+baseline, the object-initializer strategy (the `factory` key is omitted, which crest.6 treats as
 object initialization).
 
 Run it serially against an isolated PostgreSQL instance:

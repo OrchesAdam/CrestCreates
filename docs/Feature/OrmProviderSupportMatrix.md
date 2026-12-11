@@ -227,17 +227,17 @@ kill/重启、palorm 金链 profile gate）、`...E2E.Tests`（默认/candidate/
 
 P4a 起 PalORM 持久化走「消费者声明映射、编译期物化」：领域实体源码不新增 ORM 注解，
 映射经消费者 MSBuild 项声明，由 Crest 预编译步骤物化为 schemaVersion-1 声明 JSON
-（AdditionalFile），crest.4 `PalORM.SourceGen` 在同一 `CoreCompile` 轮消费。本节是
+（AdditionalFile），crest.6 `PalORM.SourceGen` 在同一 `CoreCompile` 轮消费。本节是
 §6 的补充，不改变 §6 的运行时边界。
 
 ### 7.1 映射发现（外部映射声明管线）
 
 - **声明入口**：消费者工程 `<ItemGroup><CrestPalOrmMapping Include="类型全名" Table="表名" /></ItemGroup>`。
-  无声明项时确定性输出空文档 `{"schemaVersion":1,"entities":[]}`，crest.4 解析器接受空集；
+  无声明项时确定性输出空文档 `{"schemaVersion":1,"entities":[]}`，crest.6 解析器接受空集；
   这是显式空映射，不是静默跳过。
 - **管线**：CRUD 预编译 → metadata-symbol 解析真实实体（仅引用程序集可见面，内部 setter
   不可达）→ `CCCREPO006` fail-closed 校验（未知/重复/非法 JSON、工厂参数与列的 CLR
-  类型/可空性双射、`ISoftDelete` 拒绝、未知类型）→ 声明 JSON → crest.4 SG 生成
+  类型/可空性双射、`ISoftDelete` 拒绝、未知类型）→ 声明 JSON → crest.6 SG 生成
   RowFactory/迁移。任何非法声明只报 `CCCREPO006` 且不产出声明字节（`PalOrmMappingBytes`
   为 null）。
 - **编译顺序**：声明文件在 `CoreCompile` 之前由 BuildTasks 生成，属于普通编译输入；
@@ -271,7 +271,7 @@ P4a 起 PalORM 持久化走「消费者声明映射、编译期物化」：领�
   | ObjectInitializer | 必须省略 `factory` 键（缺省 = 对象初始化器物化） |
   | StaticFactory | `factory` 必须为合法方法名 |
   | Invalid（缺失/多重/形状不符工厂） | 不产出声明（`CCCREPO006`，`PalOrmMappingBytes` 为 null） |
-  | 显式 `factory: null` / 空字符串 `factory` | 非法协议（crest.4 `PALORM060` 拒绝） |
+  | 显式 `factory: null` / 空字符串 `factory` | 非法协议（crest.6 `PALORM065` 拒绝） |
 
   协议回归：`PalOrmExternalMappingPrecompileTests` 以精确 JSON 锁定两种合法形态（省略键 /
   方法名）并以 `missing-factory` 负控锁定 Invalid 不产出声明；端到端另由
@@ -280,8 +280,8 @@ P4a 起 PalORM 持久化走「消费者声明映射、编译期物化」：领�
 
 ### 7.4 包与 AOT 消费边界
 
-- **冻结包身份**：`CrestCreates.PalORM.Core/PostgreSql/SourceGen @ 7.1.0-crest.4`
-  （fork `OrchesAdam/PalORM` @ `9b34c4bb`），本地 feed `third_party/palorm-feed` 附
+- **冻结包身份**：`CrestCreates.PalORM.Core/PostgreSql/SourceGen @ 7.6.0-crest.6`
+  （fork `OrchesAdam/PalORM` @ `8c54d742`），本地 feed `third_party/palorm-feed` 附
   SHA256 清单；RMC（`new()` 约束放宽）自 crest.4 起为生产形状，Crest 侧无版本覆盖
   开关、无 `#if` 分支。
 - **消费者打包**：PalORM Core/PostgreSql 是运行时包，必须以公开引用（不带

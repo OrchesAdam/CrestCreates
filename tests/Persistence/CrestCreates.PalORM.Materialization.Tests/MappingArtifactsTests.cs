@@ -73,7 +73,7 @@ public class MappingArtifactsTests
         baseline.GetProperty("table").GetString().Should().Be(BaselineTableName);
         baseline.GetProperty("key").GetString().Should().Be("Id");
         baseline.TryGetProperty("factory", out _).Should().BeFalse(
-            "the object-initializer strategy omits the factory key; crest.4 rejects a present-but-null factory");
+            "the object-initializer strategy omits the factory key; crest.6 rejects a present-but-null factory");
         baseline.GetProperty("tenantAware").GetBoolean().Should().BeTrue();
         baseline.GetProperty("softDelete").GetBoolean().Should().BeFalse();
 

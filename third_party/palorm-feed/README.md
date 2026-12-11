@@ -7,9 +7,35 @@
 
 | 包 | 版本 | SHA256 |
 | --- | --- | --- |
-| `CrestCreates.PalORM.Core` | 7.1.0-crest.4 | `2f17631d61f8f36acaeca5314378051a67a7670029c6eb87a3ab713f6498c982` |
-| `CrestCreates.PalORM.PostgreSql` | 7.1.0-crest.4 | `be00c6b0fc3b2a0f31a61681f0ad69f497902580587ad61db44e41a134a34e88` |
-| `CrestCreates.PalORM.SourceGen` | 7.1.0-crest.4 | `389b5dc076ce940903e832af6b291e392dc8811d88e1bce917881fd700416159` |
+| `CrestCreates.PalORM.Core` | 7.6.0-crest.6 | `329f7ef2a689a1de1939e3082d2109783559e6486268302a512f4def387afa7f` |
+| `CrestCreates.PalORM.PostgreSql` | 7.6.0-crest.6 | `0d6de27a181a99a72fa136769ad98bbebb4de5b6103a38011b8f31912e9f440f` |
+| `CrestCreates.PalORM.SourceGen` | 7.6.0-crest.6 | `b22d6e4c264ad269aa4f2cccbaf410a030208fc2df6640c583cd3b39e79df554` |
+
+crest.6 来源：fork `OrchesAdam/PalORM` 提交 `8c54d742`（main：上游 `yuebo119/PalORM`
+v7.6.0 合并提交 `a97b7b98` + ApiCompat 抑制对齐 `8c54d742`，已推送 origin）。相对 crest.4：
+
+- 上游基线 7.1.0 → 7.6.0：net10.0 单目标、Roslyn 5.9、TUnit 1.90；7.4 的公共 API 改名
+  （`Include`→`JoinRelated`、`ExecuteNonQueryAsync`→`ExecuteUpdateAsync`、
+  `BulkUpdateBatchAsync`→`BulkUpdateSetBasedAsync`）随基线生效；7.5/7.6 新增迁移锁
+  （`EnableMigrationLock`/`MigrationLockTimeout`）、编译计划清册与兜底释放、批量显式批宽；
+- 外部映射诊断改号 `PALORM060` → `PALORM065`（060 被上游 Select 预览占用，064 由上游
+  SQL 参数对账占用）；协议本身不变（`schemaVersion=1`，重复/未知字段 fail-closed）；
+- fork 契约不变：RMC 约束放宽（`IDbProvider.BulkInsertAsync<T>` 无 `new()`，CP0021 抑制
+  已对齐 7.6.0 基线 TFM）、受管会话（`AttachManaged`/`ManagedSessionLease`）、调用方写守卫
+  （`UpdateAsync`/`DeleteAsync` + `FormattableString`）；
+- 包依赖：Core → `Microsoft.Extensions.Logging.Abstractions 11.0.1`；PostgreSql → `Npgsql 11.0.0`。
+
+注意：包哈希随 nuspec `repository commit` 变化，重建须 checkout 上述提交后打包：
+`Directory.Build.props` 已载明 `7.6.0-crest.6`，打包命令不需要 `-p:Version` 覆盖：
+
+```bash
+dotnet pack src/PalORM.Core -c Release -o <out>
+dotnet pack src/PalORM.PostgreSql -c Release -o <out>
+dotnet pack src/PalORM.SourceGen -c Release -o <out>
+sha256sum <out>/CrestCreates.PalORM.*.nupkg   # 必须与上表一致
+```
+
+### crest.4（P4a 正式化，保留）
 
 crest.4 来源：fork `OrchesAdam/PalORM` 提交 `9b34c4bb40afa8b82d087d63891fff4efc4c07af`
 （`crest/p4a-formal`，基线 `02249f09` = P4a S-A0.1 收尾提交；F01–F06 依次为

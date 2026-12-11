@@ -75,7 +75,9 @@ public class PalOrmAdapterArchitectureTests
             @"PackageVersion\s+Include=""CrestCreates\.PalORM\.Core""\s+Version=""(?<version>[^""]+)""");
 
         Assert.True(match.Success, "Directory.Packages.props must centrally pin CrestCreates.PalORM.Core.");
-        Assert.Matches(@"^7\.1\.0-crest\.\d+$", match.Groups["version"].Value);
+        // 冻结包身份跟随 fork 的「上游基线 + crest 序号」方案演进（crest.4 = 7.1.0，crest.6 = 7.6.0）；
+        // 本守卫只钉方案与来源（本地 feed + crest 后缀），具体版本由 feed README 记录。
+        Assert.Matches(@"^\d+\.\d+\.\d+-crest\.\d+$", match.Groups["version"].Value);
     }
 
     [Fact]

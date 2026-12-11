@@ -301,7 +301,7 @@ public sealed class PersistenceCompositionTests(JsonContractBuildFixture fixture
         build.ExitCode.Should().Be(0, build.StandardOutput + build.StandardError);
 
         // The isolated cache is the feed-consumption proof: the fixture redirected the global
-        // packages folder, and 7.1.0-crest.4 exists only in the vendored third_party feed.
+        // packages folder, and the pinned crest version exists only in the vendored third_party feed.
         var isolatedPackages = Path.Combine(Fixture.FixtureRoot, "packages");
         foreach (var packageId in new[]
                  {
@@ -336,7 +336,7 @@ public sealed class PersistenceCompositionTests(JsonContractBuildFixture fixture
 
             libraries.Where(name => name.StartsWith("CrestCreates.PalORM.", StringComparison.OrdinalIgnoreCase))
                 .Should().OnlyContain(name => name.EndsWith("/" + Fixture.PalOrmVersion, StringComparison.Ordinal),
-                    "every PalORM package must resolve to the single vendored crest.4 version");
+                    "every PalORM package must resolve to the single vendored crest version");
 
             assetsDocument.RootElement.GetProperty("packageFolders").EnumerateObject()
                 .Select(folder => folder.Name.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))

@@ -421,7 +421,7 @@ public class PalOrmRepository<TEntity, TKey, TProvider> :
             TrackDomainEvents(entity);
         }
 
-        long affected = await session.BulkUpdateAsync(list, effective).ConfigureAwait(false);
+        long affected = await session.BulkUpdateAsync(list, batchSize: 0, effective).ConfigureAwait(false);
         return (int)affected;
     }
 
@@ -466,7 +466,7 @@ public class PalOrmRepository<TEntity, TKey, TProvider> :
                 .Set(nameof(ISoftDelete.DeletionTime), (DateTime?)DateTime.UtcNow);
             if (CurrentUserId is { } userId)
                 query = query.Set(nameof(ISoftDelete.DeleterId), (Guid?)userId);
-            return await query.ExecuteNonQueryAsync(effective).ConfigureAwait(false);
+            return await query.ExecuteUpdateAsync(effective).ConfigureAwait(false);
         }
 
         return await query.ExecuteDeleteAsync(effective).ConfigureAwait(false);
@@ -492,7 +492,7 @@ public class PalOrmRepository<TEntity, TKey, TProvider> :
                 .Set(nameof(ISoftDelete.DeletionTime), (DateTime?)DateTime.UtcNow);
             if (CurrentUserId is { } userId)
                 query = query.Set(nameof(ISoftDelete.DeleterId), (Guid?)userId);
-            return await query.ExecuteNonQueryAsync(effective).ConfigureAwait(false);
+            return await query.ExecuteUpdateAsync(effective).ConfigureAwait(false);
         }
 
         return await query.ExecuteDeleteAsync(effective).ConfigureAwait(false);
