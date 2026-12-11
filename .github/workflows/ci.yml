@@ -9,36 +9,50 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-jobs:
-  build-and-test:
-    runs-on: ubuntu-latest
-    # Bounded job budget: the full suite plus the native publish/link/run gates
-    # must fail explicitly instead of hanging a PR indefinitely.
-    timeout-minutes: 120
-    env:
-      ASSET_MANAGEMENT_RUNTIME_CONNECTION_STRING: &shared-pg 'Host=127.0.0.1;Port=5432;Database=crest_test;Username=test;Password=test'
-      CREST_RUNTIME_PG_CONNECTION: *shared-pg
-      CREST_GENERATED_CRUD_TEST_PG_CONNECTION: *shared-pg
-      CREST_PALORM_TEST_PG_CONNECTION: *shared-pg
-      CREST_ERP_TEST_PG_CONNECTION: *shared-pg
-      CREST_HELPDESK_TEST_PG_CONNECTION: *shared-pg
-      CREST_ERP_TEST_AMQP_CONNECTION: 'amqp://test:test@127.0.0.1:5672/'
-      CREST_ERP_TEST_RABBIT_CONTAINER: crest-test-rabbitmq
-      CREST_CAP_TEST_PG_CONNECTION: 'Host=127.0.0.1;Port=5433;Database=cap_test;Username=test;Password=test'
-      CREST_CAP_TEST_PG_CONTAINER: crest-test-cap-pg
-      CREST_CAP_TEST_AMQP_CONNECTION: 'amqp://test:test@127.0.0.1:5673/'
-      CREST_CAP_TEST_RABBIT_CONTAINER: crest-test-cap-rabbitmq
-      CREST_HEALTH_TEST_PG_CONNECTION: 'Host=127.0.0.1;Port=5434;Database=health_test;Username=test;Password=test'
-      CREST_HEALTH_TEST_PG_CONTAINER: crest-test-health-pg
-      CREST_HEALTH_TEST_REDIS_ENDPOINT: '127.0.0.1:6379'
-      CREST_HEALTH_TEST_REDIS_CONTAINER: crest-test-health-redis
-      CREST_RABBITMQ_HOST: '127.0.0.1'
-      CREST_RABBITMQ_PORT: '5672'
-      CREST_RABBITMQ_MGMT_PORT: '15672'
-      CREST_RABBITMQ_USER: test
-      CREST_RABBITMQ_PASSWORD: test
-      CREST_TEST_CONTAINER_CLI: docker
+# The validation matrix is split into independent jobs so the wall-clock time is
+# bounded by the slowest area instead of the serial sum. Every job runs on an
+# isolated runner VM with its own copy of the external test services, so the
+# local "run suites strictly serially" resource-contention rule does not apply
+# between jobs; inside each job the suites still run strictly serially.
+#
+# Evidence ledgers:
+# - Control Plane reference-data evidence is written per test assembly under
+#   tests/artifacts/control-plane-evidence/. The producer jobs upload it and the
+#   evidence-gates job downloads the union (fresh VM per job, so the exact-set
+#   gate can only be satisfied by this run's files).
+# - Phase 9c evidence producers run in the persistence job; the closure check is
+#   only enforced with PHASE9C_EVIDENCE_CLOSURE=1, which CI intentionally leaves
+#   unset (source guards only), so no cross-job artifact is needed.
+# - Native AOT gate evidence stays in the native-aot job and is uploaded there.
 
+env:
+  ASSET_MANAGEMENT_RUNTIME_CONNECTION_STRING: &shared-pg 'Host=127.0.0.1;Port=5432;Database=crest_test;Username=test;Password=test'
+  CREST_RUNTIME_PG_CONNECTION: *shared-pg
+  CREST_GENERATED_CRUD_TEST_PG_CONNECTION: *shared-pg
+  CREST_PALORM_TEST_PG_CONNECTION: *shared-pg
+  CREST_ERP_TEST_PG_CONNECTION: *shared-pg
+  CREST_HELPDESK_TEST_PG_CONNECTION: *shared-pg
+  CREST_ERP_TEST_AMQP_CONNECTION: 'amqp://test:test@127.0.0.1:5672/'
+  CREST_ERP_TEST_RABBIT_CONTAINER: crest-test-rabbitmq
+  CREST_CAP_TEST_PG_CONNECTION: 'Host=127.0.0.1;Port=5433;Database=cap_test;Username=test;Password=test'
+  CREST_CAP_TEST_PG_CONTAINER: crest-test-cap-pg
+  CREST_CAP_TEST_AMQP_CONNECTION: 'amqp://test:test@127.0.0.1:5673/'
+  CREST_CAP_TEST_RABBIT_CONTAINER: crest-test-cap-rabbitmq
+  CREST_HEALTH_TEST_PG_CONNECTION: 'Host=127.0.0.1;Port=5434;Database=health_test;Username=test;Password=test'
+  CREST_HEALTH_TEST_PG_CONTAINER: crest-test-health-pg
+  CREST_HEALTH_TEST_REDIS_ENDPOINT: '127.0.0.1:6379'
+  CREST_HEALTH_TEST_REDIS_CONTAINER: crest-test-health-redis
+  CREST_RABBITMQ_HOST: '127.0.0.1'
+  CREST_RABBITMQ_PORT: '5672'
+  CREST_RABBITMQ_MGMT_PORT: '15672'
+  CREST_RABBITMQ_USER: test
+  CREST_RABBITMQ_PASSWORD: test
+  CREST_TEST_CONTAINER_CLI: docker
+
+jobs:
+  framework:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -51,6 +65,8 @@ jobs:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
         with:
           global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
 
       - name: Start external test services
         run: >-
@@ -71,29 +87,12 @@ jobs:
       - name: Build
         run: dotnet build CrestCreates.slnx --no-restore
 
-      # The Control Plane reference-data evidence ledger is written by test
-      # runs into tests/artifacts/control-plane-evidence/. Clear any stale files
-      # first so the executed-tuple gate can only be satisfied by this run.
       - name: Reset Control Plane reference-data evidence ledger
         run: rm -rf tests/artifacts/control-plane-evidence
 
-      - name: Reset Phase 9c executed-tuple evidence ledger
-        run: |
-          rm -rf tests/artifacts/phase9c-evidence
-          mkdir -p tests/artifacts/phase9c-evidence
-          echo PHASE9C_EVIDENCE_ARTIFACT_DIR=$GITHUB_WORKSPACE/tests/artifacts/phase9c-evidence >> "$GITHUB_ENV"
-          echo PHASE9C_EVIDENCE_ARTIFACT=$GITHUB_WORKSPACE/tests/artifacts/phase9c-evidence/ci.jsonl >> "$GITHUB_ENV"
-
-      # Native AOT gates write evidence into tests/artifacts/aot-native-evidence/.
-      # Clear stale files so the uploaded artifact can only contain this run's evidence.
-      - name: Reset native AOT gate evidence directory
-        run: rm -rf tests/artifacts/aot-native-evidence
-
-      # ── Core ──
       - name: Test — Core
         run: dotnet test tests/Core/CrestCreates.Core.Abstractions.Tests --no-build
 
-      # ── Framework ──
       - name: Test — Framework / DDD
         run: |
           dotnet test tests/Framework/Ddd/CrestCreates.Domain.Tests --no-build
@@ -110,14 +109,12 @@ jobs:
         run: |
           dotnet test tests/Framework/Api/CrestCreates.DynamicApi.Tests --no-build
           # NativeAotGate tests publish and execute a native binary and run in
-          # the NativeAOT gate section below; keep this step JIT-fast.
+          # the native-aot job; keep this step JIT-fast.
           dotnet test tests/Framework/Api/CrestCreates.CapabilityEndpoint.AotFixture.Tests --no-build --filter "Category!=NativeAotGate"
           dotnet test tests/Framework/Api/CrestCreates.CompatibilityProjection.E2E.Tests --no-build
-          # #128 formal CRUD: JIT-side composition/HTTP/UoW/relational cases; the
-          # native publish/link/run gate runs in the NativeAOT section below.
+          # #128 formal CRUD: JIT-side composition/HTTP/UoW/relational cases.
           dotnet test tests/Framework/Api/CrestCreates.GeneratedCrud.AotFixture.Tests --no-build --filter "Category!=NativeAotGate"
-          # #129 S5 formal Ticket HTTP projection cases against the real AppService
-          # bundle; the native publish/link/run gate runs below.
+          # #129 S5 formal Ticket HTTP projection cases against the real AppService bundle.
           dotnet test tests/Framework/Api/CrestCreates.TicketHttpProjection.AotFixture.Tests --no-build --filter "Category!=NativeAotGate"
 
       - name: Test — Helpdesk directory authorization over HTTP
@@ -125,25 +122,6 @@ jobs:
 
       - name: Test — Framework / Web
         run: dotnet test tests/Framework/Web/CrestCreates.Web.Tests --no-build
-
-      - name: Test — Persistence / ORM providers (UnitOfWork kernel, chain, capabilities, AOP weave, CAP lease)
-        run: dotnet test tests/Persistence/CrestCreates.OrmProviders.Tests --no-build
-
-      # S-A6 fixture promoted into the regular suite (R4-05): the mapping artifacts, the real Asset
-      # materialization over PostgreSQL, the R4-02 same-shape benchmark and the R4-03 organization
-      # scope controls all run here against the shared pg16 service.
-      - name: Test — Persistence / PalORM materialization (S-A6 fixture, R4-02/R4-03/R4-05)
-        run: dotnet test tests/Persistence/CrestCreates.PalORM.Materialization.Tests --no-build
-
-      # The framework platform HTTP surface (User / Role / PermissionGrant / Setting /
-      # SettingDefinition / Feature / FeatureDefinition / Tenant / AuditLog query) is now
-      # re-published through the formal ExplicitHost projection (G-09, clean REST) via
-      # AddCrestPlatformManagementHttp in the Library host. The former #129 rev.2 §14.6
-      # exclusions are removed: these tests are rewritten to the new clean-REST contract
-      # (proper verbs, plural prefixes, string enums) and run in full. OIDC short-name
-      # claims (name/email) are now emitted by IdentityClaimsBuilder, so LoginAndRefresh runs.
-      - name: Test — Integration suite (auth / tenant / permission / audit / UoW / health)
-        run: dotnet test tests/Framework/Web/CrestCreates.IntegrationTests --no-build
 
       - name: Test — Framework / Modules
         run: |
@@ -158,53 +136,78 @@ jobs:
           dotnet test tests/Framework/Testing/CrestCreates.TestBase.Tests --no-build
           dotnet test tests/Framework/Testing/CrestCreates.Samples.Tests --no-build
 
-      # ── Golden Samples ──
-      - name: Test — Procurement Approval Golden Sample
+      - name: Upload control-plane evidence (framework job)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: control-plane-evidence-framework
+          path: tests/artifacts/control-plane-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  persistence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Start external test services
+        run: >-
+          timeout 240s docker compose -p crest-test-services -f infra/docker-compose.test-services.yml
+          up -d --wait --wait-timeout 180 pg16 rabbitmq cap-pg cap-rabbitmq health-pg redis
+
+      - name: Restore
+        run: dotnet restore CrestCreates.slnx
+
+      - name: Restore legacy compatibility fixture
+        run: dotnet restore tests/Runtime/Agent/CrestCreates.Agent.Memory.TypeForwardLegacyConsumer/CrestCreates.Agent.Memory.TypeForwardLegacyConsumer.csproj
+
+      - name: Bootstrap BuildTasks
+        run: dotnet build src/Tooling/CrestCreates.BuildTasks/CrestCreates.BuildTasks.csproj --no-restore
+
+      - name: Build
+        run: dotnet build CrestCreates.slnx --no-restore
+
+      - name: Reset Control Plane reference-data evidence ledger
+        run: rm -rf tests/artifacts/control-plane-evidence
+
+      - name: Reset Phase 9c executed-tuple evidence ledger
         run: |
-          dotnet test samples/ProcurementApproval/tests/CrestCreates.Sample.Procurement.Tests --no-build
-          dotnet test samples/ProcurementApproval/tests/CrestCreates.Sample.Procurement.E2E.Tests --no-build
-          dotnet test samples/ProcurementApproval/tests/CrestCreates.Sample.Procurement.AotFixture.Tests --no-build
+          rm -rf tests/artifacts/phase9c-evidence
+          mkdir -p tests/artifacts/phase9c-evidence
+          echo PHASE9C_EVIDENCE_ARTIFACT_DIR=$GITHUB_WORKSPACE/tests/artifacts/phase9c-evidence >> "$GITHUB_ENV"
+          echo PHASE9C_EVIDENCE_ARTIFACT=$GITHUB_WORKSPACE/tests/artifacts/phase9c-evidence/ci.jsonl >> "$GITHUB_ENV"
 
-      - name: Test — Asset Management Golden Sample
-        run: |
-          dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.Tests --no-build
-          # P5 S1: PalORM 薄适配 + 版本化 DDL 脚本在真实 PostgreSQL 上的回归（real UoW frames）。
-          dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.PalOrm.Tests --no-build
-          # P5 S2: palorm 模式宿主激活——生成 CRUD 端点/JSON root/403/租户隔离（真实 HTTP + PG）。
-          dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.PalOrmHost.Tests --no-build
-          dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.E2E.Tests --no-build
-          dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.AotFixture.Tests --no-build
+      - name: Test — Persistence / ORM providers (UnitOfWork kernel, chain, capabilities, AOP weave, CAP lease)
+        run: dotnet test tests/Persistence/CrestCreates.OrmProviders.Tests --no-build
 
-      - name: Test — Phase 10b business construction friction review
-        run: dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.Tests --no-build --filter "FullyQualifiedName~Phase10bBusinessConstructionFrictionReviewTests"
+      # S-A6 fixture promoted into the regular suite (R4-05): the mapping artifacts, the real Asset
+      # materialization over PostgreSQL, the R4-02 same-shape benchmark and the R4-03 organization
+      # scope controls all run here against the shared pg16 service.
+      - name: Test — Persistence / PalORM materialization (S-A6 fixture, R4-02/R4-03/R4-05)
+        run: dotnet test tests/Persistence/CrestCreates.PalORM.Materialization.Tests --no-build
 
-      # Phase 10a review-closure cases are kept as an explicit CI signal in
-      # addition to the full project suites below: provider-boundary outbox
-      # precision, semantic jsonb equality, and abort replay/compensation.
+      - name: Test — Integration suite (auth / tenant / permission / audit / UoW / health)
+        run: dotnet test tests/Framework/Web/CrestCreates.IntegrationTests --no-build
+
       - name: Test — Phase 10a review closure contracts
         run: |
-          dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.Tests --no-build --filter "FullyQualifiedName~OrganizationScope"
           dotnet test tests/Runtime/Persistence/CrestCreates.Runtime.Persistence.InMemory.Tests --no-build --filter "FullyQualifiedName~Append_rejects_manually_constructed_high_precision_message"
           dotnet test tests/Persistence/CrestCreates.Runtime.Persistence.PostgreSql.Tests --no-build --filter "FullyQualifiedName~WorkflowAbort_|FullyQualifiedName~Append_rejects_manually_constructed_high_precision_message|FullyQualifiedName~PostgreSqlJsonEqualityContractTests"
 
-      # ── Metadata ──
-      - name: Test — Metadata / Core
-        run: |
-          dotnet test tests/Metadata/Core/CrestCreates.Metadata.Tests --no-build
-          dotnet test tests/Metadata/Core/CrestCreates.Metadata.Tests --no-build --filter "FullyQualifiedName~RuntimeDescriptorPin"
-          dotnet test tests/Metadata/Core/CrestCreates.Metadata.ContextPack.Tests --no-build
-          dotnet test tests/Metadata/Core/CrestCreates.Schema.Tests --no-build
-          dotnet test tests/Metadata/Core/CrestCreates.Snapshot.Tests --no-build
-
-      - name: Test — Metadata / Draft
-        run: |
-          dotnet test tests/Metadata/Draft/CrestCreates.DescriptorDraft.Tests --no-build
-
-      # ── Runtime ──
-      - name: Test — Runtime / Capability
-        run: dotnet test tests/Runtime/Capability/CrestCreates.Capability.Tests --no-build
-
-      - name: Test — Runtime / Workflow & HumanTask
+      - name: Test — Runtime / Persistence, Workflow & HumanTask
         run: |
           dotnet test tests/Runtime/Persistence/CrestCreates.Runtime.Persistence.Tests --no-build
           dotnet test tests/Runtime/Persistence/CrestCreates.Runtime.Persistence.InMemory.Tests --no-build
@@ -218,11 +221,73 @@ jobs:
           dotnet test tests/Persistence/CrestCreates.Runtime.Persistence.PostgreSql.Tests --no-build
           dotnet test tests/Persistence/CrestCreates.Runtime.Persistence.PostgreSql.AotFixture.Tests --no-build
 
+      - name: Upload control-plane evidence (persistence job)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: control-plane-evidence-persistence
+          path: tests/artifacts/control-plane-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Start external test services
+        run: >-
+          timeout 240s docker compose -p crest-test-services -f infra/docker-compose.test-services.yml
+          up -d --wait --wait-timeout 180 pg16 rabbitmq cap-pg cap-rabbitmq health-pg redis
+
+      - name: Restore
+        run: dotnet restore CrestCreates.slnx
+
+      - name: Restore legacy compatibility fixture
+        run: dotnet restore tests/Runtime/Agent/CrestCreates.Agent.Memory.TypeForwardLegacyConsumer/CrestCreates.Agent.Memory.TypeForwardLegacyConsumer.csproj
+
+      - name: Bootstrap BuildTasks
+        run: dotnet build src/Tooling/CrestCreates.BuildTasks/CrestCreates.BuildTasks.csproj --no-restore
+
+      - name: Build
+        run: dotnet build CrestCreates.slnx --no-restore
+
+      - name: Reset Control Plane reference-data evidence ledger
+        run: rm -rf tests/artifacts/control-plane-evidence
+
+      - name: Test — Metadata / Core
+        run: |
+          dotnet test tests/Metadata/Core/CrestCreates.Metadata.Tests --no-build
+          dotnet test tests/Metadata/Core/CrestCreates.Metadata.Tests --no-build --filter "FullyQualifiedName~RuntimeDescriptorPin"
+          dotnet test tests/Metadata/Core/CrestCreates.Metadata.ContextPack.Tests --no-build
+          dotnet test tests/Metadata/Core/CrestCreates.Schema.Tests --no-build
+          dotnet test tests/Metadata/Core/CrestCreates.Snapshot.Tests --no-build
+
+      - name: Test — Metadata / Draft
+        run: |
+          dotnet test tests/Metadata/Draft/CrestCreates.DescriptorDraft.Tests --no-build
+
+      - name: Test — Runtime / Capability
+        run: dotnet test tests/Runtime/Capability/CrestCreates.Capability.Tests --no-build
+
       # Phase 9b+ durable Agent Memory evidence gates: the frozen Spec §18 skeleton
       # (44 names) and the 59-case / 98-tuple evidence ledger are enforced by the
       # boundary discovery guards; the SliceN activation guards run as part of the
-      # full boundary suite. The AOT fixture above executes the original linux-x64
-      # binary and asserts CRESTCREATES_DURABLE_AGENT_MEMORY_OK.
+      # full boundary suite. The AOT fixture in the native-aot job executes the
+      # original linux-x64 binary and asserts CRESTCREATES_DURABLE_AGENT_MEMORY_OK.
       - name: Test — Durable Agent Memory evidence activation guards
         run: |
           dotnet test tests/Boundary/CrestCreates.DependencyBoundaries.Tests --no-build \
@@ -265,40 +330,210 @@ jobs:
         # rows, identity/refusal negatives, host-restart recovery). Tuning: lookback 30s +
         # interval 2s keeps the nominal scan wait bounded.
 
-      # ── Tooling ──
-      - name: Test — Tooling (CodeGenerator + BuildTasks)
-        run: |
-          dotnet test tests/Tooling/CrestCreates.CodeGenerator.Tests --no-build
-          dotnet test tests/Tooling/CrestCreates.BuildTasks.Tests --no-build
-          dotnet test tests/Tooling/CrestCreates.Agent.DraftContractGenerator.Tests --no-build
-
-      - name: Test — JSON contract ownership gates
-        run: bash .github/scripts/run-json-contract-contract-gates.sh
-
-      # ── Integrations ──
       - name: Test — Integrations (MCP)
         run: |
           dotnet test tests/Integrations/CrestCreates.Mcp.Tests --no-build
           dotnet test tests/Integrations/CrestCreates.Mcp.E2E.Tests --no-build
           dotnet test tests/Integrations/CrestCreates.Mcp.Memory.Tests --no-build
 
-      # ── Boundary ──
       # The reference-data evidence gate consumes files produced by all prior
-      # evidence suites. xUnit does not guarantee cross-class ordering inside a
-      # collection, so run the producer suite and the final exact-set gate as
-      # separate commands.
+      # evidence suites; it runs in the evidence-gates job after this job and the
+      # framework/persistence producers have uploaded their evidence.
       - name: Test — Dependency Boundaries
         run: dotnet test tests/Boundary/CrestCreates.DependencyBoundaries.Tests --no-build --filter "FullyQualifiedName!~ControlPlaneReferenceDataSpecTestSkeletonTests"
 
-      - name: Test — Control Plane reference-data evidence ledger gate
-        run: dotnet test tests/Boundary/CrestCreates.DependencyBoundaries.Tests --no-build --filter "FullyQualifiedName~ControlPlaneReferenceDataSpecTestSkeletonTests"
+      - name: Upload control-plane evidence (runtime job)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: control-plane-evidence-runtime
+          path: tests/artifacts/control-plane-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  samples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Start external test services
+        run: >-
+          timeout 240s docker compose -p crest-test-services -f infra/docker-compose.test-services.yml
+          up -d --wait --wait-timeout 180 pg16 rabbitmq cap-pg cap-rabbitmq health-pg redis
+
+      - name: Restore
+        run: dotnet restore CrestCreates.slnx
+
+      - name: Restore legacy compatibility fixture
+        run: dotnet restore tests/Runtime/Agent/CrestCreates.Agent.Memory.TypeForwardLegacyConsumer/CrestCreates.Agent.Memory.TypeForwardLegacyConsumer.csproj
+
+      - name: Bootstrap BuildTasks
+        run: dotnet build src/Tooling/CrestCreates.BuildTasks/CrestCreates.BuildTasks.csproj --no-restore
+
+      - name: Build
+        run: dotnet build CrestCreates.slnx --no-restore
+
+      - name: Test — Procurement Approval Golden Sample
+        run: |
+          dotnet test samples/ProcurementApproval/tests/CrestCreates.Sample.Procurement.Tests --no-build
+          dotnet test samples/ProcurementApproval/tests/CrestCreates.Sample.Procurement.E2E.Tests --no-build
+          dotnet test samples/ProcurementApproval/tests/CrestCreates.Sample.Procurement.AotFixture.Tests --no-build
+
+      - name: Test — Asset Management Golden Sample
+        run: |
+          dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.Tests --no-build
+          # P5 S1: PalORM 薄适配 + 版本化 DDL 脚本在真实 PostgreSQL 上的回归（real UoW frames）。
+          dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.PalOrm.Tests --no-build
+          # P5 S2: palorm 模式宿主激活——生成 CRUD 端点/JSON root/403/租户隔离（真实 HTTP + PG）。
+          dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.PalOrmHost.Tests --no-build
+          dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.E2E.Tests --no-build
+          dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.AotFixture.Tests --no-build
+
+      - name: Test — Phase 10b business construction friction review
+        run: dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.Tests --no-build --filter "FullyQualifiedName~Phase10bBusinessConstructionFrictionReviewTests"
+
+      - name: Test — Phase 10a organization scope contracts
+        run: dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.Tests --no-build --filter "FullyQualifiedName~OrganizationScope"
+
+  codegen:
+    runs-on: ubuntu-latest
+    # The CodeGenerator suite runs real dotnet/MSBuild builds; give it the
+    # room it needs on its own runner instead of sharing a job with other gates.
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Start external test services
+        run: >-
+          timeout 240s docker compose -p crest-test-services -f infra/docker-compose.test-services.yml
+          up -d --wait --wait-timeout 180 pg16 rabbitmq cap-pg cap-rabbitmq health-pg redis
+
+      - name: Restore
+        run: dotnet restore CrestCreates.slnx
+
+      - name: Restore legacy compatibility fixture
+        run: dotnet restore tests/Runtime/Agent/CrestCreates.Agent.Memory.TypeForwardLegacyConsumer/CrestCreates.Agent.Memory.TypeForwardLegacyConsumer.csproj
+
+      - name: Bootstrap BuildTasks
+        run: dotnet build src/Tooling/CrestCreates.BuildTasks/CrestCreates.BuildTasks.csproj --no-restore
+
+      - name: Build
+        run: dotnet build CrestCreates.slnx --no-restore
+
+      - name: Test — Tooling / CodeGenerator (real MSBuild build matrix)
+        run: dotnet test tests/Tooling/CrestCreates.CodeGenerator.Tests --no-build
+
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Start external test services
+        run: >-
+          timeout 240s docker compose -p crest-test-services -f infra/docker-compose.test-services.yml
+          up -d --wait --wait-timeout 180 pg16 rabbitmq cap-pg cap-rabbitmq health-pg redis
+
+      - name: Restore
+        run: dotnet restore CrestCreates.slnx
+
+      - name: Restore legacy compatibility fixture
+        run: dotnet restore tests/Runtime/Agent/CrestCreates.Agent.Memory.TypeForwardLegacyConsumer/CrestCreates.Agent.Memory.TypeForwardLegacyConsumer.csproj
+
+      - name: Bootstrap BuildTasks
+        run: dotnet build src/Tooling/CrestCreates.BuildTasks/CrestCreates.BuildTasks.csproj --no-restore
+
+      - name: Build
+        run: dotnet build CrestCreates.slnx --no-restore
+
+      - name: Test — Tooling (BuildTasks + DraftContractGenerator)
+        run: |
+          dotnet test tests/Tooling/CrestCreates.BuildTasks.Tests --no-build
+          dotnet test tests/Tooling/CrestCreates.Agent.DraftContractGenerator.Tests --no-build
+
+      - name: Test — JSON contract ownership gates
+        run: bash .github/scripts/run-json-contract-contract-gates.sh
+
+  native-aot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Start external test services
+        run: >-
+          timeout 240s docker compose -p crest-test-services -f infra/docker-compose.test-services.yml
+          up -d --wait --wait-timeout 180 pg16 rabbitmq cap-pg cap-rabbitmq health-pg redis
+
+      - name: Restore
+        run: dotnet restore CrestCreates.slnx
+
+      - name: Restore legacy compatibility fixture
+        run: dotnet restore tests/Runtime/Agent/CrestCreates.Agent.Memory.TypeForwardLegacyConsumer/CrestCreates.Agent.Memory.TypeForwardLegacyConsumer.csproj
+
+      - name: Bootstrap BuildTasks
+        run: dotnet build src/Tooling/CrestCreates.BuildTasks/CrestCreates.BuildTasks.csproj --no-restore
+
+      - name: Build
+        run: dotnet build CrestCreates.slnx --no-restore
+
+      # Native AOT gates write evidence into tests/artifacts/aot-native-evidence/.
+      # Clear stale files so the uploaded artifact can only contain this run's evidence.
+      - name: Reset native AOT gate evidence directory
+        run: rm -rf tests/artifacts/aot-native-evidence
 
       # ── NativeAOT execute gates — publish/link/run real native binaries ──
       # Each gate test performs its own Release publish(CrestCreatesPublishMode=aot),
-      # native link, execution of the original binary and its own assertions, so
-      # the former publish-only steps were removed rather than publishing twice.
-      # Evidence is written to tests/artifacts/aot-native-evidence/ and uploaded
-      # below with an always() condition.
+      # native link, execution of the original binary and its own assertions.
       - name: Test — CapabilityEndpoint native HTTP gate (NativeAOT publish/link/run)
         run: dotnet test tests/Framework/Api/CrestCreates.CapabilityEndpoint.AotFixture.Tests --no-build --filter "Category=NativeAotGate"
 
@@ -357,3 +592,48 @@ jobs:
         run: |
           dotnet test tests/Persistence/CrestCreates.Runtime.Persistence.PostgreSql.Tests --no-build \
             --filter "FullyQualifiedName~FrozenCaseMatrix_ShouldRetainAllRcaEvidenceSurfaces|FullyQualifiedName~CriticalPhase9cSources_ShouldRemainBoundToProductionCode"
+
+  # The control-plane exact-set gate must see the union of every producer
+  # assembly's evidence file. Each producer job runs on a fresh VM and uploads
+  # its evidence; this job downloads the merged union and runs the gate, so
+  # stale files can never satisfy it.
+  evidence-gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [framework, persistence, runtime]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Restore
+        run: dotnet restore CrestCreates.slnx
+
+      - name: Restore legacy compatibility fixture
+        run: dotnet restore tests/Runtime/Agent/CrestCreates.Agent.Memory.TypeForwardLegacyConsumer/CrestCreates.Agent.Memory.TypeForwardLegacyConsumer.csproj
+
+      - name: Bootstrap BuildTasks
+        run: dotnet build src/Tooling/CrestCreates.BuildTasks/CrestCreates.BuildTasks.csproj --no-restore
+
+      - name: Build
+        run: dotnet build CrestCreates.slnx --no-restore
+
+      - name: Download control-plane evidence (all producer jobs)
+        uses: actions/download-artifact@v4
+        with:
+          pattern: control-plane-evidence-*
+          path: tests/artifacts/control-plane-evidence
+          merge-multiple: true
+
+      - name: Test — Control Plane reference-data evidence ledger gate
+        run: dotnet test tests/Boundary/CrestCreates.DependencyBoundaries.Tests --no-build --filter "FullyQualifiedName~ControlPlaneReferenceDataSpecTestSkeletonTests"

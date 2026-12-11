@@ -123,7 +123,14 @@ public static class ControlPlaneReferenceDataEvidenceLedger
     private static string EvidenceFileForEntryAssembly()
     {
         var entry = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name ?? "unknown";
-        return Path.Combine(EvidenceDirectory(), $"executed-{entry}.jsonl");
+        // Under vstest every producer suite shares the same entry assembly, so CI jobs
+        // would all upload one identical file name and the gate job's merged download
+        // would keep only the last copy. Tag the file with the job id when present.
+        var jobTag = Environment.GetEnvironmentVariable("GITHUB_JOB");
+        var fileName = string.IsNullOrWhiteSpace(jobTag)
+            ? $"executed-{entry}.jsonl"
+            : $"executed-{entry}-{jobTag}.jsonl";
+        return Path.Combine(EvidenceDirectory(), fileName);
     }
 
     private static string FindRepositoryRoot()
