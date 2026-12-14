@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Data.Abstractions;
 using CrestCreates.Domain.Repositories;
@@ -42,6 +43,7 @@ public class ApprovalCenterAppService : IApprovalCenterAppService
     private readonly IUnitOfWorkManager _unitOfWorkManager;
     private readonly IAgentApprovalGateway _agentApprovals;
     private readonly IUserRepository _users;
+    private readonly ICrestRepositoryBase<Material, Guid>? _materials;
 
     public ApprovalCenterAppService(
         IHumanTaskInstanceStore taskStore,
@@ -54,7 +56,8 @@ public class ApprovalCenterAppService : IApprovalCenterAppService
         IOaRepository oaRepository,
         IUnitOfWorkManager unitOfWorkManager,
         IAgentApprovalGateway agentApprovals,
-        IUserRepository users)
+        IUserRepository users,
+        ICrestRepositoryBase<Material, Guid>? materials = null)
     {
         _taskStore = taskStore;
         _humanTaskRuntime = humanTaskRuntime;
@@ -67,6 +70,7 @@ public class ApprovalCenterAppService : IApprovalCenterAppService
         _unitOfWorkManager = unitOfWorkManager;
         _agentApprovals = agentApprovals;
         _users = users;
+        _materials = materials;
     }
 
     public async Task<IReadOnlyList<ApprovalTaskDto>> GetTasksAsync(CancellationToken cancellationToken = default)
@@ -79,7 +83,9 @@ public class ApprovalCenterAppService : IApprovalCenterAppService
             scope, ErpContractIds.OaApproverRole, cancellationToken);
         var byAssignee = await _taskStore.GetPendingByAssigneeAsync(scope, _currentUser.Id, cancellationToken);
 
-        var tasks = byProcurementRole.Concat(byOaRole).Concat(byAssignee)
+        var tasks = byProcurementRole.Where(_ => HasRole(ErpContractIds.ProcurementManagerRole))
+            .Concat(byOaRole.Where(_ => HasRole(ErpContractIds.OaApproverRole)))
+            .Concat(byAssignee)
             .GroupBy(task => task.Key.InstanceId, StringComparer.Ordinal)
             .Select(group => group.First())
             .OrderBy(task => task.CreatedAt)
@@ -333,11 +339,20 @@ public class ApprovalCenterAppService : IApprovalCenterAppService
             return null;
         }
 
-        var requisition = await _requisitionRepository.GetAsync(requisitionId.Value, cancellationToken);
+        if (!HasRole(ErpContractIds.ProcurementManagerRole) &&
+            !string.Equals(task.AssigneeUserId, _currentUser.Id, StringComparison.Ordinal)) return null;
+
+        var requisition = await _requisitionRepository.GetQueryable().Include(row => row.Lines)
+            .SingleOrDefaultAsync(row => row.Id == requisitionId.Value, cancellationToken);
         if (requisition is null)
         {
             return null;
         }
+
+        var ids = requisition.Lines.Select(l => l.MaterialId).Distinct().ToArray();
+        var names = _materials is null ? new Dictionary<Guid, string>() : await _materials.GetQueryable()
+            .Where(m => m.TenantId == requisition.TenantId && ids.Contains(m.Id))
+            .ToDictionaryAsync(m => m.Id, m => m.Code + " · " + m.Name, cancellationToken);
 
         return new ApprovalTaskDto
         {
@@ -345,6 +360,12 @@ public class ApprovalCenterAppService : IApprovalCenterAppService
             TaskType = "requisition",
             RequisitionId = requisition.Id,
             RequisitionNumber = requisition.Number,
+            Reason = requisition.Notes ?? string.Empty,
+            Lines = requisition.Lines.OrderBy(line => line.Position).Select(line => new ApprovalLineDto
+            {
+                MaterialId = line.MaterialId, MaterialName = names.GetValueOrDefault(line.MaterialId) ?? string.Empty,
+                Quantity = line.Quantity, UnitPrice = line.UnitPrice
+            }).ToList(),
             Amount = requisition.TotalAmount,
             RequesterId = requisition.RequesterId,
             RequesterName = await ResolveRequesterNameAsync(requisition.RequesterId, cancellationToken),

@@ -50,6 +50,7 @@ public class AgentApprovalHttpTests : IClassFixture<EnterpriseManagementWebAppli
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var (admin, _) = await CreateAuthenticatedClientAsync("admin", AdminPassword, HostTenantName);
         var adminSubjectId = await GetSubjectIdAsync(admin);
+        await EnsureLowStockAsync(admin);
         var session = await PostAsync<AgentSessionDto>(admin, "/api/agent-sessions",
             new { title = $"请购审批 {suffix}" });
 
@@ -103,6 +104,7 @@ public class AgentApprovalHttpTests : IClassFixture<EnterpriseManagementWebAppli
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var (admin, _) = await CreateAuthenticatedClientAsync("admin", AdminPassword, HostTenantName);
+        await EnsureLowStockAsync(admin);
         var session = await PostAsync<AgentSessionDto>(admin, "/api/agent-sessions",
             new { title = $"请购驳回 {suffix}" });
         var waiting = await PostAsync<AgentSessionDetailDto>(
@@ -166,6 +168,7 @@ public class AgentApprovalHttpTests : IClassFixture<EnterpriseManagementWebAppli
     {
         var (admin, _) = await CreateAuthenticatedClientAsync("admin", AdminPassword, HostTenantName);
         await EnsureLowStockAsync(admin);
+        await EnsureLowStockAsync(admin, "MAT-HOUSING-01");
         var first = await RunLowStockScanAsync();
         var second = await RunLowStockScanAsync();
 
@@ -181,10 +184,55 @@ public class AgentApprovalHttpTests : IClassFixture<EnterpriseManagementWebAppli
         second.Should().Be(first, "a repeated scan must not duplicate the drafts");
     }
 
-    private static async Task EnsureLowStockAsync(HttpClient admin)
+    [Fact]
+    public async Task Replenishment_uses_total_stock_and_never_substitutes_another_item()
+    {
+        var (admin, _) = await CreateAuthenticatedClientAsync("admin", AdminPassword, HostTenantName);
+        var materials = await GetAsync<List<MaterialDto>>(admin, "/api/material/all");
+        var motor = materials!.Single(m => m.Code == "MAT-MOTOR-01");
+        var locations = await GetAsync<List<StorageLocationDto>>(admin, "/api/storage-location/all");
+        var bins = locations!.GroupBy(l => l.WarehouseId).First(group => group.Count() >= 2).Take(2).ToList();
+
+        async Task CountAsync(decimal quantity)
+        {
+            var count = await PostAsync<StockCountDto>(admin, "/api/stock-counts", new
+            {
+                warehouseId = bins[0].WarehouseId,
+                lines = bins.Select(bin => new { materialId = motor.Id, storageLocationId = bin.Id, countedQuantity = quantity })
+            });
+            var post = await admin.PostAsync($"/api/stock-counts/{count.Id}/post", null);
+            post.StatusCode.Should().Be(HttpStatusCode.OK, await post.Content.ReadAsStringAsync());
+        }
+
+        async Task<AgentSessionDetailDto> RequestAsync(string code)
+        {
+            var session = await PostAsync<AgentSessionDto>(admin, "/api/agent-sessions", new { title = "补货核对" });
+            return await PostAsync<AgentSessionDetailDto>(admin, $"/api/agent-sessions/{session.Id}/messages",
+                new { content = $"起草补货请购 物料={code} 数量=6" });
+        }
+
+        await CountAsync(12m);
+        var before = await GetAsync<JsonElement>(admin, "/api/dashboard/summary");
+        (await RequestAsync(motor.Code)).Approvals.Should().BeEmpty();
+        await CountAsync(4m);
+        var after = await GetAsync<JsonElement>(admin, "/api/dashboard/summary");
+        after.GetProperty("lowStockMaterialCount").GetInt32().Should()
+            .Be(before.GetProperty("lowStockMaterialCount").GetInt32() + 1);
+        (await RequestAsync("NO-SUCH-ITEM")).Approvals.Should().BeEmpty();
+        var waiting = await RequestAsync(motor.Code);
+        var approval = waiting.Approvals.Single(a => a.Status == "pending");
+        var (approver, _) = await CreateAuthenticatedClientAsync(OaApproverName, OaApproverPassword, HostTenantName);
+        var task = await FindAgentTaskAsync(approver, approval.ApprovalId);
+        using var args = JsonDocument.Parse(task.ToolArguments);
+        args.RootElement.GetProperty("materialCode").GetString().Should().Be(motor.Code);
+        args.RootElement.GetProperty("quantity").GetDecimal().Should().Be(6m);
+        args.RootElement.GetProperty("unitPrice").GetDecimal().Should().Be(0m);
+    }
+
+    private static async Task EnsureLowStockAsync(HttpClient admin, string code = "MAT-STEEL-01")
     {
         var materials = await GetAsync<List<MaterialDto>>(admin, "/api/material/all");
-        var material = materials!.First(entry => entry.Code == "MAT-STEEL-01");
+        var material = materials!.First(entry => entry.Code == code);
         var warehouses = await GetAsync<List<WarehouseDto>>(admin, "/api/warehouse/all");
         var locations = await GetAsync<List<StorageLocationDto>>(admin, "/api/storage-location/all");
         var location = locations!.First(entry => entry.WarehouseId == warehouses![0].Id);
@@ -356,6 +404,7 @@ public class AgentApprovalHttpTests : IClassFixture<EnterpriseManagementWebAppli
         public string HumanTaskId { get; set; } = string.Empty;
         public string TaskType { get; set; } = string.Empty;
         public Guid AgentApprovalId { get; set; }
+        public string ToolArguments { get; set; } = string.Empty;
         public string RequesterId { get; set; } = string.Empty;
     }
 

@@ -6,6 +6,7 @@ using CrestCreates.Platform.Agent.Runtime;
 using EnterpriseManagement.Application.Contracts.Interfaces;
 using EnterpriseManagement.Domain.Entities;
 using EnterpriseManagement.Domain.Shared.AgentCopilot;
+using EnterpriseManagement.Domain.Shared.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace EnterpriseManagement.Web.Agent;
@@ -23,7 +24,9 @@ public sealed class ErpCopilotToolExecutor(
     IPurchaseRequisitionRepository requisitions,
     ICrestRepositoryBase<Material, Guid> materials,
     IOaRepository oa,
-    IUnitOfWorkManager unitOfWorkManager) : IAgentRunToolExecutor
+    IUnitOfWorkManager unitOfWorkManager,
+    ISalesOrderAppService? salesOrders = null,
+    IPurchaseOrderAppService? purchaseOrders = null) : IAgentRunToolExecutor
 {
     public async ValueTask<AgentToolObservation> InvokeAsync(
         AgentRunContext context, Guid operationId, AgentToolSelection selection, CancellationToken cancellationToken)
@@ -33,7 +36,7 @@ public sealed class ErpCopilotToolExecutor(
             return selection.Name switch
             {
                 ErpCopilotTools.DashboardSummary => await DashboardAsync(cancellationToken),
-                ErpCopilotTools.StockBalances => await StockBalancesAsync(cancellationToken),
+                ErpCopilotTools.StockBalances => await StockBalancesAsync(selection.Arguments ?? EmptyObject(), cancellationToken),
                 ErpCopilotTools.ProductionOrders => await ProductionOrdersAsync(cancellationToken),
                 ErpCopilotTools.CrmLeads => await CrmLeadsAsync(cancellationToken),
                 ErpCopilotTools.RequisitionDraft => await DraftRequisitionAsync(
@@ -67,31 +70,73 @@ public sealed class ErpCopilotToolExecutor(
         });
     }
 
-    private async Task<AgentToolObservation> StockBalancesAsync(CancellationToken cancellationToken)
+    private async Task<AgentToolObservation> StockBalancesAsync(JsonElement arguments, CancellationToken cancellationToken)
     {
         var items = await stockBalances.GetAllAsync(cancellationToken);
         var materialsById = (await materials.GetListAsync(cancellationToken))
             .ToDictionary(material => material.Id);
-        return Json("OK", true, writer =>
+        var code = ReadString(arguments, "materialCode");
+        string? delivery = null;
+        if (arguments.TryGetProperty("checkDelivery", out _) && salesOrders is not null)
         {
-            writer.WriteNumber("count", items.Count);
-            writer.WriteStartArray("items");
-            foreach (var item in items.Take(20))
+            var orders = await salesOrders.GetAllAsync(cancellationToken);
+            var stock = items.GroupBy(b => (b.MaterialId, b.WarehouseId, b.StorageLocationId))
+                .ToDictionary(g => g.Key, g => g.Sum(b => b.Quantity));
+            var risks = new List<string>();
+            foreach (var order in orders.Where(o => o.Status is SalesOrderStatus.Approved or SalesOrderStatus.PartiallyShipped))
             {
-                var material = materialsById.GetValueOrDefault(item.MaterialId);
-                writer.WriteStartObject();
-                writer.WriteString("materialId", item.MaterialId);
-                if (material is not null)
+                foreach (var group in order.Lines.GroupBy(l => (l.MaterialId, l.WarehouseId, l.StorageLocationId)))
                 {
-                    writer.WriteString("materialCode", material.Code);
-                    writer.WriteString("materialName", material.Name);
-                    writer.WriteNumber("safetyStock", material.SafetyStock);
+                    var need = group.Sum(l => l.Quantity - l.ShippedQuantity);
+                    var available = Math.Max(0, stock.GetValueOrDefault(group.Key));
+                    if (need <= available) continue;
+                    var material = materialsById.GetValueOrDefault(group.Key.MaterialId);
+                    risks.Add($"{order.Number} · {material?.Name} 待发 {need:0.####}，指定库位现有 {available:0.####}，缺 {need - available:0.####}");
                 }
-                writer.WriteString("warehouseId", item.WarehouseId);
-                writer.WriteNumber("quantity", item.Quantity);
-                writer.WriteEndObject();
             }
 
+            delivery = risks.Count == 0 ? "逐单核对后，未发现指定库位缺货。" :
+                $"逐单核对发现 {risks.Count} 处缺口，未做跨单预留。请核对调拨和生产进度。" + string.Join("；", risks.Take(5));
+        }
+
+        var inbound = new Dictionary<Guid, decimal>();
+        if (arguments.TryGetProperty("checkPurchases", out _) && purchaseOrders is not null)
+        {
+            var orders = await purchaseOrders.GetAllAsync(cancellationToken);
+            inbound = orders.Where(o => o.Status is PurchaseOrderStatus.Confirmed or PurchaseOrderStatus.PartiallyReceived)
+                .SelectMany(o => o.Lines).GroupBy(l => l.MaterialId)
+                .ToDictionary(g => g.Key, g => g.Sum(l => Math.Max(0, l.Quantity - l.ReceivedQuantity)));
+        }
+
+        // Rank after aggregation, before limiting the model context.
+        var totals = items.GroupBy(row => new { row.TenantId, row.MaterialId })
+            .Select(group => new
+            {
+                Material = materialsById.GetValueOrDefault(group.Key.MaterialId),
+                Quantity = group.Sum(row => row.Quantity)
+            })
+            .Where(row => row.Material is not null && (code is null || row.Material.Code == code))
+            .OrderByDescending(row => row.Material!.SafetyStock > 0 ? row.Material.SafetyStock - row.Quantity - inbound.GetValueOrDefault(row.Material.Id) : decimal.MinValue)
+            .ThenBy(row => row.Material!.Code, StringComparer.Ordinal)
+            .ToList();
+        return Json("OK", true, writer =>
+        {
+            if (delivery is not null) writer.WriteString("delivery", delivery);
+            writer.WriteNumber("count", items.Count);
+            writer.WriteNumber("lowCount", totals.Count(row => row.Material!.SafetyStock > 0 && row.Quantity < row.Material.SafetyStock));
+            writer.WriteStartArray("items");
+            foreach (var row in totals.Take(20))
+            {
+                var material = row.Material!;
+                writer.WriteStartObject();
+                writer.WriteString("materialId", material.Id);
+                writer.WriteString("materialCode", material.Code);
+                writer.WriteString("materialName", material.Name);
+                writer.WriteNumber("safetyStock", material.SafetyStock);
+                writer.WriteNumber("quantity", row.Quantity);
+                writer.WriteNumber("incoming", inbound.GetValueOrDefault(material.Id));
+                writer.WriteEndObject();
+            }
             writer.WriteEndArray();
         });
     }

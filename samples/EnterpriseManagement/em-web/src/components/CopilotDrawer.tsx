@@ -59,11 +59,25 @@ export default function CopilotDrawer({ open, onClose }: CopilotDrawerProps) {
   const [loading, setLoading] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  const contextual = useRef(false);
+  useEffect(() => {
+    const prefill = (event: Event) => {
+      const prompt = (event as CustomEvent<string>).detail;
+      if (!prompt) return;
+      contextual.current = true;
+      setSessionId(undefined);
+      setDetail(null);
+      setDraft(prompt);
+    };
+    window.addEventListener('erp:open-copilot', prefill);
+    return () => window.removeEventListener('erp:open-copilot', prefill);
+  }, []);
+
   const refreshSessions = useCallback(async () => {
     try {
       const list = await getAgentChatSessions();
       setSessions(list);
-      setSessionId((current) => current ?? list[0]?.id);
+      if (!contextual.current) setSessionId((current) => current ?? list[0]?.id);
     } catch (error) {
       antdMessage.error(extractError(error));
     }
@@ -194,7 +208,7 @@ export default function CopilotDrawer({ open, onClose }: CopilotDrawerProps) {
     <Drawer
       title={
         <Space>
-          <span>ERP Copilot</span>
+          <span>业务助手</span>
           {status ? <Tag color={status.color}>{status.label}</Tag> : null}
         </Space>
       }
@@ -236,12 +250,12 @@ export default function CopilotDrawer({ open, onClose }: CopilotDrawerProps) {
             <Space direction="vertical" size={4}>
               <span>{approval.summary}</span>
               <span>
-                Agent 已暂停，审批中心会把任务派发给 oa-approver；批准后自动继续，Agent 不允许自批。
+                申请已送交审批人，批准后助手将继续处理。
               </span>
               <Button
                 size="small"
                 type="primary"
-                onClick={() => { onClose(); navigate('/approvals'); }}
+                onClick={() => { onClose(); navigate('/approvals?kind=agent'); }}
               >
                 去审批中心
               </Button>
@@ -277,8 +291,7 @@ export default function CopilotDrawer({ open, onClose }: CopilotDrawerProps) {
               type="secondary"
               style={{ marginTop: 16, fontSize: 12, textAlign: 'center', marginBottom: 0 }}
             >
-              “起草请购 / 补货”属于高风险写入：会先在审批中心生成审批任务，
-              批准后才继续执行；查库存、看线索等只读操作直接返回。
+              请购和公告草稿需要审批。补货按安全库存计算，发送前请核对待收货和已有请购。
             </Typography.Paragraph>
           </div>
         ) : (
@@ -288,10 +301,10 @@ export default function CopilotDrawer({ open, onClose }: CopilotDrawerProps) {
       </div>
 
       {detail?.run ? (
-        <Typography.Text type="secondary" style={{ marginTop: 8 }}>
+        <details><summary>执行记录</summary>
           运行 {detail.run.runId.slice(0, 8)} · {detail.run.status} · 剩余预算 模型
           {detail.run.remainingModelTokens} / 工具 {detail.run.remainingToolCalls}
-        </Typography.Text>
+        </details>
       ) : null}
 
       <Space.Compact style={{ width: '100%', marginTop: 8 }}>
@@ -319,7 +332,7 @@ function MessageBubble({ message }: { message: AgentChatMessage }) {
   if (message.role === 'tool') {
     return (
       <div style={{ margin: '6px 0' }}>
-        <Tag color="geekblue">工具 · {message.toolName}</Tag>
+        <details><summary>查看数据来源</summary>{message.toolName}
         <pre
           style={{
             margin: '4px 0 0',
@@ -333,7 +346,7 @@ function MessageBubble({ message }: { message: AgentChatMessage }) {
           }}
         >
           {prettyJson(message.content)}
-        </pre>
+        </pre></details>
       </div>
     );
   }

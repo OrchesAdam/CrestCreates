@@ -9,6 +9,8 @@ public class ApprovalTaskDto
     public string TaskType { get; set; } = "requisition";
 
     public Guid RequisitionId { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public List<ApprovalLineDto> Lines { get; set; } = [];
     public string RequisitionNumber { get; set; } = string.Empty;
 
     /// <summary>OA/Agent 单据摘要；请购任务为空。</summary>
@@ -35,6 +37,14 @@ public class ApprovalTaskDto
     public string RequesterName { get; set; } = string.Empty;
 
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+public class ApprovalLineDto
+{
+    public Guid MaterialId { get; set; }
+    public string MaterialName { get; set; } = string.Empty;
+    public decimal Quantity { get; set; }
+    public decimal UnitPrice { get; set; }
 }
 
 public class ApprovalDecisionInput

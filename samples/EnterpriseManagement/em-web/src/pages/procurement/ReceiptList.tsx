@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { api, unwrap } from '../../api/client';
 import { ProFormDigit, ProFormList, ProFormSelect, ProFormText } from '@ant-design/pro-components';
@@ -88,9 +89,10 @@ export default function ReceiptList() {
   const { hasPermission } = useAuth();
   const canPost = hasPermission('GoodsReceipt.Post');
 
+  const source = useLocation().state?.sourceNumber;
   const fields: FieldDef[] = [
     { name: 'number', label: '单号', hideInForm: true, width: 160 },
-    { name: 'purchaseOrderId', label: '采购订单ID', required: true, hideInTable: true },
+    { name: 'purchaseOrderId', label: '采购订单ID', hidden: !!source, required: true, hideInTable: true },
     { name: 'supplierId', label: '供应商', type: 'select', required: true, options: options.suppliers },
     { name: 'warehouseId', label: '仓库', type: 'select', required: true, options: options.warehouses },
     { name: 'status', label: '状态', type: 'select', options: statusOptions, hideInForm: true, width: 90 },
@@ -108,17 +110,19 @@ export default function ReceiptList() {
       createPermission="GoodsReceipt.Create"
       updatePermission="GoodsReceipt.Update"
       deletePermission="GoodsReceipt.Delete"
-      formExtra={
+      formExtra={<>
+        {source && <p>来源采购订单 · <b>{source}</b></p>}
         <ProFormList
           name="lines"
           label="收货行"
-          creatorButtonProps={{ creatorButtonText: '添加行' }}
+          creatorButtonProps={source ? false : { creatorButtonText: '添加行' }}
           min={1}
           copyIconProps={false}
         >
           <Space align="baseline" style={{ display: 'flex', flexWrap: 'wrap' }}>
             <ProFormText
               name="purchaseOrderLineId"
+              hidden={!!source}
               label="采购订单行ID"
               rules={[{ required: true }]}
               width="md"
@@ -148,7 +152,7 @@ export default function ReceiptList() {
             <ProFormDigit name="unitPrice" label="单价" fieldProps={{ precision: 2, min: 0 }} width="sm" />
           </Space>
         </ProFormList>
-      }
+      </>}
       transformSubmit={(values) => ({
         purchaseOrderId: values.purchaseOrderId,
         supplierId: values.supplierId,

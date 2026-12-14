@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import React from 'react';
 import { ProFormDigit, ProFormList, ProFormSelect } from '@ant-design/pro-components';
 import { Space } from 'antd';
@@ -20,17 +21,19 @@ export default function RequisitionList() {
 
   const fields: FieldDef[] = [
     { name: 'number', label: '单号', hideInForm: true, width: 160 },
-    { name: 'requesterId', label: '请购人', hideInTable: true },
+    { name: 'requesterId', label: '请购人', hideInTable: true, hidden: true },
     { name: 'supplierId', label: '供应商', type: 'select', options: options.suppliers },
     { name: 'totalAmount', label: '总金额', type: 'number', precision: 2, hideInForm: true, width: 110 },
     { name: 'status', label: '状态', type: 'select', options: statusOptions, hideInForm: true, width: 100 },
     { name: 'notes', label: '备注', type: 'textarea', hideInTable: true },
   ];
 
+  const needsQuote = (row: Record<string, unknown>) => /^PR-(AI|SCAN)-/.test(String(row.number)) && (!row.supplierId || lineArray(row).some(l => !Number(l.unitPrice)));
   return (
     <CrudPage
       title="请购单"
-      tip="流程：新建草稿 → 提交审批 → 审批中心批准 → 转采购订单。Copilot 起草的 PR-AI-* 会出现在这里，等待人工提交。"
+      canModifyRow={record => record.status === 'Draft'}
+      tip="草稿提交后由采购经理审批，批准后可转采购订单。"
       apiPrefix="/api/purchase-requisitions"
       fields={fields}
       createPermission="PurchaseRequisition.Create"
@@ -66,13 +69,14 @@ export default function RequisitionList() {
         </ProFormList>
       }
       transformSubmit={(values) => ({
-        requesterId: values.requesterId,
+        requesterId: values.requesterId || '',
         supplierId: values.supplierId,
         notes: values.notes,
         lines: withPositions(values),
       })}
       expandedRowRender={(record) => (
         <ul style={{ margin: 0, paddingLeft: 20 }}>
+          {!!record.notes && <li>{String(record.notes)}</li>}
           {lineArray(record).map((line, index) => (
             <li key={String(line.id ?? index)}>
               {labelOf(options.materials, line.materialId)} × {String(line.quantity)} @ {String(line.unitPrice ?? '-')}
@@ -82,7 +86,8 @@ export default function RequisitionList() {
       )}
       rowActions={(record, reload) => (
         <>
-          {record.status === 'Draft' && hasPermission('PurchaseRequisition.Submit') && (
+          {record.status === 'Draft' && needsQuote(record) && <span>请补录供应商和报价</span>}
+          {record.status === 'Draft' && !needsQuote(record) && hasPermission('PurchaseRequisition.Submit') && (
             <a
               onClick={() =>
                 postDocAction(`/api/purchase-requisitions/${record.id}/submit`, '已提交审批', reload)
@@ -91,6 +96,7 @@ export default function RequisitionList() {
               提交
             </a>
           )}
+          {record.status === 'Converted' && hasPermission('PurchaseOrder.Search') && <Link to={'/procurement/orders?source=' + record.id}>查看采购订单</Link>}
           {record.status === 'Approved' && hasPermission('PurchaseRequisition.Convert') && (
             <a
               onClick={() =>

@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import { ModalForm, ProFormDigit } from '@ant-design/pro-components';
 import { Button, Space } from 'antd';
 import { useAuth } from '../../auth/AuthContext';
@@ -33,6 +34,7 @@ function getReports(record: Record<string, unknown>): WorkReport[] {
 
 export default function WorkOrderList() {
   const options = useMasterOptions();
+  const source = useLocation().state?.prefill?.sourceSalesOrderId;
   const { hasPermission } = useAuth();
   const submitReport = useOperationDocAction();
   const fields: FieldDef[] = [
@@ -40,7 +42,7 @@ export default function WorkOrderList() {
     { name: 'materialId', label: '生产物料', type: 'select', options: options.materials, required: true },
     { name: 'quantity', label: '计划数量', type: 'number', required: true, precision: 4, min: 0.0001 },
     { name: 'status', label: '状态', hideInForm: true, type: 'select', options: statusOptions },
-    { name: 'sourceSalesOrderId', label: '来源销售订单 ID', hideInTable: true },
+    { name: 'sourceSalesOrderId', label: '来源销售订单 ID', hideInTable: true, hidden: !!source },
     { name: 'notes', label: '备注', type: 'textarea', hideInTable: true },
   ];
 

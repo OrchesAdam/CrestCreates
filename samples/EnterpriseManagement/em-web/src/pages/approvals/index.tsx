@@ -1,3 +1,5 @@
+import { useSearchParams } from 'react-router-dom';
+import { money, named, useResources, type Line } from '../../operations/data';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ModalForm, PageContainer, ProFormTextArea, ProTable,
@@ -12,6 +14,8 @@ interface ApprovalTask {
   humanTaskId: string;
   taskType?: 'requisition' | 'leave' | 'expense' | 'agent';
   requisitionNumber?: string;
+  reason?: string;
+  lines?: (Line & { materialName?: string })[];
   salesOrderNumber?: string;
   documentTitle?: string;
   toolName?: string;
@@ -27,6 +31,9 @@ interface ApprovalTask {
 
 type TaskKind = 'requisition' | 'oa' | 'agent' | 'sales';
 
+const materialKeys = ['materials'] as const;
+const emptyKeys = [] as const;
+const assistantTitle = (task: ApprovalTask) => task.toolName === 'erp.requisition.draft' ? '助手申请创建请购草稿' : task.documentTitle;
 const isOaTask = (task: ApprovalTask) => task.taskType === 'leave' || task.taskType === 'expense';
 const isAgentTask = (task: ApprovalTask) => task.taskType === 'agent';
 
@@ -43,7 +50,7 @@ const taskTypeTag = (task: ApprovalTask) => {
   switch (task.taskType) {
     case 'leave': return <Tag color="blue">请假</Tag>;
     case 'expense': return <Tag color="purple">报销</Tag>;
-    case 'agent': return <Tag color="gold">Agent 工具</Tag>;
+    case 'agent': return <Tag color="gold">助手申请</Tag>;
     case 'requisition': return <Tag color="geekblue">请购</Tag>;
     default: return <Tag>销售</Tag>;
   }
@@ -85,15 +92,17 @@ function argumentSummary(raw?: string): string {
 
 function ApprovalTasks({ type, onChanged }: { type: TaskKind; onChanged: () => void }) {
   const actionRef = useRef<ActionType>();
-  const { hasPermission } = useAuth();
-  const reload = () => { actionRef.current?.reload(); onChanged(); };
+  const { hasPermission, userId } = useAuth();
+  const [params] = useSearchParams();
+  const { data } = useResources(type === 'requisition' ? materialKeys : emptyKeys);
+  const reload = () => { window.dispatchEvent(new Event('erp:approval-changed')); actionRef.current?.reload(); onChanged(); };
 
   const permission = type === 'sales' ? 'SalesApproval' : 'HumanTask';
   const canDecide = hasPermission(`${permission}.Complete`);
   const prefix = type === 'sales' ? '/api/sales-approval' : '/api/approval-center';
 
   const taskTitle = (task: ApprovalTask) =>
-    task.requisitionNumber ?? task.salesOrderNumber ?? task.documentTitle ?? task.toolName ?? '-';
+    task.requisitionNumber || task.salesOrderNumber || task.documentTitle || task.toolName || '-';
 
   const decisionForm = (task: ApprovalTask, action: 'approve' | 'reject') => {
     const label = action === 'approve' ? '批准' : '驳回';
@@ -109,11 +118,14 @@ function ApprovalTasks({ type, onChanged }: { type: TaskKind; onChanged: () => v
         modalProps={{ destroyOnClose: true }}
         onFinish={(values) => postDocAction(
           `${prefix}/tasks/${encodeURIComponent(task.humanTaskId)}/${action}`,
-          action === 'approve' ? '已批准，单据与 Agent 将由 Outbox 异步继续' : '已驳回',
+          action === 'approve' ? '已批准，单据状态更新中' : '已驳回',
           reload,
           { comment: values.comment.trim() },
         )}
       >
+        <p>{task.requesterName} · {taskTitle(task)} {task.amount ? task.taskType === 'leave' ? task.amount + ' 天' : money(task.amount) : ''}</p>
+        {task.reason && <p>{task.reason}</p>}
+        {task.lines?.map((l,i) => <p key={i}>{l.materialName || named(data.materials,l.materialId)} × {l.quantity} · {money(l.unitPrice)} / 单位</p>)}
         <ProFormTextArea
           name="comment"
           label="审批意见"
@@ -131,16 +143,15 @@ function ApprovalTasks({ type, onChanged }: { type: TaskKind; onChanged: () => v
       render: (_, task) =>
         isAgentTask(task) ? (
           <Space direction="vertical" size={2}>
-            <span>{task.documentTitle}</span>
+            <span>{assistantTitle(task)}</span>
             <span>
-              <Tag style={{ fontFamily: 'monospace' }}>{task.toolName}</Tag>
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 {argumentSummary(task.toolArguments)}
               </Typography.Text>
             </span>
           </Space>
         ) : (
-          taskTitle(task)
+          <div>{taskTitle(task)}{task.reason && <div><Typography.Text type="secondary">{task.reason}</Typography.Text></div>}</div>
         ),
     },
   ];
@@ -172,13 +183,12 @@ function ApprovalTasks({ type, onChanged }: { type: TaskKind; onChanged: () => v
   if (canDecide) {
     baseColumns.push({
       title: '操作', valueType: 'option', width: type === 'agent' ? 320 : 170,
-      render: (_, task) => (
+      render: (_, task) => task.requesterId === userId ? <Tag>本人申请</Tag> : (
         <Space>
           {isAgentTask(task) && (
             <AgentApprovalDetail task={task} prefix={prefix} reload={reload} />
           )}
-          {decisionForm(task, 'approve')}
-          {decisionForm(task, 'reject')}
+          {!isAgentTask(task) && <>{decisionForm(task, 'approve')}{decisionForm(task, 'reject')}</>}
         </Space>
       ),
     });
@@ -188,6 +198,7 @@ function ApprovalTasks({ type, onChanged }: { type: TaskKind; onChanged: () => v
     <ProTable<ApprovalTask>
       actionRef={actionRef}
       rowKey="humanTaskId"
+      rowClassName={row => row.humanTaskId === params.get('task') ? 'selected-task' : ''}
       columns={baseColumns}
       search={false}
       pagination={{ pageSize: 10, showSizeChanger: true }}
@@ -196,6 +207,8 @@ function ApprovalTasks({ type, onChanged }: { type: TaskKind; onChanged: () => v
           const resp = await api.get(`${prefix}/tasks`);
           const all = unwrap<ApprovalTask[]>(resp.data) ?? [];
           const data = splitTasks(Array.isArray(all) ? all : [], type);
+          const focus = params.get('task');
+          data.sort((a,b) => Number(b.humanTaskId === focus) - Number(a.humanTaskId === focus));
           return { data, success: true, total: data.length };
         } catch (e) {
           message.error(extractError(e));
@@ -221,7 +234,7 @@ function AgentApprovalDetail({ task, prefix, reload }: { task: ApprovalTask; pre
     setSubmitting(action);
     const ok = await postDocAction(
       `${prefix}/tasks/${encodeURIComponent(task.humanTaskId)}/${action}`,
-      action === 'approve' ? '已批准：Agent 将恢复运行并执行该工具' : '已驳回：该工具会被跳过',
+      action === 'approve' ? '已批准，助手将继续处理' : '已驳回',
       reload,
       { comment: comment.trim() },
     );
@@ -236,7 +249,7 @@ function AgentApprovalDetail({ task, prefix, reload }: { task: ApprovalTask; pre
     <>
       <Button size="small" onClick={() => setOpen(true)}>审阅内容</Button>
       <Modal
-        title="Agent 工具审批内容"
+        title="助手申请详情"
         open={open}
         onCancel={() => setOpen(false)}
         width={680}
@@ -250,7 +263,9 @@ function AgentApprovalDetail({ task, prefix, reload }: { task: ApprovalTask; pre
         ]}
       >
         <Space direction="vertical" style={{ width: '100%' }} size={12}>
-          <Typography.Title level={5} style={{ margin: 0 }}>{task.documentTitle}</Typography.Title>
+          <Typography.Title level={5} style={{ margin: 0 }}>{assistantTitle(task)}</Typography.Title>
+          <p>申请人 · {task.requesterName || task.requesterId}</p>
+          <details><summary>查看执行记录</summary>
           <Descriptions size="small" column={2} bordered>
             <Descriptions.Item label="工具">
               <Tag style={{ fontFamily: 'monospace' }}>{task.toolName}</Tag>
@@ -272,9 +287,9 @@ function AgentApprovalDetail({ task, prefix, reload }: { task: ApprovalTask; pre
                 {(task.agentRunId ?? '').slice(0, 8)}
               </Typography.Text>
             </Descriptions.Item>
-          </Descriptions>
+          </Descriptions></details>
           <div>
-            <Typography.Text strong>将要执行的参数</Typography.Text>
+            <Typography.Text strong>申请内容</Typography.Text>
             {args.length === 0 ? (
               <div><Typography.Text type="secondary">无参数</Typography.Text></div>
             ) : (
@@ -291,7 +306,7 @@ function AgentApprovalDetail({ task, prefix, reload }: { task: ApprovalTask; pre
             type="info"
             showIcon
             message="批准后会发生什么"
-            description={`Agent 将恢复运行并执行 ${task.toolName}，结果写回会话（例如生成业务草稿）；驳回则跳过该工具，本次运行以驳回结束。决策经 Outbox 异步生效，Agent 不允许自批。`}
+            description="助手将创建草稿并把结果发回会话。草稿仍需人工确认，驳回后不会执行。"
           />
           <div>
             <Typography.Text strong>审批意见（必填）</Typography.Text>
@@ -312,6 +327,7 @@ function AgentApprovalDetail({ task, prefix, reload }: { task: ApprovalTask; pre
 }
 
 export default function ApprovalCenter() {
+  const [params, setParams] = useSearchParams();
   const { hasPermission } = useAuth();
   const canSeeAll = hasPermission('HumanTask.Search');
   const canSeeSales = hasPermission('SalesApproval.Search');
@@ -359,7 +375,7 @@ export default function ApprovalCenter() {
       children: <ApprovalTasks type="oa" onChanged={loadCounts} />,
     },
     canSeeAll && {
-      key: 'agent', label: label('Agent 审批', counts.agent),
+      key: 'agent', label: label('助手审批', counts.agent),
       children: <ApprovalTasks type="agent" onChanged={loadCounts} />,
     },
   ].filter((item): item is { key: string; label: string; children: JSX.Element } => Boolean(item));
@@ -367,19 +383,11 @@ export default function ApprovalCenter() {
   return (
     <PageContainer
       title="审批中心"
-      subTitle="批准 / 驳回后经 Outbox 异步回写单据；Agent 工具审批批准后会自动恢复被暂停的运行。"
-      content={
-        <Alert
-          type="info"
-          showIcon
-          message="为什么这里可能看不到任务？"
-          description="任务按审批角色派发：请购给 procurement-manager，请购之外的 OA/Agent 审批给 oa-approver，销售审批给 sales-manager。用对应角色账号登录（如 oa-approver）即可看到待办；管理员不会自动代收。"
-        />
-      }
     >
       {items.length === 0
         ? <Alert type="warning" showIcon message="当前账号没有审批权限" />
-        : <Tabs items={items} defaultActiveKey={items[0].key} />}
+        : <Tabs items={items} activeKey={items.find(i => i.key === params.get('kind'))?.key ?? items[0].key}
+          onChange={kind => setParams({kind})} />}
     </PageContainer>
   );
 }
