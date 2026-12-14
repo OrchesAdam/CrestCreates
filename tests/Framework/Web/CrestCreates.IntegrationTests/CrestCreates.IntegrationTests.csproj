@@ -12,9 +12,9 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../../src/Framework/Web/CrestCreates.HealthCheck.Mvc/CrestCreates.HealthCheck.Mvc.csproj" />
-    <ProjectReference Include="../../../../samples/ErpManagement/ErpManagement.Application/ErpManagement.Application.csproj" />
-    <ProjectReference Include="../../../../samples/ErpManagement/ErpManagement.EntityFrameworkCore/ErpManagement.EntityFrameworkCore.csproj" />
-    <ProjectReference Include="../../../../samples/ErpManagement/ErpManagement.Web/ErpManagement.Web.csproj" />
+    <ProjectReference Include="../../../../samples/EnterpriseManagement/EnterpriseManagement.Application/EnterpriseManagement.Application.csproj" />
+    <ProjectReference Include="../../../../samples/EnterpriseManagement/EnterpriseManagement.EntityFrameworkCore/EnterpriseManagement.EntityFrameworkCore.csproj" />
+    <ProjectReference Include="../../../../samples/EnterpriseManagement/EnterpriseManagement.Web/EnterpriseManagement.Web.csproj" />
     <ProjectReference Include="../../../../src/Framework/Infrastructure/CrestCreates.Security/CrestCreates.Security.csproj" />
     <ProjectReference Include="../../../../src/Persistence/CrestCreates.Data.SqlSugar/CrestCreates.Data.SqlSugar.csproj" />
     <ProjectReference Include="../../../../src/Persistence/CrestCreates.Data.PalORM/CrestCreates.Data.PalORM.csproj" />

@@ -68,7 +68,7 @@ jobs:
         with:
           global-json-file: global.json
 
-      # LibraryManagement.Web archived (ERP sample is the primary sample; ErpManagement.Web
+      # LibraryManagement.Web archived (ERP sample is the primary sample; EnterpriseManagement.Web
       # has approval runtime/Quartz/integration adapters and has NOT been trim-verified per
       # the plan's "不新增 NativeAOT/trim 声明" boundary — do not add trim publish here).
 

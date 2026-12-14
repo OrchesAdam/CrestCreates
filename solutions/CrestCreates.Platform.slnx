@@ -10,12 +10,12 @@
   </Folder>
   <Folder Name="/samples/">
     <Project Path="../samples/CrestCreates.Samples.DescriptorControlPlane/CrestCreates.Samples.DescriptorControlPlane.csproj" />
-    <Project Path="../samples/ErpManagement/ErpManagement.Application.Contracts/ErpManagement.Application.Contracts.csproj" />
-    <Project Path="../samples/ErpManagement/ErpManagement.Application/ErpManagement.Application.csproj" />
-    <Project Path="../samples/ErpManagement/ErpManagement.Domain.Shared/ErpManagement.Domain.Shared.csproj" />
-    <Project Path="../samples/ErpManagement/ErpManagement.Domain/ErpManagement.Domain.csproj" />
-    <Project Path="../samples/ErpManagement/ErpManagement.EntityFrameworkCore/ErpManagement.EntityFrameworkCore.csproj" />
-    <Project Path="../samples/ErpManagement/ErpManagement.Web/ErpManagement.Web.csproj" />
+    <Project Path="../samples/EnterpriseManagement/EnterpriseManagement.Application.Contracts/EnterpriseManagement.Application.Contracts.csproj" />
+    <Project Path="../samples/EnterpriseManagement/EnterpriseManagement.Application/EnterpriseManagement.Application.csproj" />
+    <Project Path="../samples/EnterpriseManagement/EnterpriseManagement.Domain.Shared/EnterpriseManagement.Domain.Shared.csproj" />
+    <Project Path="../samples/EnterpriseManagement/EnterpriseManagement.Domain/EnterpriseManagement.Domain.csproj" />
+    <Project Path="../samples/EnterpriseManagement/EnterpriseManagement.EntityFrameworkCore/EnterpriseManagement.EntityFrameworkCore.csproj" />
+    <Project Path="../samples/EnterpriseManagement/EnterpriseManagement.Web/EnterpriseManagement.Web.csproj" />
     <Project Path="../samples/SaaSHelpdesk/SaaSHelpdesk.Application.Contracts/SaaSHelpdesk.Application.Contracts.csproj" />
     <Project Path="../samples/SaaSHelpdesk/SaaSHelpdesk.Application/SaaSHelpdesk.Application.csproj" />
     <Project Path="../samples/SaaSHelpdesk/SaaSHelpdesk.Domain.Shared/SaaSHelpdesk.Domain.Shared.csproj" />
@@ -176,6 +176,9 @@
     <Project Path="../tests/Persistence/CrestCreates.Database.Migrations.Tests/CrestCreates.Database.Migrations.Tests.csproj" />
     <Project Path="../tests/Persistence/CrestCreates.MongoDB.Tests/CrestCreates.MongoDB.Tests.csproj" />
     <Project Path="../tests/Persistence/CrestCreates.OrmProviders.Tests/CrestCreates.OrmProviders.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Platform/">
+    <Project Path="../tests/Platform/CrestCreates.Platform.Agent.Tests/CrestCreates.Platform.Agent.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Runtime/">
     <Project Path="../tests/Runtime/Audit/CrestCreates.AuditLogging.Tests/CrestCreates.AuditLogging.Tests.csproj" />

@@ -28,11 +28,11 @@ namespace CrestCreates.IntegrationTests;
 /// instances while sharing only the committed database authority.
 /// </summary>
 public sealed class PermissionCacheConsistencyIntegrationTests
-    : IClassFixture<ErpManagementWebApplicationFactory>
+    : IClassFixture<EnterpriseManagementWebApplicationFactory>
 {
-    private readonly ErpManagementWebApplicationFactory _factory;
+    private readonly EnterpriseManagementWebApplicationFactory _factory;
 
-    public PermissionCacheConsistencyIntegrationTests(ErpManagementWebApplicationFactory factory)
+    public PermissionCacheConsistencyIntegrationTests(EnterpriseManagementWebApplicationFactory factory)
     {
         _factory = factory;
         _ = _factory.CreateClient();

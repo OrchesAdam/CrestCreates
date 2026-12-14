@@ -14,7 +14,7 @@ using Xunit;
 
 namespace CrestCreates.IntegrationTests;
 
-public class SettingManagementIntegrationTests : IClassFixture<ErpManagementWebApplicationFactory>
+public class SettingManagementIntegrationTests : IClassFixture<EnterpriseManagementWebApplicationFactory>
 {
     private const string HostTenantId = "host";
     private const string AdminUserName = "admin";
@@ -25,9 +25,9 @@ public class SettingManagementIntegrationTests : IClassFixture<ErpManagementWebA
         PropertyNameCaseInsensitive = true
     };
 
-    private readonly ErpManagementWebApplicationFactory _factory;
+    private readonly EnterpriseManagementWebApplicationFactory _factory;
 
-    public SettingManagementIntegrationTests(ErpManagementWebApplicationFactory factory)
+    public SettingManagementIntegrationTests(EnterpriseManagementWebApplicationFactory factory)
     {
         _factory = factory;
         // Trigger host initialization and seed data before any tests run

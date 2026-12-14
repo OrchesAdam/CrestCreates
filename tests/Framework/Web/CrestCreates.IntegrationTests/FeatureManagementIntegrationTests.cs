@@ -18,7 +18,7 @@ using Xunit;
 
 namespace CrestCreates.IntegrationTests;
 
-public class FeatureManagementIntegrationTests : IClassFixture<ErpManagementWebApplicationFactory>
+public class FeatureManagementIntegrationTests : IClassFixture<EnterpriseManagementWebApplicationFactory>
 {
     private const string HostTenantId = "host";
     private const string AdminUserName = "admin";
@@ -31,9 +31,9 @@ public class FeatureManagementIntegrationTests : IClassFixture<ErpManagementWebA
         Converters = { new JsonStringEnumConverter() }
     };
 
-    private readonly ErpManagementWebApplicationFactory _factory;
+    private readonly EnterpriseManagementWebApplicationFactory _factory;
 
-    public FeatureManagementIntegrationTests(ErpManagementWebApplicationFactory factory)
+    public FeatureManagementIntegrationTests(EnterpriseManagementWebApplicationFactory factory)
     {
         _factory = factory;
         _ = _factory.CreateClient();

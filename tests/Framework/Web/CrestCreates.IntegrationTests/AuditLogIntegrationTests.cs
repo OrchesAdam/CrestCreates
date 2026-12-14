@@ -19,16 +19,16 @@ using CrestCreates.MultiTenancy.Abstract;
 using CrestCreates.Runtime.Persistence.Abstractions.Transactions;
 using CrestCreates.Runtime.Persistence.PostgreSql;
 using CrestCreates.TestServices;
-using ErpManagement.Application.Contracts.Interfaces;
+using EnterpriseManagement.Application.Contracts.Interfaces;
 using CrestCreates.Data.Abstractions;
 using CrestCreates.Domain.Exceptions;
 using CrestCreates.Domain.Features;
 using Microsoft.Extensions.Configuration;
-using ErpManagement.Application.Contracts.DTOs;
-using ErpManagement.Domain.Entities;
-using ErpManagement.Domain.Inventory;
-using ErpManagement.Domain.Shared.Enums;
-using ErpManagement.EntityFrameworkCore;
+using EnterpriseManagement.Application.Contracts.DTOs;
+using EnterpriseManagement.Domain.Entities;
+using EnterpriseManagement.Domain.Inventory;
+using EnterpriseManagement.Domain.Shared.Enums;
+using EnterpriseManagement.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using CrestCreates.Application.Contracts.DTOs.AuditLog;
@@ -42,7 +42,7 @@ using Xunit;
 
 namespace CrestCreates.IntegrationTests;
 
-public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicationFactory>
+public class AuditLogIntegrationTests : IClassFixture<EnterpriseManagementWebApplicationFactory>
 {
     private const string HostTenantId = "host";
     private const string AdminUserName = "admin";
@@ -54,9 +54,9 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         Converters = { new JsonStringEnumConverter() }
     };
 
-    private readonly ErpManagementWebApplicationFactory _factory;
+    private readonly EnterpriseManagementWebApplicationFactory _factory;
 
-    public AuditLogIntegrationTests(ErpManagementWebApplicationFactory factory)
+    public AuditLogIntegrationTests(EnterpriseManagementWebApplicationFactory factory)
     {
         _factory = factory;
         // Trigger host initialization before any tests run
@@ -71,8 +71,8 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         var tenantId = Guid.NewGuid().ToString();
         try
         {
-            await using var tenantDb = new ErpManagementDbContext(
-                new DbContextOptionsBuilder<ErpManagementDbContext>().UseNpgsql(tenantConnection).Options);
+            await using var tenantDb = new EnterpriseManagementDbContext(
+                new DbContextOptionsBuilder<EnterpriseManagementDbContext>().UseNpgsql(tenantConnection).Options);
             await tenantDb.Database.EnsureCreatedAsync();
 
             var directory = new Mock<ITenantProvider>();
@@ -83,7 +83,7 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
                 new Dictionary<string, string?> { ["ConnectionStrings:Default"] = _factory.ConnectionString }).Build());
             services.AddSingleton<ICurrentTenant, CurrentTenant>();
             services.AddSingleton(directory.Object);
-            new ErpManagement.EntityFrameworkCore.Modules.EntityFrameworkCoreModule().OnConfigureServices(services);
+            new EnterpriseManagement.EntityFrameworkCore.Modules.EntityFrameworkCoreModule().OnConfigureServices(services);
             await using var scopeProvider = services.BuildServiceProvider();
             var tenant = scopeProvider.GetRequiredService<ICurrentTenant>();
             var canonical = _factory.Services.GetRequiredService<PostgreSqlAuditSink>();
@@ -110,7 +110,7 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
             var httpId = Guid.Parse(envelope.AuditId);
             (await tenantDb.AuditLogs.SingleAsync(row => row.Id == httpId)).TenantId.Should().Be(tenantId);
             await using var hostScope = _factory.Services.CreateAsyncScope();
-            var hostDb = hostScope.ServiceProvider.GetRequiredService<ErpManagementDbContext>();
+            var hostDb = hostScope.ServiceProvider.GetRequiredService<EnterpriseManagementDbContext>();
             (await hostDb.AuditLogs.AnyAsync(row => row.Id == httpId)).Should().BeFalse();
 
             var method = await preparer.PrepareAsync(envelope with
@@ -255,7 +255,7 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         await _factory.EnsureSeedCompleteAsync();
 
         // Given - tenant-a context
-        var (client, _) = await CreateAuthenticatedClientAsync(AdminUserName, AdminPassword, ErpManagementWebApplicationFactory.AuditTenantName);
+        var (client, _) = await CreateAuthenticatedClientAsync(AdminUserName, AdminPassword, EnterpriseManagementWebApplicationFactory.AuditTenantName);
 
         // When - query all logs without tenantId filter
         var response = await client.GetAsync("/api/audit-logs?pageIndex=0&pageSize=100");
@@ -278,7 +278,7 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         await _factory.EnsureSeedCompleteAsync();
 
         // Given - tenant-a context trying to query seeded host logs
-        var (client, _) = await CreateAuthenticatedClientAsync(AdminUserName, AdminPassword, ErpManagementWebApplicationFactory.AuditTenantName);
+        var (client, _) = await CreateAuthenticatedClientAsync(AdminUserName, AdminPassword, EnterpriseManagementWebApplicationFactory.AuditTenantName);
 
         // When - try to query host tenant logs by passing tenantId parameter
         var response = await client.GetAsync($"/api/audit-logs?tenantId={_factory.HostTenantId}&pageIndex=0&pageSize=100");
@@ -344,7 +344,7 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         var tenantContext = scope.ServiceProvider.GetRequiredService<ICurrentTenant>();
         using var tenantScope = tenantContext.Change(await scope.ServiceProvider.GetRequiredService<ITenantProvider>()
             .GetTenantAsync(_factory.HostTenantId.ToString()));
-        var db = scope.ServiceProvider.GetRequiredService<ErpManagementDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseManagementDbContext>();
         var tenant = _factory.HostTenantId;
         // 专属物料/仓库/库位：共享种子库存会被其他测试的出入库消耗，
         // 导致本测试的领料在串行顺序变化时出现 Insufficient stock。
@@ -393,7 +393,7 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         await Assert.ThrowsAnyAsync<Exception>(() => finance.SettleAsync(ledger.Id,
             new SettlementInput { Amount = 40m, OperationId = settleId }));
         await using var check = _factory.Services.CreateAsyncScope();
-        var persisted = check.ServiceProvider.GetRequiredService<ErpManagementDbContext>();
+        var persisted = check.ServiceProvider.GetRequiredService<EnterpriseManagementDbContext>();
         (await persisted.WorkOrderReports.CountAsync(x => x.WorkOrderId == order.Id)).Should().Be(1);
         (await persisted.SettlementRecords.CountAsync(x => x.LedgerId == ledger.Id)).Should().Be(1);
         (await persisted.StockTransactions.CountAsync(x => x.SourceDocId == order.Id)).Should().Be(2);
@@ -404,7 +404,7 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         settlements.Count(x => x).Should().Be(1);
         await using (var verification = _factory.Services.CreateAsyncScope())
         {
-            var state = verification.ServiceProvider.GetRequiredService<ErpManagementDbContext>();
+            var state = verification.ServiceProvider.GetRequiredService<EnterpriseManagementDbContext>();
             (await state.ArApLedgers.SingleAsync(x => x.Id == ledger.Id)).SettledAmount.Should().Be(70m);
         }
         var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
@@ -430,10 +430,10 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         await AssertAsync(async () =>
         {
             await using var verification = _factory.Services.CreateAsyncScope();
-            var state = verification.ServiceProvider.GetRequiredService<ErpManagementDbContext>();
-            (await state.IntegrationEventInboxes.CountAsync(x => x.ContractId == ErpManagement.Application.Contracts.Events.ErpIntegrationWire.MesWorkOrderReleasedId)).Should().Be(1);
-            (await state.IntegrationEventInboxes.CountAsync(x => x.ContractId == ErpManagement.Application.Contracts.Events.ErpIntegrationWire.MesWorkOrderCompletedId)).Should().Be(1);
-            (await state.IntegrationEventInboxes.CountAsync(x => x.ContractId == ErpManagement.Application.Contracts.Events.ErpIntegrationWire.CrmCustomerChangedId)).Should().Be(1);
+            var state = verification.ServiceProvider.GetRequiredService<EnterpriseManagementDbContext>();
+            (await state.IntegrationEventInboxes.CountAsync(x => x.ContractId == EnterpriseManagement.Application.Contracts.Events.ErpIntegrationWire.MesWorkOrderReleasedId)).Should().Be(1);
+            (await state.IntegrationEventInboxes.CountAsync(x => x.ContractId == EnterpriseManagement.Application.Contracts.Events.ErpIntegrationWire.MesWorkOrderCompletedId)).Should().Be(1);
+            (await state.IntegrationEventInboxes.CountAsync(x => x.ContractId == EnterpriseManagement.Application.Contracts.Events.ErpIntegrationWire.CrmCustomerChangedId)).Should().Be(1);
         });
     }
 
@@ -471,7 +471,7 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         await _factory.EnsureSeedCompleteAsync();
         var tenantId = _factory.HostTenantId.ToString();
         await using var scope = _factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ErpManagementDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseManagementDbContext>();
         var tenant = Guid.Parse(tenantId);
         var material = await db.Materials.FirstAsync();
         var warehouse = await db.Warehouses.FirstAsync();
@@ -498,7 +498,7 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.PostAsync(receipt.Id));
 
         await using var check = _factory.Services.CreateAsyncScope();
-        var persisted = check.ServiceProvider.GetRequiredService<ErpManagementDbContext>();
+        var persisted = check.ServiceProvider.GetRequiredService<EnterpriseManagementDbContext>();
         var saved = await persisted.GoodsReceipts.Include(x => x.Lines).SingleAsync(x => x.Id == receipt.Id);
         saved.Status.Should().Be(GoodsReceiptStatus.Draft);
         saved.Lines.Single().Quantity.Should().Be(3m);
@@ -571,7 +571,7 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         replayed.PostedAt.Should().BeCloseTo(firstPosted.PostedAt.Value, TimeSpan.FromMicroseconds(1));
 
         await using var scope = _factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ErpManagementDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseManagementDbContext>();
         (await db.StockTransactions.CountAsync(x => x.SourceDocId == receiptId)).Should().Be(1);
         (await db.PurchaseOrders.Include(x => x.Lines).SingleAsync(x => x.Id == orderId))
             .Lines.Single().ReceivedQuantity.Should().Be(3m);
@@ -589,7 +589,7 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         var (ownerClient, _) = await CreateAuthenticatedClientAsync(
             AdminUserName, AdminPassword, _factory.HostTenantId.ToString());
         var (otherTenantClient, _) = await CreateAuthenticatedClientAsync(
-            AdminUserName, AdminPassword, ErpManagementWebApplicationFactory.AuditTenantName);
+            AdminUserName, AdminPassword, EnterpriseManagementWebApplicationFactory.AuditTenantName);
         using var owner = ownerClient;
         using var otherTenant = otherTenantClient;
         var route = $"/api/goods-receipts/{receiptId}";
@@ -716,7 +716,7 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         redelivered.Integrity.Should().Be(original.Integrity);
         redelivered.Fence.Should().Be(original.Fence + 1);
         await using var scope = _factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ErpManagementDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseManagementDbContext>();
         (await db.StockTransactions.CountAsync(x => x.SourceDocId == receiptId)).Should().Be(1);
         (await db.IntegrationEventInboxes.CountAsync(x => x.MessageId == messageId)).Should().Be(1);
     }
@@ -726,7 +726,7 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         await _factory.EnsureSeedCompleteAsync();
         var tenantId = _factory.HostTenantId;
         await using var scope = _factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ErpManagementDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseManagementDbContext>();
         var material = await db.Materials.FirstAsync(x => x.TenantId == tenantId);
         var warehouse = await db.Warehouses.FirstAsync(x => x.TenantId == tenantId);
         var location = await db.StorageLocations.FirstAsync(x => x.WarehouseId == warehouse.Id);
@@ -751,7 +751,7 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         var tenant = _factory.AuditTenantId;
         var movement = new StockMovementInput(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 10m, StockMovementType.Receipt);
         await PostStockAsync(tenant, Guid.NewGuid(), movement);
-        var (client, _) = await CreateAuthenticatedClientAsync(AdminUserName, AdminPassword, ErpManagementWebApplicationFactory.AuditTenantName);
+        var (client, _) = await CreateAuthenticatedClientAsync(AdminUserName, AdminPassword, EnterpriseManagementWebApplicationFactory.AuditTenantName);
         using var _ = client;
         using var createdResponse = await client.PostAsJsonAsync("/api/stock-counts", new CreateStockCountDto
         {
@@ -777,7 +777,7 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         await PostStockAsync(_factory.HostTenantId, Guid.NewGuid(), movement with { SignedQuantity = 90m });
         await PostStockAsync(tenant, Guid.NewGuid(), movement with { WarehouseId = Guid.NewGuid(), SignedQuantity = 80m });
         var (authenticatedClient, _) = await CreateAuthenticatedClientAsync(
-            AdminUserName, AdminPassword, ErpManagementWebApplicationFactory.AuditTenantName);
+            AdminUserName, AdminPassword, EnterpriseManagementWebApplicationFactory.AuditTenantName);
         using var client = authenticatedClient;
         var input = new CountLineInput
         {
@@ -799,7 +799,7 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         await PostStockAsync(tenant, Guid.NewGuid(), movement with { SignedQuantity = 4m });
         await using (var probe = _factory.Services.CreateAsyncScope())
         {
-            var pdb = probe.ServiceProvider.GetRequiredService<ErpManagementDbContext>();
+            var pdb = probe.ServiceProvider.GetRequiredService<EnterpriseManagementDbContext>();
             var dbStamp = (await pdb.StockCounts.AsNoTracking().SingleAsync(x => x.Id == created.Id)).ConcurrencyStamp;
             dbStamp.Should().Be(created.ConcurrencyStamp, "create DTO stamp must equal the persisted stamp");
             (await pdb.StockCountLines.AsNoTracking().CountAsync(l => l.CountId == created.Id))
@@ -834,7 +834,7 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         posted.Status.Should().Be(StockCountStatus.Posted);
 
         await using var scope = _factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ErpManagementDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseManagementDbContext>();
         var ledger = await db.StockTransactions.SingleAsync(t => t.SourceDocId == created.Id);
         ledger.SourceDocType.Should().Be(nameof(StockCount));
         ledger.MovementType.Should().Be(StockMovementType.CountGain);
@@ -895,7 +895,7 @@ public class AuditLogIntegrationTests : IClassFixture<ErpManagementWebApplicatio
         var conflict = await Assert.ThrowsAsync<CrestConcurrencyException>(() => loserTask);
         conflict.EntityType.Should().Be(nameof(StockBalance));
         await using var scope = _factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ErpManagementDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseManagementDbContext>();
         var balance = await db.StockBalances.AsNoTracking().SingleAsync(b => b.TenantId == tenant && b.MaterialId == movement.MaterialId);
         balance.Quantity.Should().Be(5m);
         var ledgers = await db.StockTransactions.Where(t => t.SourceDocId == winningSource || t.SourceDocId == losingSource).ToListAsync();

@@ -300,19 +300,19 @@ public sealed class AccountabilityArchitectureTests
     public void LegacyAuditLoggingIsNotEnabledByDefault()
     {
         var source = File.ReadAllText(RepositoryPath(
-            "samples/ErpManagement/ErpManagement.Web/Program.cs"));
+            "samples/EnterpriseManagement/EnterpriseManagement.Web/Program.cs"));
 
         Assert.Contains("app.UseCrestWeb();", source, StringComparison.Ordinal);
         Assert.DoesNotContain("app.UseAuditLogging();", source, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ErpManagementPreservesGlobalExceptionCoverageAndAuthenticatedOperationScope()
+    public void EnterpriseManagementPreservesGlobalExceptionCoverageAndAuthenticatedOperationScope()
     {
         // The sample delegates to UseCrestWeb, whose pipeline order is guarded above; a hand-rolled
         // pipeline in the host would bypass those ordering guarantees.
         var source = File.ReadAllText(RepositoryPath(
-            "samples/ErpManagement/ErpManagement.Web/Program.cs"));
+            "samples/EnterpriseManagement/EnterpriseManagement.Web/Program.cs"));
 
         Assert.Contains("app.UseCrestWeb();", source, StringComparison.Ordinal);
         Assert.DoesNotContain("app.UseExceptionHandling();", source, StringComparison.Ordinal);

@@ -136,7 +136,7 @@ public class ResourceAuthorizationArchitectureTests
             "src/Persistence/CrestCreates.Data.EFCore/Repositories/ResourceAclRepository.cs",
             "src/Persistence/CrestCreates.Data.EFCore/Modules/EfCoreOrmModule.cs",
             "src/Platform/CrestCreates.Web/CrestCreatesWebApplicationExtensions.cs",
-            "samples/ErpManagement/ErpManagement.EntityFrameworkCore/Modules/EntityFrameworkCoreModule.cs",
+            "samples/EnterpriseManagement/EnterpriseManagement.EntityFrameworkCore/Modules/EntityFrameworkCoreModule.cs",
             "samples/SaaSHelpdesk/SaaSHelpdesk.EntityFrameworkCore/Modules/EntityFrameworkCoreModule.cs",
             "samples/AssetManagement/src/CrestCreates.Sample.AssetManagement.Host/AssetResourceAclRepository.cs",
             "samples/AssetManagement/src/CrestCreates.Sample.AssetManagement.Host/AssetHostModule.cs"
@@ -158,6 +158,7 @@ public class ResourceAuthorizationArchitectureTests
         var definitionFile = "src/Framework/Infrastructure/CrestCreates.Authorization.Abstractions/ResourceAuthorizationDefinition.cs";
         var serviceFile = "src/Framework/Infrastructure/CrestCreates.Authorization/ResourceAuthorizationService.cs";
         var diFile = "src/Framework/Infrastructure/CrestCreates.Authorization/AuthorizationServiceCollectionExtensions.cs";
+        var sampleDeclarationFile = "samples/EnterpriseManagement/EnterpriseManagement.Application/Authorization/ErpResourceAuthorizationDefinitionProvider.cs";
 
         var policyConsumers = s_sources.Value
             .Where(source => source.Text.Contains("IResourceAuthorizationPolicy", StringComparison.Ordinal))
@@ -165,7 +166,8 @@ public class ResourceAuthorizationArchitectureTests
             .OrderBy(relative => relative, StringComparer.Ordinal)
             .ToArray();
         Assert.Equal(
-            new[] { contractFile, definitionFile, serviceFile, diFile }.OrderBy(relative => relative, StringComparer.Ordinal),
+            new[] { contractFile, definitionFile, serviceFile, diFile, sampleDeclarationFile }
+                .OrderBy(relative => relative, StringComparer.Ordinal),
             policyConsumers);
 
         var attributeProviderConsumers = s_sources.Value
@@ -174,7 +176,8 @@ public class ResourceAuthorizationArchitectureTests
             .OrderBy(relative => relative, StringComparer.Ordinal)
             .ToArray();
         Assert.Equal(
-            new[] { contractFile, definitionFile, serviceFile, diFile }.OrderBy(relative => relative, StringComparer.Ordinal),
+            new[] { contractFile, definitionFile, serviceFile, diFile, sampleDeclarationFile }
+                .OrderBy(relative => relative, StringComparer.Ordinal),
             attributeProviderConsumers);
 
         var registrationBuilders = s_sources.Value

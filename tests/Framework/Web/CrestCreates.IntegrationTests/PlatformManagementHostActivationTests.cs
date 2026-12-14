@@ -40,6 +40,7 @@ public class PlatformManagementHostActivationTests
                      typeof(CrestCreates.Application.Contracts.Interfaces.ITenantAppService),
                      typeof(CrestCreates.Application.Contracts.Interfaces.IUserAppService),
                      typeof(CrestCreates.Application.Contracts.Interfaces.IRoleAppService),
+                     typeof(CrestCreates.Application.Contracts.Interfaces.IOrganizationAppService),
                      typeof(CrestCreates.Application.Contracts.Interfaces.ISettingAppService),
                      typeof(CrestCreates.Application.Contracts.Interfaces.ISettingDefinitionAppService),
                      typeof(CrestCreates.Application.Contracts.Interfaces.IFeatureAppService),

@@ -5,8 +5,8 @@ namespace CrestCreates.Application.Contracts.Permissions;
 /// Lives in Contracts because <c>[AppServiceHttpAction]</c> attributes are declared on the
 /// service interfaces here, and Contracts cannot reference Application. Values are kept
 /// byte-identical to the Application-layer admission constants
-/// (IdentityManagementPermissions / PermissionManagementPermissions / SettingManagementPermissions /
-/// FeatureManagementPermissions); the two sets must stay aligned.
+/// (IdentityManagementPermissions / PermissionManagementPermissions / OrganizationManagementPermissions /
+/// SettingManagementPermissions / FeatureManagementPermissions); the two sets must stay aligned.
 /// </summary>
 public static class PlatformHttpPermissions
 {
@@ -27,6 +27,12 @@ public static class PlatformHttpPermissions
     {
         public const string Read = "PermissionManagement.Read";
         public const string Manage = "PermissionManagement.Manage";
+    }
+
+    public static class Organization
+    {
+        public const string Read = "OrganizationManagement.Read";
+        public const string Manage = "OrganizationManagement.Manage";
     }
 
     public static class Settings
