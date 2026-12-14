@@ -2,12 +2,14 @@ import React, { useRef } from 'react';
 import { ModalForm, ProFormText, ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components';
 import { Button, message, Space, Tag } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
 import { api, extractError, unwrap } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 
 interface RoleDto { id: string; name: string; displayName?: string; dataScope?: string; isActive: boolean; }
 
 export default function RolesPage() {
+  const navigate = useNavigate();
   const actionRef = useRef<ActionType>();
   const { tenantId, hasPermission } = useAuth();
   const canManage = hasPermission('IdentityManagement.Users.Manage');
@@ -22,6 +24,13 @@ export default function RolesPage() {
       title: '操作', valueType: 'option', width: 200,
       render: (_, record) => (
         <Space>
+          <Button
+            type="link"
+            size="small"
+            onClick={() => navigate(`/system/permissions?role=${encodeURIComponent(record.name)}`)}
+          >
+            权限
+          </Button>
           {canManage && (
             <ModalForm title="编辑角色" trigger={<a>编辑</a>}
               initialValues={{ displayName: record.displayName }}

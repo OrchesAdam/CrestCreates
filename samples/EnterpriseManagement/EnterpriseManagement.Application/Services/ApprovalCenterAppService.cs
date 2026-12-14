@@ -1,6 +1,7 @@
 using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Data.Abstractions;
 using CrestCreates.Domain.Repositories;
+using CrestCreates.Domain.Repositories.Permission;
 using CrestCreates.Domain.Shared.Attributes;
 using CrestCreates.HumanTask.Abstractions;
 using CrestCreates.MultiTenancy.Abstract;
@@ -40,6 +41,7 @@ public class ApprovalCenterAppService : IApprovalCenterAppService
     private readonly IOaRepository _oaRepository;
     private readonly IUnitOfWorkManager _unitOfWorkManager;
     private readonly IAgentApprovalGateway _agentApprovals;
+    private readonly IUserRepository _users;
 
     public ApprovalCenterAppService(
         IHumanTaskInstanceStore taskStore,
@@ -51,7 +53,8 @@ public class ApprovalCenterAppService : IApprovalCenterAppService
         ICrestRepositoryBase<PurchaseRequisition, Guid> requisitionRepository,
         IOaRepository oaRepository,
         IUnitOfWorkManager unitOfWorkManager,
-        IAgentApprovalGateway agentApprovals)
+        IAgentApprovalGateway agentApprovals,
+        IUserRepository users)
     {
         _taskStore = taskStore;
         _humanTaskRuntime = humanTaskRuntime;
@@ -63,6 +66,7 @@ public class ApprovalCenterAppService : IApprovalCenterAppService
         _oaRepository = oaRepository;
         _unitOfWorkManager = unitOfWorkManager;
         _agentApprovals = agentApprovals;
+        _users = users;
     }
 
     public async Task<IReadOnlyList<ApprovalTaskDto>> GetTasksAsync(CancellationToken cancellationToken = default)
@@ -296,6 +300,7 @@ public class ApprovalCenterAppService : IApprovalCenterAppService
                     DocumentTitle = document.Title,
                     Amount = document.Amount,
                     RequesterId = document.RequesterId,
+                    RequesterName = await ResolveRequesterNameAsync(document.RequesterId, cancellationToken),
                     CreatedAt = task.CreatedAt
                 };
         }
@@ -311,8 +316,13 @@ public class ApprovalCenterAppService : IApprovalCenterAppService
                     TaskType = ErpContractIds.AgentApprovalTaskType,
                     DocumentTitle = view.Title,
                     ToolName = view.ToolName,
+                    ToolArguments = view.ToolArguments,
                     AgentApprovalId = view.ApprovalId,
+                    AgentSessionId = view.SessionId.ToString("D"),
+                    AgentRunId = view.RunId.ToString("D"),
+                    AgentRound = view.Round,
                     RequesterId = view.RequesterId,
+                    RequesterName = await ResolveRequesterNameAsync(view.RequesterId, cancellationToken),
                     CreatedAt = task.CreatedAt
                 };
         }
@@ -337,8 +347,20 @@ public class ApprovalCenterAppService : IApprovalCenterAppService
             RequisitionNumber = requisition.Number,
             Amount = requisition.TotalAmount,
             RequesterId = requisition.RequesterId,
+            RequesterName = await ResolveRequesterNameAsync(requisition.RequesterId, cancellationToken),
             CreatedAt = task.CreatedAt
         };
+    }
+
+    private async Task<string> ResolveRequesterNameAsync(string requesterId, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(requesterId, out var userId))
+        {
+            return requesterId;
+        }
+
+        var user = await _users.FindIdentityRecordAsync(userId, cancellationToken);
+        return user?.UserName ?? requesterId[..Math.Min(8, requesterId.Length)];
     }
 
     private async Task<OaDocumentView?> LoadOaDocumentAsync(

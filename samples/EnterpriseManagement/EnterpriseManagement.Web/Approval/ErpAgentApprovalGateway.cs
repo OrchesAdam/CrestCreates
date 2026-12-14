@@ -1,3 +1,6 @@
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using CrestCreates.MultiTenancy.Abstract;
 using CrestCreates.Platform.Agent.Runtime;
 using EnterpriseManagement.Application.Contracts.Interfaces;
@@ -31,7 +34,12 @@ public sealed class ErpAgentApprovalGateway(
             RequesterId = approval.RequesterId,
             Title = approval.Title,
             Summary = approval.Summary,
-            ToolName = approval.ToolName
+            ToolName = approval.ToolName,
+            ToolArguments = approval.Arguments is { } arguments ? ToDisplayJson(arguments) : "{}",
+            SessionId = approval.SessionId,
+            RunId = approval.RunId,
+            Round = approval.Round,
+            CreatedAt = approval.CreatedAt
         };
     }
 
@@ -48,4 +56,16 @@ public sealed class ErpAgentApprovalGateway(
         AgentChatApprovalStatus.Rejected => "rejected",
         _ => "cancelled"
     };
+
+    private static string ToDisplayJson(JsonElement element)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream,
+                   new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+        {
+            element.WriteTo(writer);
+        }
+
+        return Encoding.UTF8.GetString(stream.ToArray());
+    }
 }

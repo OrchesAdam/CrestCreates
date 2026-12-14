@@ -131,9 +131,37 @@ public class UserAppService : IUserAppService
             ? await _userRepository.GetListAsync(cancellationToken)
             : await _userRepository.GetListAsync(user => user.TenantId == effectiveTenantId, cancellationToken);
 
+        var userIds = users.Select(user => user.Id).ToArray();
+        var roleLinks = userIds.Length == 0
+            ? new List<UserRole>()
+            : await _userRoleRepository.GetListAsync(link => userIds.Contains(link.UserId), cancellationToken);
+        var roleIds = roleLinks.Select(link => link.RoleId).Distinct().ToArray();
+        var roles = roleIds.Length == 0
+            ? new List<Role>()
+            : await _roleRepository.GetListAsync(role => roleIds.Contains(role.Id), cancellationToken);
+        var roleNames = roles.ToDictionary(role => role.Id, role => role.Name);
+        var rolesByUser = roleLinks
+            .GroupBy(link => link.UserId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<string>)group
+                    .Select(link => roleNames.GetValueOrDefault(link.RoleId))
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .Select(name => name!)
+                    .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                    .ToArray());
+
         return users
             .OrderBy(user => user.UserName, StringComparer.OrdinalIgnoreCase)
-            .Select(MapToDto)
+            .Select(user =>
+            {
+                var dto = MapToDto(user);
+                if (rolesByUser.TryGetValue(user.Id, out var names))
+                {
+                    dto.Roles = names;
+                }
+                return dto;
+            })
             .ToArray();
     }
 

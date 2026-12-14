@@ -13,6 +13,7 @@ import {
   message as antdMessage,
 } from 'antd';
 import { PlusOutlined, SendOutlined, StopOutlined } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
 import { extractError } from '../api/client';
 import {
   AgentChatApproval,
@@ -41,7 +42,15 @@ const statusMeta: Record<string, { color: string; label: string }> = {
   cancelled: { color: 'default', label: '已取消' },
 };
 
+const suggestPrompts = [
+  '查一下当前库存',
+  '低库存补货，起草请购',
+  '分析交付风险',
+  '看看销售线索',
+];
+
 export default function CopilotDrawer({ open, onClose }: CopilotDrawerProps) {
+  const navigate = useNavigate();
   const [sessions, setSessions] = useState<AgentChatSession[]>([]);
   const [sessionId, setSessionId] = useState<string>();
   const [detail, setDetail] = useState<AgentChatSessionDetail | null>(null);
@@ -143,19 +152,19 @@ export default function CopilotDrawer({ open, onClose }: CopilotDrawerProps) {
     }
   };
 
-  const send = async () => {
-    const content = draft.trim();
-    if (!content) return;
+  const send = async (content: string) => {
+    const text = content.trim();
+    if (!text) return;
     let target = sessionId;
     setSending(true);
     try {
       if (!target) {
-        const created = await createAgentChatSession(content.slice(0, 24));
+        const created = await createAgentChatSession(text.slice(0, 24));
         target = created.id;
         setSessionId(created.id);
         setSessions((previous) => [created, ...previous]);
       }
-      const fresh = await sendAgentChatMessage(target, content);
+      const fresh = await sendAgentChatMessage(target, text);
       setDetail(fresh);
       setDraft('');
       void refreshSessions();
@@ -223,7 +232,21 @@ export default function CopilotDrawer({ open, onClose }: CopilotDrawerProps) {
           type="warning"
           showIcon
           message={`等待审批：${approval.toolName}`}
-          description={`${approval.summary}（审批人需在审批中心处理，Agent 禁止自批）`}
+          description={
+            <Space direction="vertical" size={4}>
+              <span>{approval.summary}</span>
+              <span>
+                Agent 已暂停，审批中心会把任务派发给 oa-approver；批准后自动继续，Agent 不允许自批。
+              </span>
+              <Button
+                size="small"
+                type="primary"
+                onClick={() => { onClose(); navigate('/approvals'); }}
+              >
+                去审批中心
+              </Button>
+            </Space>
+          }
         />
       ))}
 
@@ -233,7 +256,31 @@ export default function CopilotDrawer({ open, onClose }: CopilotDrawerProps) {
             <Spin />
           </div>
         ) : (detail?.messages?.length ?? 0) === 0 ? (
-          <Empty description="输入任务开始对话，例如：查一下库存 / 分析交付风险 / 起草补货请购" />
+          <div style={{ paddingTop: 24 }}>
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description="直接提问，或点一个示例开始"
+            />
+            <Space wrap style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}>
+              {suggestPrompts.map((prompt) => (
+                <Button
+                  key={prompt}
+                  size="small"
+                  disabled={sending || busy}
+                  onClick={() => void send(prompt)}
+                >
+                  {prompt}
+                </Button>
+              ))}
+            </Space>
+            <Typography.Paragraph
+              type="secondary"
+              style={{ marginTop: 16, fontSize: 12, textAlign: 'center', marginBottom: 0 }}
+            >
+              “起草请购 / 补货”属于高风险写入：会先在审批中心生成审批任务，
+              批准后才继续执行；查库存、看线索等只读操作直接返回。
+            </Typography.Paragraph>
+          </div>
         ) : (
           detail?.messages.map((entry) => <MessageBubble key={entry.id} message={entry} />)
         )}
@@ -256,11 +303,11 @@ export default function CopilotDrawer({ open, onClose }: CopilotDrawerProps) {
           onPressEnter={(event) => {
             if (!event.shiftKey) {
               event.preventDefault();
-              void send();
+              void send(draft);
             }
           }}
         />
-        <Button type="primary" icon={<SendOutlined />} loading={sending} disabled={busy} onClick={send}>
+        <Button type="primary" icon={<SendOutlined />} loading={sending} disabled={busy} onClick={() => void send(draft)}>
           发送
         </Button>
       </Space.Compact>

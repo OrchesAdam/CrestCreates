@@ -25,6 +25,7 @@ export default function CountList() {
   return (
     <CrudPage
       title="盘点单"
+      tip="盘点流程：录入实盘数量 → 过账。差异（盘盈/盘亏）会写成库存流水，并同步到库存余额。"
       apiPrefix="/api/stock-counts"
       fields={fields}
       createPermission="StockCount.Create"

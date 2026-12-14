@@ -10,7 +10,7 @@ import {
   type ActionType,
   type ProColumns,
 } from '@ant-design/pro-components';
-import { Button, message, Popconfirm, Space } from 'antd';
+import { Alert, Button, message, Popconfirm, Space } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { api, extractError, unwrap } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
@@ -40,6 +40,7 @@ export interface CrudPageProps {
   deletePermission?: string;
   canModifyRow?: (record: Record<string, unknown>) => boolean;
   readOnly?: boolean;
+  tip?: string;
   formExtra?: React.ReactNode;
   expandedRowRender?: (record: Record<string, unknown>) => React.ReactNode;
   rowActions?: (record: Record<string, unknown>, reload: () => void) => React.ReactNode;
@@ -55,6 +56,7 @@ export default function CrudPage({
   deletePermission,
   canModifyRow,
   readOnly,
+  tip,
   formExtra,
   expandedRowRender,
   rowActions,
@@ -147,7 +149,9 @@ export default function CrudPage({
   }
 
   return (
-    <ProTable<Record<string, unknown>>
+    <>
+      {tip ? <Alert type="info" showIcon message={tip} style={{ marginBottom: 12 }} /> : null}
+      <ProTable<Record<string, unknown>>
       headerTitle={title}
       actionRef={actionRef}
       rowKey="id"
@@ -198,6 +202,7 @@ export default function CrudPage({
           : []
       }
     />
+    </>
   );
 }
 

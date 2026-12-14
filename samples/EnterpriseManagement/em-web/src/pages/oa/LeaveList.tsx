@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Card, DatePicker, Form, Input, InputNumber, message, Modal, Select, Space, Table, Tag } from 'antd';
+import { Alert, Button, Card, DatePicker, Form, Input, InputNumber, message, Modal, Select, Space, Table, Tag } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { api, extractError, unwrap } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
@@ -96,6 +96,12 @@ export default function LeaveList() {
         </Space>
       )}
     >
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: 12 }}
+        message="请假提交后进入审批中心，由 oa-approver 处理；批准/驳回结果异步回写状态，申请人可在本页看到。"
+      />
       <Table<LeaveDto>
         rowKey="id"
         size="small"

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace CrestCreates.Application.Contracts.DTOs.Identity;
 
@@ -15,4 +16,7 @@ public class IdentityUserDto
     public int AccessFailedCount { get; set; }
     public bool IsLockedOut { get; set; }
     public DateTime? LockoutEndTime { get; set; }
+
+    /// <summary>角色名（列表投影填充；单条查询默认空）。</summary>
+    public IReadOnlyList<string> Roles { get; set; } = Array.Empty<string>();
 }

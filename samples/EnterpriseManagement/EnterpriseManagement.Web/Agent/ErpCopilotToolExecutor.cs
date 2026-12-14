@@ -70,14 +70,23 @@ public sealed class ErpCopilotToolExecutor(
     private async Task<AgentToolObservation> StockBalancesAsync(CancellationToken cancellationToken)
     {
         var items = await stockBalances.GetAllAsync(cancellationToken);
+        var materialsById = (await materials.GetListAsync(cancellationToken))
+            .ToDictionary(material => material.Id);
         return Json("OK", true, writer =>
         {
             writer.WriteNumber("count", items.Count);
             writer.WriteStartArray("items");
             foreach (var item in items.Take(20))
             {
+                var material = materialsById.GetValueOrDefault(item.MaterialId);
                 writer.WriteStartObject();
                 writer.WriteString("materialId", item.MaterialId);
+                if (material is not null)
+                {
+                    writer.WriteString("materialCode", material.Code);
+                    writer.WriteString("materialName", material.Name);
+                    writer.WriteNumber("safetyStock", material.SafetyStock);
+                }
                 writer.WriteString("warehouseId", item.WarehouseId);
                 writer.WriteNumber("quantity", item.Quantity);
                 writer.WriteEndObject();

@@ -8,8 +8,11 @@ namespace EnterpriseManagement.Web.Agent;
 
 /// <summary>
 /// Deterministic scripted model: it plans from the user text, calls each planned tool once per run,
-/// then composes the answer from recorded tool observations. No external model is involved, so the
-/// Copilot e2e is reproducible; a real model can replace this registration without runtime changes.
+/// then composes the answer from recorded tool observations. Every step narrates its intent before
+/// the tool call (including the concrete draft parameters and the approval consequence), so the
+/// conversation reads as reasoning + action + conclusion instead of bare tool invocations.
+/// No external model is involved, so the Copilot e2e is reproducible; a real model can replace
+/// this registration without runtime changes.
 /// </summary>
 public sealed class ErpCopilotModel : IAgentChatModel
 {
@@ -22,15 +25,19 @@ public sealed class ErpCopilotModel : IAgentChatModel
         var next = plan.FirstOrDefault(tool => !observed.Contains(tool.Name));
         if (next is not null)
         {
-            var arguments = BuildArguments(next, request);
+            var intent = string.Equals(next.Name, ErpCopilotTools.RequisitionDraft, StringComparison.Ordinal)
+                ? BuildRequisitionIntent(request)
+                : null;
+            var arguments = BuildArguments(next, request, intent);
+            var narration = Narrate(next, plan, intent, observed.Count);
             return ValueTask.FromResult(new AgentChatModelTurn(20,
                 new AgentModelDecision(new AgentToolSelection(next.Name, arguments), null),
-                $"正在调用「{next.Title}」…"));
+                narration));
         }
 
         return ValueTask.FromResult(new AgentChatModelTurn(20,
             new AgentModelDecision(null, new AgentRunResult(AgentResultKind.Returned, "CopilotAnswer")),
-            ComposeAnswer(request, plan)));
+            ComposeAnswer(request)));
     }
 
     private static IReadOnlyList<ErpCopilotTool> Plan(string task)
@@ -77,7 +84,37 @@ public sealed class ErpCopilotModel : IAgentChatModel
             .Select(message => message.ToolName!)
             .ToHashSet(StringComparer.Ordinal);
 
-    private static JsonElement BuildArguments(ErpCopilotTool tool, AgentChatModelTurnRequest request)
+    private static string Narrate(
+        ErpCopilotTool next, IReadOnlyList<ErpCopilotTool> plan,
+        RequisitionIntent? intent, int observedCount)
+    {
+        var overview = observedCount == 0 && plan.Count > 1
+            ? plan.Any(tool => string.Equals(tool.Name, ErpCopilotTools.AnnouncementDraft, StringComparison.Ordinal))
+                ? "我会依次查看销售线索、生产订单和库存，汇总结论后起草公告。"
+                : plan.Any(tool => string.Equals(tool.Name, ErpCopilotTools.RequisitionDraft, StringComparison.Ordinal))
+                    ? "我先查一下库存余额，确认低库存物料后再起草补货请购。"
+                    : string.Empty
+            : string.Empty;
+
+        var step = next.Name switch
+        {
+            ErpCopilotTools.StockBalances => "正在查询当前库存余额…",
+            ErpCopilotTools.RequisitionDraft => intent is null
+                ? "正在提交请购草稿…"
+                : $"库存核对完成：{intent.Rationale}。准备起草请购单：{intent.MaterialCode} × {intent.Quantity:0.#}，"
+                  + $"单价 ¥{intent.UnitPrice:0.##}。该操作属高风险写入，会先进入审批中心，批准后才生成草稿。",
+            ErpCopilotTools.AnnouncementDraft => "资料已汇总，准备起草交付风险公告。该操作需审批，批准后才创建草稿。",
+            ErpCopilotTools.CrmLeads => "正在查询销售线索…",
+            ErpCopilotTools.ProductionOrders => "正在查询生产订单…",
+            ErpCopilotTools.DashboardSummary => "正在读取经营看板…",
+            _ => $"正在调用「{next.Title}」…"
+        };
+
+        return string.IsNullOrEmpty(overview) ? step : $"{overview} {step}";
+    }
+
+    private static JsonElement BuildArguments(
+        ErpCopilotTool tool, AgentChatModelTurnRequest request, RequisitionIntent? intent)
     {
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream))
@@ -86,10 +123,14 @@ public sealed class ErpCopilotModel : IAgentChatModel
             switch (tool.Name)
             {
                 case ErpCopilotTools.RequisitionDraft:
-                    writer.WriteString("materialCode", "MAT-STEEL-01");
-                    writer.WriteNumber("quantity", 5);
-                    writer.WriteNumber("unitPrice", 100);
-                    writer.WriteString("notes", $"Copilot 低库存补货：{Trim(request.Context.Task, 120)}");
+                    var draft = intent ?? new RequisitionIntent(
+                        "MAT-STEEL-01", 5m, 100m,
+                        $"Copilot 低库存补货：{Trim(request.Context.Task, 120)}",
+                        "按示例物料补货");
+                    writer.WriteString("materialCode", draft.MaterialCode);
+                    writer.WriteNumber("quantity", draft.Quantity);
+                    writer.WriteNumber("unitPrice", draft.UnitPrice);
+                    writer.WriteString("notes", draft.Notes);
                     break;
                 case ErpCopilotTools.AnnouncementDraft:
                     writer.WriteString("title", "交付风险提示（Copilot 起草）");
@@ -114,34 +155,249 @@ public sealed class ErpCopilotModel : IAgentChatModel
         return $"Copilot 交付风险巡检摘要（{DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC）\n" + string.Join('\n', lines);
     }
 
-    private static string ComposeAnswer(AgentChatModelTurnRequest request, IReadOnlyList<ErpCopilotTool> plan)
+    private sealed record RequisitionIntent(
+        string MaterialCode, decimal Quantity, decimal UnitPrice, string Notes, string Rationale);
+
+    private static RequisitionIntent BuildRequisitionIntent(AgentChatModelTurnRequest request)
     {
-        var text = new StringBuilder();
-        text.AppendLine($"已按计划完成 {plan.Count} 步（脚本化模型）。");
-        foreach (var tool in plan)
+        var task = Trim(request.Context.Task, 120);
+        var stock = request.Messages.LastOrDefault(message =>
+            message.Role == AgentChatMessageRole.Tool
+            && message.RunId == request.Context.Execution.RootRunId
+            && string.Equals(message.ToolName, ErpCopilotTools.StockBalances, StringComparison.Ordinal));
+
+        if (FindLowStockCandidate(stock?.Content) is { } low)
         {
-            var message = request.Messages.LastOrDefault(entry =>
-                entry.Role == AgentChatMessageRole.Tool
-                && entry.RunId == request.Context.Execution.RootRunId
-                && string.Equals(entry.ToolName, tool.Name, StringComparison.Ordinal));
-            if (message is null)
+            var quantity = Math.Max(Math.Ceiling(low.Deficit), 1m);
+            return new RequisitionIntent(
+                low.Code, quantity, 100m,
+                $"Copilot 补货建议：{low.Code} 当前库存 {low.OnHand:0.#}，安全库存 {low.Safety:0.#}（{task}）",
+                $"「{low.Code}」现有 {low.OnHand:0.#} 低于安全库存 {low.Safety:0.#}，建议补货 {quantity:0.#}");
+        }
+
+        return new RequisitionIntent(
+            "MAT-STEEL-01", 5m, 100m,
+            $"Copilot 低库存补货：{task}",
+            "当前没有低于安全库存的明细，按示例物料 MAT-STEEL-01 建议补货 5");
+    }
+
+    private sealed record LowStock(string Code, decimal OnHand, decimal Safety)
+    {
+        public decimal Deficit => Safety - OnHand;
+    }
+
+    private static LowStock? FindLowStockCandidate(string? stockContent)
+    {
+        if (string.IsNullOrWhiteSpace(stockContent))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(stockContent);
+            if (!document.RootElement.TryGetProperty("output", out var output)
+                || !output.TryGetProperty("items", out var items)
+                || items.ValueKind != JsonValueKind.Array)
             {
-                continue;
+                return null;
             }
 
-            text.AppendLine($"- {tool.Title}：{Summarize(message.Content)}");
-        }
+            LowStock? best = null;
+            foreach (var item in items.EnumerateArray())
+            {
+                if (!item.TryGetProperty("materialCode", out var codeElement)
+                    || !item.TryGetProperty("quantity", out var quantityElement)
+                    || !item.TryGetProperty("safetyStock", out var safetyElement))
+                {
+                    continue;
+                }
 
-        var rejected = request.Messages.LastOrDefault(entry =>
-            entry.Role == AgentChatMessageRole.Tool
-            && entry.RunId == request.Context.Execution.RootRunId
-            && entry.Content.Contains("ApprovalRejected", StringComparison.Ordinal));
+                var code = codeElement.GetString();
+                if (string.IsNullOrWhiteSpace(code))
+                {
+                    continue;
+                }
+
+                var onHand = quantityElement.GetDecimal();
+                var safety = safetyElement.GetDecimal();
+                if (safety <= 0 || onHand >= safety)
+                {
+                    continue;
+                }
+
+                var candidate = new LowStock(code, onHand, safety);
+                if (best is null || candidate.Deficit > best.Deficit)
+                {
+                    best = candidate;
+                }
+            }
+
+            return best;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string ComposeAnswer(AgentChatModelTurnRequest request)
+    {
+        var runId = request.Context.Execution.RootRunId;
+        var toolMessages = request.Messages
+            .Where(message => message.Role == AgentChatMessageRole.Tool
+                              && message.RunId == runId && message.ToolName is not null)
+            .ToList();
+        AgentChatMessageRecord? Last(string name) => toolMessages.LastOrDefault(
+            message => string.Equals(message.ToolName, name, StringComparison.Ordinal));
+
+        var rejected = toolMessages.LastOrDefault(message =>
+            message.Content.Contains("ApprovalRejected", StringComparison.Ordinal));
         if (rejected is not null)
         {
-            text.AppendLine("高风险写入被审批人驳回，未产生业务草稿。");
+            return $"审批未通过：{Summarize(rejected.Content)}。本次没有生成业务草稿。";
         }
 
-        return text.ToString().TrimEnd();
+        var lines = new List<string>();
+        if (Last(ErpCopilotTools.StockBalances) is { } stock)
+        {
+            lines.Add(DescribeStock(stock.Content));
+        }
+
+        if (Last(ErpCopilotTools.RequisitionDraft) is { } requisition)
+        {
+            lines.Add(DescribeRequisition(requisition.Content));
+        }
+
+        if (Last(ErpCopilotTools.AnnouncementDraft) is { } announcement)
+        {
+            lines.Add(DescribeAnnouncement(announcement.Content));
+        }
+
+        if (Last(ErpCopilotTools.CrmLeads) is { } leads)
+        {
+            lines.Add($"销售线索：{ReadCount(leads.Content)} 条（详见 CRM 销售漏斗）。");
+        }
+
+        if (Last(ErpCopilotTools.ProductionOrders) is { } production)
+        {
+            lines.Add($"生产订单：{ReadCount(production.Content)} 条（详见 MES 生产订单页）。");
+        }
+
+        if (Last(ErpCopilotTools.DashboardSummary) is { } dashboard)
+        {
+            lines.Add(DescribeDashboard(dashboard.Content));
+        }
+
+        return lines.Count == 0
+            ? "已完成本次请求，但没有可汇总的工具结果。"
+            : string.Join("\n", lines);
+    }
+
+    private static string DescribeStock(string content)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(content);
+            if (!document.RootElement.TryGetProperty("output", out var output))
+            {
+                return "库存扫描：输出不可解析。";
+            }
+
+            var count = output.TryGetProperty("count", out var countElement) ? countElement.GetInt32() : 0;
+            if (count == 0)
+            {
+                return "库存扫描：当前没有库存余额记录（尚未发生过账），无法判断低库存。";
+            }
+
+            var lowStock = new List<string>();
+            if (output.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in items.EnumerateArray())
+                {
+                    if (item.TryGetProperty("materialCode", out var code)
+                        && item.TryGetProperty("quantity", out var quantity)
+                        && item.TryGetProperty("safetyStock", out var safety)
+                        && safety.GetDecimal() > 0 && quantity.GetDecimal() < safety.GetDecimal())
+                    {
+                        lowStock.Add($"{code.GetString()} {quantity.GetDecimal():0.#}/{safety.GetDecimal():0.#}");
+                    }
+                }
+            }
+
+            return lowStock.Count == 0
+                ? $"库存扫描：共 {count} 条余额记录，暂无低于安全库存的物料。"
+                : $"库存扫描：共 {count} 条余额记录，低库存 {lowStock.Count} 项（{string.Join("、", lowStock.Take(3))}）。";
+        }
+        catch (JsonException)
+        {
+            return "库存扫描：输出不可解析。";
+        }
+    }
+
+    private static string DescribeRequisition(string content)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(content);
+            var output = document.RootElement.GetProperty("output");
+            var number = output.GetProperty("requisitionNumber").GetString();
+            var materialCode = output.GetProperty("materialCode").GetString();
+            var quantity = output.GetProperty("quantity").GetDecimal();
+            var total = output.GetProperty("totalAmount").GetDecimal();
+            return $"已生成请购草稿 {number}：{materialCode} × {quantity:0.#}（金额 ¥{total:0.##}）。"
+                   + "草稿仍需你在「采购与库存 → 请购单」页面确认并提交审批。";
+        }
+        catch (JsonException)
+        {
+            return "请购草稿结果不可解析，请到请购单页确认。";
+        }
+    }
+
+    private static string DescribeAnnouncement(string content)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(content);
+            var output = document.RootElement.GetProperty("output");
+            var title = output.TryGetProperty("title", out var titleElement) ? titleElement.GetString() : null;
+            var id = output.GetProperty("announcementId").GetString();
+            return $"公告草稿已创建：{title}（ID {id}），可在「协同办公 → 公告」查看并发布。";
+        }
+        catch (JsonException)
+        {
+            return "公告草稿结果不可解析，请到公告页确认。";
+        }
+    }
+
+    private static string DescribeDashboard(string content)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(content);
+            var output = document.RootElement.GetProperty("output");
+            decimal Read(string name) => output.TryGetProperty(name, out var element) ? element.GetDecimal() : 0m;
+            return $"经营看板：待审批请购 {Read("pendingRequisitions"):0} 单，低库存物料 {Read("lowStockMaterials"):0} 项，"
+                   + $"本月采购 ¥{Read("monthlyPurchaseAmount"):0.##}，销售 ¥{Read("monthlySalesAmount"):0.##}。";
+        }
+        catch (JsonException)
+        {
+            return "经营看板：输出不可解析。";
+        }
+    }
+
+    private static int ReadCount(string content)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(content);
+            return document.RootElement.TryGetProperty("output", out var output)
+                   && output.TryGetProperty("count", out var count) ? count.GetInt32() : 0;
+        }
+        catch (JsonException)
+        {
+            return 0;
+        }
     }
 
     private static string Summarize(string content)

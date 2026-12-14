@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Form, Input, InputNumber, message, Modal, Space, Table, Tag } from 'antd';
+import { Alert, Button, Card, Form, Input, InputNumber, message, Modal, Space, Table, Tag } from 'antd';
 import { api, extractError, unwrap } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 
@@ -86,6 +86,12 @@ export default function ExpenseList() {
         </Space>
       )}
     >
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: 12 }}
+        message="报销提交后进入审批中心，由 oa-approver 审批；批准后进入财务往来台账。"
+      />
       <Table<ExpenseDto>
         rowKey="id"
         size="small"

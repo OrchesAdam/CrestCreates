@@ -35,6 +35,7 @@ export default function SalesOrderList() {
   return (
     <CrudPage
       title="销售订单"
+      tip="提交订单时先过信用策略（ABAC）：额度内自动批准，超额进入销售审批；客户实例权限由客户 ACL 控制。"
       apiPrefix={apiPrefix}
       fields={fields}
       createPermission="SalesOrder.Create"

@@ -30,6 +30,7 @@ export default function RequisitionList() {
   return (
     <CrudPage
       title="请购单"
+      tip="流程：新建草稿 → 提交审批 → 审批中心批准 → 转采购订单。Copilot 起草的 PR-AI-* 会出现在这里，等待人工提交。"
       apiPrefix="/api/purchase-requisitions"
       fields={fields}
       createPermission="PurchaseRequisition.Create"

@@ -12,5 +12,13 @@ export default function BalanceList() {
     { name: 'quantity', label: '数量', type: 'number', precision: 4, width: 140 },
   ];
 
-  return <CrudPage title="库存余额" apiPrefix="/api/stock-balances" fields={fields} readOnly />;
+  return (
+    <CrudPage
+      title="库存余额"
+      tip="余额是库存流水的汇总；低于安全库存的物料会出现在工作台提醒，也可以让 AI 助手起草补货请购。"
+      apiPrefix="/api/stock-balances"
+      fields={fields}
+      readOnly
+    />
+  );
 }

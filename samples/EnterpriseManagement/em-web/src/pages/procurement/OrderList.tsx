@@ -32,6 +32,7 @@ export default function OrderList() {
   return (
     <CrudPage
       title="采购订单"
+      tip="采购订单确认后进入待收货；收货单过账会更新库存余额与库存流水。金额达到阈值时经审批链后才可确认。"
       apiPrefix="/api/purchase-orders"
       fields={fields}
       createPermission="PurchaseOrder.Create"

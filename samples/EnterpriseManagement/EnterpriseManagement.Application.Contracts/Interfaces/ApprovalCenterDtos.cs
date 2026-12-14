@@ -17,11 +17,23 @@ public class ApprovalTaskDto
     /// <summary>Agent 审批对应的工具名；其他任务为空。</summary>
     public string ToolName { get; set; } = string.Empty;
 
+    /// <summary>Agent 审批的工具参数（JSON 文本）；其他任务为空。</summary>
+    public string ToolArguments { get; set; } = string.Empty;
+
+    /// <summary>Agent 审批关联的会话 / 运行 / 轮次；其他任务为空。</summary>
+    public string AgentSessionId { get; set; } = string.Empty;
+    public string AgentRunId { get; set; } = string.Empty;
+    public int AgentRound { get; set; }
+
     /// <summary>Agent 审批记录身份（框架 AgentChat approval id）；其他任务为空。</summary>
     public Guid AgentApprovalId { get; set; }
 
     public decimal Amount { get; set; }
     public string RequesterId { get; set; } = string.Empty;
+
+    /// <summary>申请人显示名（解析失败时回退为身份前缀）。</summary>
+    public string RequesterName { get; set; } = string.Empty;
+
     public DateTimeOffset CreatedAt { get; set; }
 }
 

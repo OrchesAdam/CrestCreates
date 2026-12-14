@@ -102,6 +102,7 @@ export default function ReceiptList() {
   return (
     <CrudPage
       title="收货单"
+      tip="收货单由采购订单生成；过账后写入库存流水并累加库存，已过账单据不可再修改。"
       apiPrefix="/api/goods-receipts"
       fields={fields}
       createPermission="GoodsReceipt.Create"
