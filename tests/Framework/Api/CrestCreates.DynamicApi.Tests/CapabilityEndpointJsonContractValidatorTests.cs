@@ -10,6 +10,7 @@ using Xunit;
 
 namespace CrestCreates.DynamicApi.Tests;
 
+[Collection("DynamicApiStaticState")]
 public class CapabilityEndpointJsonContractValidatorTests : IAsyncDisposable
 {
     public CapabilityEndpointJsonContractValidatorTests()
