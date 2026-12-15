@@ -7,15 +7,15 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
-using ErpManagement.Application.Contracts.DTOs;
-using ErpManagement.Domain.Shared.Enums;
+using EnterpriseManagement.Application.Contracts.DTOs;
+using EnterpriseManagement.Domain.Shared.Enums;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
 namespace CrestCreates.IntegrationTests;
 
-public class IntegrationTests : IClassFixture<ErpManagementWebApplicationFactory>
+public class IntegrationTests : IClassFixture<EnterpriseManagementWebApplicationFactory>
 {
     private const string HostTenantId = "host";
     private const string AdminUserName = "admin";
@@ -26,9 +26,9 @@ public class IntegrationTests : IClassFixture<ErpManagementWebApplicationFactory
         Converters = { new JsonStringEnumConverter<MaterialType>() }
     };
 
-    private readonly ErpManagementWebApplicationFactory _factory;
+    private readonly EnterpriseManagementWebApplicationFactory _factory;
 
-    public IntegrationTests(ErpManagementWebApplicationFactory factory)
+    public IntegrationTests(EnterpriseManagementWebApplicationFactory factory)
     {
         _factory = factory;
         // Trigger host initialization and seed data before any tests run

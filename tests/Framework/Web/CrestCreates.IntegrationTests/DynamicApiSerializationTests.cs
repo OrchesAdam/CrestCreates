@@ -1,8 +1,8 @@
 using System;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using ErpManagement.Application.Contracts.DTOs;
-using ErpManagement.Domain.Shared.Enums;
+using EnterpriseManagement.Application.Contracts.DTOs;
+using EnterpriseManagement.Domain.Shared.Enums;
 using FluentAssertions;
 using Xunit;
 

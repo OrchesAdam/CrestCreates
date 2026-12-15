@@ -17,7 +17,7 @@ using CrestCreates.Domain.Shared.Settings;
 using CrestCreates.Domain.UnitOfWork;
 using CrestCreates.MultiTenancy.Abstract;
 using FluentAssertions;
-using ErpManagement.EntityFrameworkCore;
+using EnterpriseManagement.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -650,12 +650,12 @@ public sealed class SettingFeaturePostgresIntegrationTests : IAsyncLifetime
     private string SchemaConnectionString(string schema)
         => $"{_postgres};Search Path={schema}";
 
-    private ErpManagementDbContext CreateErpContext(string schema)
+    private EnterpriseManagementDbContext CreateErpContext(string schema)
     {
-        var options = new DbContextOptionsBuilder<ErpManagementDbContext>()
+        var options = new DbContextOptionsBuilder<EnterpriseManagementDbContext>()
             .UseNpgsql(SchemaConnectionString(schema))
             .Options;
-        return new ErpManagementDbContext(options);
+        return new EnterpriseManagementDbContext(options);
     }
 
     private CrestCreatesDbContext CreateCrestContext(string schema)

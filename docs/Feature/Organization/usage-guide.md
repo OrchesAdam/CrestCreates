@@ -4,6 +4,7 @@
 > *Updated for Phase 5c (2026-06-11): Organization Identity Kernel — composite-key storage, tenant-scoped hierarchy, cycle detection, 42 tests*
 > *Updated for Phase 5d (2026-06-11): Capability Authorization Bridge — `CapabilityDescriptor.Permissions` → `IPermissionChecker` via `RequiredPermissions`, organization roles remain separate from RBAC*
 > *Updated for Phase 5e (2026-06-12): Data Permission Runtime Foundation — scope resolution from org identity + rule store, ORM-neutral filter model*
+> *Updated 2026-12-12: Management HTTP surface (`OrganizationManagement.Read/Manage`, `api/organization`) + PostgreSQL store wiring; the kernel itself remains ASP.NET-free.*
 
 ---
 
@@ -411,11 +412,17 @@ The framework's sole RBAC truth sources remain `IPermissionChecker` and claims. 
 
 ### No HTTP Dependency
 
-The Organization Kernel has zero dependency on ASP.NET Core `HttpContext`, `IHttpContextAccessor`, or `Microsoft.AspNetCore.App`. It works in any .NET application context.
+The Organization Kernel has zero dependency on ASP.NET Core `HttpContext`, `IHttpContextAccessor`, or `Microsoft.AspNetCore.App`. It works in any .NET application context. The management HTTP surface lives outside the kernel (see below).
 
-### Not a Full RBAC System
+### Management HTTP Surface (2026-12-12)
 
-This phase deliberately excludes: AppService, Controller, Minimal API, UI, Permission tree management, Menu permissions, complete RBAC admin backend, database persistence, cache invalidation.
+The framework now ships an organization management surface, still without making organization roles part of RBAC:
+
+- `IOrganizationAppService` (Contracts) / `OrganizationAppService` (Application): units, positions, memberships and a per-user organization context.
+- `AddOrganizationKernel()` + `AddOrganizationManagement()` are registered by `AddCrestWeb()`; the HTTP projection is anchored at `api/organization` with permissions `OrganizationManagement.Read` / `OrganizationManagement.Manage`.
+- Operations require a tenant context (host context is rejected); membership writes validate the user exists, is active, and is bound to the current tenant; unit updates reject parent cycles.
+- Persistent storage: call `AddCrestCreatesPostgreSqlControlPlaneAndReferenceDataPersistence()` after the PostgreSQL Runtime persistence kernel to replace the default in-memory store with `PostgreSqlOrganizationStore` (runtime schema, versioned migrations).
+- Still excluded: organization role assignments flowing into `IPermissionChecker`/claims, permission-tree or menu permissions, cross-entity foreign keys, and a full RBAC admin backend.
 
 ### Capability Authorization Bridge (Phase 5d)
 

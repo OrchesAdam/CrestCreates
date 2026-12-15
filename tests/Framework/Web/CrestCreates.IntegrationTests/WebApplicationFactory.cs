@@ -10,7 +10,7 @@ using CrestCreates.MultiTenancy;
 using CrestCreates.MultiTenancy.Abstract;
 using CrestCreates.Security.Abstractions;
 using CrestCreates.TestServices;
-using ErpManagement.EntityFrameworkCore;
+using EnterpriseManagement.EntityFrameworkCore;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -28,7 +28,7 @@ using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace CrestCreates.IntegrationTests;
 
-public sealed class ErpManagementWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
+public sealed class EnterpriseManagementWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private const string FixtureAdminPassword = "Admin123!";
 
@@ -47,6 +47,7 @@ public sealed class ErpManagementWebApplicationFactory : WebApplicationFactory<P
     private bool _deleteVirtualHost;
     private bool _disposed;
     private readonly string _schemaName = $"itest_{Guid.NewGuid():N}";
+    private string BusinessSchemaName => _schemaName + "_biz";
     private Task _seedTask = Task.CompletedTask;
 
     internal const string AuditTenantName = "tenant-a";
@@ -82,7 +83,7 @@ public sealed class ErpManagementWebApplicationFactory : WebApplicationFactory<P
             {
                 await connection.OpenAsync();
                 await using var command = connection.CreateCommand();
-                command.CommandText = $"""CREATE SCHEMA "{_schemaName}";""";
+                command.CommandText = $"""CREATE SCHEMA "{_schemaName}"; CREATE SCHEMA "{BusinessSchemaName}";""";
                 await command.ExecuteNonQueryAsync();
             }
 
@@ -102,7 +103,7 @@ public sealed class ErpManagementWebApplicationFactory : WebApplicationFactory<P
     {
         // Services starts ERP's HostMigrationAndSeedRunner before fixture-only data is inserted.
         await using var scope = Services.CreateAsyncScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<ErpManagementDbContext>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<EnterpriseManagementDbContext>();
         var hostTenant = await dbContext.Tenants.SingleAsync(tenant => tenant.Name == "host");
         HostTenantId = hostTenant.Id;
 
@@ -194,6 +195,9 @@ public sealed class ErpManagementWebApplicationFactory : WebApplicationFactory<P
         {
             ["ConnectionStrings:Default"] = ConnectionString,
             ["Erp:Runtime:Schema"] = _schemaName + "_runtime",
+            ["Business:Enabled"] = "true",
+            ["Business:ApplySchema"] = "true",
+            ["Business:Schema"] = BusinessSchemaName,
             ["RabbitMQ:HostName"] = rabbit.Host,
             ["RabbitMQ:Port"] = rabbit.Port.ToString(),
             ["RabbitMQ:UserName"] = Uri.UnescapeDataString(credentials[0]),
@@ -210,6 +214,10 @@ public sealed class ErpManagementWebApplicationFactory : WebApplicationFactory<P
             new Dictionary<string, string?>
             {
                 ["ConnectionStrings:Default"] = ConnectionString,
+                ["Erp:Runtime:Schema"] = _schemaName + "_runtime",
+                ["Business:Enabled"] = "true",
+                ["Business:ApplySchema"] = "true",
+                ["Business:Schema"] = BusinessSchemaName,
                 ["SeedIdentity:TenantId"] = "host",
                 ["SeedIdentity:RoleName"] = "Administrators",
                 ["SeedIdentity:UserName"] = "admin",
@@ -222,7 +230,7 @@ public sealed class ErpManagementWebApplicationFactory : WebApplicationFactory<P
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<IAuditSink>(AuditSink);
-            services.ConfigureDbContext<ErpManagementDbContext>(options => options
+            services.ConfigureDbContext<EnterpriseManagementDbContext>(options => options
                 .UseNpgsql(ConnectionString).AddInterceptors(new ErpCommitFaultInterceptor(this)));
             UseTestDatabase<OpenIddictDbContext>(services);
 
@@ -262,12 +270,12 @@ public sealed class ErpManagementWebApplicationFactory : WebApplicationFactory<P
         return ExternalTestServices.CleanupAsync(cleanup);
     }
 
-    private sealed class ErpCommitFaultInterceptor(ErpManagementWebApplicationFactory factory) : SaveChangesInterceptor
+    private sealed class ErpCommitFaultInterceptor(EnterpriseManagementWebApplicationFactory factory) : SaveChangesInterceptor
     {
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
             InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
-            if (factory.FailNextErpSaveChanges is { } failure && eventData.Context is ErpManagementDbContext)
+            if (factory.FailNextErpSaveChanges is { } failure && eventData.Context is EnterpriseManagementDbContext)
             {
                 factory.FailNextErpSaveChanges = null;
                 throw failure;

@@ -181,6 +181,8 @@ public class UserAppServiceTests
     [Fact]
     public async Task GetListAsync_WithoutTenantId_UsesCurrentTenant()
     {
+        var userId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
         _currentTenantMock.SetupGet(currentTenant => currentTenant.Id).Returns("tenant-a");
         _userRepositoryMock
             .Setup(repository => repository.GetListAsync(
@@ -188,12 +190,29 @@ public class UserAppServiceTests
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new System.Collections.Generic.List<User>
             {
-                new(Guid.NewGuid(), "alice", "alice@test.com", "tenant-a")
+                new(userId, "alice", "alice@test.com", "tenant-a")
+            });
+        _userRoleRepositoryMock
+            .Setup(repository => repository.GetListAsync(
+                It.IsAny<Expression<Func<UserRole, bool>>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new System.Collections.Generic.List<UserRole>
+            {
+                new(Guid.NewGuid(), userId, roleId, "tenant-a")
+            });
+        _roleRepositoryMock
+            .Setup(repository => repository.GetListAsync(
+                It.IsAny<Expression<Func<Role, bool>>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new System.Collections.Generic.List<Role>
+            {
+                new(roleId, "Admin", "tenant-a")
             });
 
         var result = await _userAppService.GetListAsync();
 
         result.Should().ContainSingle();
         result[0].TenantId.Should().Be("tenant-a");
+        result[0].Roles.Should().ContainSingle().Which.Should().Be("Admin");
     }
 }

@@ -21,6 +21,7 @@ namespace CrestCreates.DynamicApi.Tests;
 /// Map performing the single authoritative aggregation — is proven by the real HTTP fixture, which no
 /// longer builds the registry by hand.
 /// </summary>
+[Collection("DynamicApiStaticState")]
 public class CapabilityRegistryHostAggregationTests
 {
     [Fact]

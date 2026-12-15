@@ -1,0 +1,11 @@
+# Generated frontend build output (produced by em-web npm run build)
+EnterpriseManagement.Web/wwwroot/
+em-web/dist/
+em-web/playwright-report/
+em-web/test-results/
+deploy/.env
+deploy/erp-dev.pfx
+
+# Local runtime logs
+logs/
+*.log

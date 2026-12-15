@@ -18,5 +18,5 @@
 **/test-results/
 .git/
 99_RecycleBin/
-samples/ErpManagement/deploy/publish/
-samples/ErpManagement/ErpManagement.Web/wwwroot/
+samples/EnterpriseManagement/deploy/publish/
+samples/EnterpriseManagement/EnterpriseManagement.Web/wwwroot/

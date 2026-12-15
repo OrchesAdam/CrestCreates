@@ -21,6 +21,7 @@
     <ProjectReference Include="../../../Runtime/Audit/CrestCreates.Accountability.Abstractions/CrestCreates.Accountability.Abstractions.csproj" />
     <ProjectReference Include="../../Infrastructure/CrestCreates.Security.Abstractions/CrestCreates.Security.Abstractions.csproj" />
     <ProjectReference Include="../../Modules/CrestCreates.Scheduling.Abstractions/CrestCreates.Scheduling.Abstractions.csproj" />
+    <ProjectReference Include="../../Modules/CrestCreates.Organization.Abstractions/CrestCreates.Organization.Abstractions.csproj" />
   </ItemGroup>
 
   <ItemGroup>

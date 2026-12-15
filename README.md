@@ -43,7 +43,7 @@ CRESTCREATES_ACCOUNTABILITY_OK
 | Domain entities, repositories, application contracts, and services | [DDD building blocks](src/Framework/Ddd) and the [helpdesk ticket service](samples/SaaSHelpdesk/SaaSHelpdesk.Application/Services/TicketAppService.cs) |
 | How declarations become executable code | [Source generators](src/Tooling/CrestCreates.CodeGenerator) and [MSBuild tasks for cross-project module registration](src/Tooling/CrestCreates.BuildTasks) |
 | How capabilities, schemas, and human tasks fit together | [Procurement descriptor catalog](samples/ProcurementApproval/src/CrestCreates.Sample.Procurement.Host/ProcurementDescriptorCatalog.cs) and [runtime implementations](src/Runtime) |
-| Transactional messaging across business processes | [ERP sample](samples/ErpManagement), which pairs a transactional outbox with RabbitMQ delivery and inbox processing |
+| Transactional messaging across business processes | [ERP sample](samples/EnterpriseManagement), which pairs a transactional outbox with RabbitMQ delivery and inbox processing |
 | Choosing a module or persistence provider | [Capability map](docs/Feature/CapabilityMap.md) for implementation status and [ORM support matrix](docs/Feature/OrmProviderSupportMatrix.md) for tested provider combinations |
 
 ## Build and verify

@@ -9,7 +9,7 @@
 precompile + JsonContracts 自动闭合（零构建配置改动）。宿主**显式 opt-in**：
 
 ```csharp
-builder.AddCrestWeb();                       // 已含 Identity/Permission/Setting/Feature/Tenant/AuditLogging DI
+builder.AddCrestWeb();                       // 已含 Identity/Organization/Permission/Setting/Feature/Tenant/AuditLogging DI
 builder.Services.AddCapabilityRuntime();
 builder.Services.AddSingleton<ISchemaValidator, SchemaValidator>();
 builder.Services.AddCrestCapabilityEndpoints();
@@ -49,6 +49,7 @@ builder.Services.AddCrestPlatformManagementHttp();   // 平台管理面（含 Au
 | User | `/api/users` | POST `""`；GET `"{userId}"`；GET `""`(?tenantId)；PUT `"{userId}"`；PATCH `"{userId}/active"`(?isActive)；POST `"{userId}/change-password"`；POST `"{userId}/roles/{roleId}"`；DELETE `"{userId}/roles/{roleId}"`；GET `"{userId}/roles"` |
 | Role | `/api/roles` | POST `""`；GET `"{roleId}"`；GET `""`；PUT `"{roleId}"`；PATCH `"{roleId}/active"`(?isActive) |
 | PermissionGrant | `/api/permission-grants` | POST `"user/{userId}"`(body)；POST `"role/{roleName}"`(body)；DELETE `"user/{userId}"`(body)；DELETE `"role/{roleName}"`(body)；GET `"user/{userId}"`；GET `"role/{roleName}"`；GET `"effective/{userId}"`(?tenantId) |
+| Organization | `/api/organization` | GET `"units"`；POST `"units"`；PUT `"units/{unitId}"`；PATCH `"units/{unitId}/active"`(?isActive)；GET `"positions"`；POST `"positions"`；PUT `"positions/{positionId}"`；PATCH `"positions/{positionId}/active"`(?isActive)；GET `"memberships"`(?userId,?organizationUnitId)；POST `"memberships"`；DELETE `"memberships/{membershipId}"`(?userId)；GET `"users/{userId}/context"` |
 | Setting | `/api/settings` | GET `current`/`global`/`current-tenant`/`tenant/{tenantId}`/`current-user`/`user/{userId}`(?groupName,?tenantId)；PUT `global/{name}`/`current-tenant/{name}`/`tenant/{tenantId}/{name}`/`current-user/{name}`/`user/{userId}/{name}`(body `{value}`,?tenantId)；DELETE 同五路 |
 | SettingDefinition | `/api/setting-definitions` | GET `"groups"`；GET `""`；GET `"{name}"` |
 | Feature | `/api/features` | GET `global`/`tenant/{tenantId}`/`current-tenant`/`global/{name}`/`tenant/{tenantId}/{name}`/`current-tenant/{name}`；PUT `global/{name}`(?value)/`tenant/{tenantId}/{name}`(?value)；DELETE `global/{name}`/`tenant/{tenantId}/{name}`；GET `enabled/{featureName}`/`tenant/{tenantId}/enabled/{featureName}` |
@@ -65,6 +66,7 @@ AuditLog 查询用 self-contract 投影类（`AuditLogHttpProjection`）扁平�
 |---|---|---|
 | Users.Read / Manage / ManageSuperAdmin | `IdentityManagement.Users.*` | User/Role（Role 复用 Users 域） |
 | PermissionGrants.Read / Manage | `PermissionManagement.*` | PermissionGrant |
+| Organization.Read / Manage | `OrganizationManagement.*` | Organization（部门/岗位/成员；需租户上下文，宿主上下文 400） |
 | Settings.Read / Manage | `SettingManagement.*` | Setting/SettingDefinition（Definition 复用 Read） |
 | Features.Read / ManageGlobal / ManageTenant | `FeatureManagement.*` | Feature/FeatureDefinition；管理类 host-only（租户上下文 403） |
 | Tenants.View / Update | `TenantManagement.*`（新增，对齐 bootstrap） | Tenant |

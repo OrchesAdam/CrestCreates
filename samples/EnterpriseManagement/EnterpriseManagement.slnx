@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="EnterpriseManagement.Domain.Shared/EnterpriseManagement.Domain.Shared.csproj" />
+    <Project Path="EnterpriseManagement.Domain/EnterpriseManagement.Domain.csproj" />
+    <Project Path="EnterpriseManagement.Application.Contracts/EnterpriseManagement.Application.Contracts.csproj" />
+    <Project Path="EnterpriseManagement.Application/EnterpriseManagement.Application.csproj" />
+    <Project Path="EnterpriseManagement.EntityFrameworkCore/EnterpriseManagement.EntityFrameworkCore.csproj" />
+    <Project Path="EnterpriseManagement.Persistence.PalORM/EnterpriseManagement.Persistence.PalORM.csproj" />
+    <Project Path="EnterpriseManagement.Web/EnterpriseManagement.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EnterpriseManagement.Tests/EnterpriseManagement.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -21,6 +21,7 @@ using Xunit;
 
 namespace CrestCreates.DynamicApi.Tests;
 
+[Collection("DynamicApiStaticState")]
 public class CapabilityEndpointAuthorizationAndIdentityTests
 {
     [Fact]

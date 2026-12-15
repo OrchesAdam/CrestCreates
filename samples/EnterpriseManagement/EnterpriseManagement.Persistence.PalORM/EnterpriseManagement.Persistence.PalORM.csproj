@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>EnterpriseManagement.Persistence.PalORM</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../EnterpriseManagement.Domain/EnterpriseManagement.Domain.csproj" />
+    <ProjectReference Include="../EnterpriseManagement.Application.Contracts/EnterpriseManagement.Application.Contracts.csproj" />
+    <ProjectReference Include="../../../src/Persistence/CrestCreates.Data.PalORM/CrestCreates.Data.PalORM.csproj" />
+    <ProjectReference Include="../../../src/Tooling/CrestCreates.JsonContracts.BuildTasks/CrestCreates.JsonContracts.BuildTasks.csproj"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all"
+                      ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CrestCreates.PalORM.PostgreSql" />
+    <PackageReference Include="CrestCreates.PalORM.SourceGen" PrivateAssets="all" />
+    <PackageReference Include="Npgsql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- P1.6：外部映射声明——Domain 保持 ORM-free；CRUD 预编译链在 CoreCompile 前发射
+         crest.4 *.palorm-mapping.json，PalORM 生成器同一编译消费。 -->
+    <CrestPalOrmMapping Include="EnterpriseManagement.Domain.Entities.MesProductionOrder" Table="mes_production_orders" />
+    <CrestPalOrmMapping Include="EnterpriseManagement.Domain.Entities.MesWorkOrder" Table="mes_work_orders" />
+    <CrestPalOrmMapping Include="EnterpriseManagement.Domain.Entities.MesOperationReport" Table="mes_operation_reports" />
+    <CrestPalOrmMapping Include="EnterpriseManagement.Domain.Entities.CrmLead" Table="crm_leads" />
+    <CrestPalOrmMapping Include="EnterpriseManagement.Domain.Entities.CrmOpportunity" Table="crm_opportunities" />
+    <CrestPalOrmMapping Include="EnterpriseManagement.Domain.Entities.CrmQuote" Table="crm_quotes" />
+    <CrestPalOrmMapping Include="EnterpriseManagement.Domain.Entities.CrmContract" Table="crm_contracts" />
+    <CrestPalOrmMapping Include="EnterpriseManagement.Domain.Entities.OaAnnouncement" Table="oa_announcements" />
+    <CrestPalOrmMapping Include="EnterpriseManagement.Domain.Entities.OaLeaveRequest" Table="oa_leave_requests" />
+    <CrestPalOrmMapping Include="EnterpriseManagement.Domain.Entities.OaExpenseClaim" Table="oa_expense_claims" />
+  </ItemGroup>
+
+  <Import Project="../../../src/Tooling/CrestCreates.JsonContracts.BuildTasks/build/CrestCreates.JsonContracts.Build.Repository.props" />
+  <Import Project="../../../src/Tooling/CrestCreates.JsonContracts.BuildTasks/build/CrestCreates.JsonContracts.Build.Repository.targets" />
+
+</Project>

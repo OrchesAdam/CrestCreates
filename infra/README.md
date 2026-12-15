@@ -72,7 +72,7 @@ export CREST_MONGO_TEST_CONNECTION=mongodb://127.0.0.1:27017
 ## 约束
 
 - 套件串行运行；故障注入套件（CAP、HealthConnectivity）停启的是专属容器，运行期间不得有其他套件依赖它们。
-- ERP 浏览器验收（Playwright + 交付 Compose 栈）仍按 `samples/ErpManagement/deploy/README.md` 独立执行，
+- ERP 浏览器验收（Playwright + 交付 Compose 栈）仍按 `samples/EnterpriseManagement/deploy/README.md` 独立执行，
   其 broker 故障注入在一次性交付栈上做，不复用本目录共享实例。
 - `CREST_ERP_TEST_PG_CONNECTION` 指向的数据库名必须含 `test`（或显式设置
   `CREST_ERP_ALLOW_EXTERNAL_TEST_DATABASE=true`），防止误连生产库。
