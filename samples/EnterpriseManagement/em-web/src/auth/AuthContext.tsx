@@ -30,6 +30,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [userId, setUserId] = useState('');
   const [tenantId, setTenantIdState] = useState('');
   const [permissions, setPermissions] = useState<string[]>([]);
+  const [salesManager, setSalesManager] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(!!getAccessToken());
@@ -48,6 +49,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUserName(name);
     setUserId(id);
     setTenantIdState(claims['tenantid'] ?? '');
+    const roles = claims.role ?? claims.roles ?? claims['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'];
+    setSalesManager([roles].flat().some(role => String(role).toLowerCase() === 'sales-manager'));
     setIsSuperAdmin(claims['is_super_admin'] === 'true' || claims['is_super_admin'] === 'True');
     setIsAuthenticated(true);
     if (id) {
@@ -84,8 +87,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const hasPermission = useCallback(
-    (permission: string) => isSuperAdmin || permissions.includes(permission),
-    [isSuperAdmin, permissions],
+    (permission: string) => {
+      // Sales approval checks membership even for a super administrator.
+      if (permission.startsWith('SalesApproval.')) return isSuperAdmin ? salesManager : permissions.includes(permission);
+      return isSuperAdmin || permissions.includes(permission);
+    },
+    [isSuperAdmin, permissions, salesManager],
   );
 
   const switchTenant = useCallback((tenantId: string) => {

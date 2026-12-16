@@ -15,7 +15,8 @@ interface DemoAccount {
 
 const demoAccounts: DemoAccount[] = [
   { label: '管理员', username: 'admin', password: 'Admin123!', tenant: 'host', hint: '全功能：Copilot、单据、系统配置' },
-  { label: '审批人', username: 'oa-approver', password: 'OaApprover#2026', tenant: 'host', hint: '处理请购 / OA / Agent 审批' },
+  { label: '采购经理', username: 'erp-approver', password: 'ErpApprover#2026', tenant: 'host', hint: '处理采购请购' },
+  { label: '审批人', username: 'oa-approver', password: 'OaApprover#2026', tenant: 'host', hint: '处理办公及助手申请' },
   { label: '租户 B', username: 'tenant-b-admin', password: 'TenantBAdmin#2026', tenant: 'tenant-b', hint: '验证租户隔离' },
 ];
 
@@ -56,21 +57,13 @@ export default function LoginPage() {
   };
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'linear-gradient(135deg, #f0f5ff 0%, #e6f4ff 100%)',
-      }}
-    >
-      <Card style={{ width: 440 }}>
+    <div className="login-screen">
+      <Card>
         <Typography.Title level={3} style={{ textAlign: 'center', marginBottom: 8 }}>
-          CrestCreates ERP
+          CrestCreates · 制造
         </Typography.Title>
         <Typography.Paragraph type="secondary" style={{ textAlign: 'center' }}>
-          企业资源计划示例系统 · 先用下方演示账号一键填充
+          登录企业工作台
         </Typography.Paragraph>
         {error && <Alert type="error" message={error} style={{ marginBottom: 16 }} showIcon />}
         <Form
@@ -96,9 +89,7 @@ export default function LoginPage() {
             登录
           </Button>
         </Form>
-        <Typography.Text type="secondary" style={{ display: 'block', marginTop: 20, marginBottom: 8 }}>
-          演示账号（点击自动填充）
-        </Typography.Text>
+        <details><summary>示例环境 · 快速选择账号</summary>
         <Space direction="vertical" style={{ width: '100%' }} size={8}>
           {demoAccounts.map((account) => (
             <Button key={account.username} block onClick={() => fillAccount(account)} style={{ textAlign: 'left' }}>
@@ -110,9 +101,7 @@ export default function LoginPage() {
             </Button>
           ))}
         </Space>
-        <Typography.Paragraph type="secondary" style={{ marginTop: 16, marginBottom: 0, fontSize: 12 }}>
-          演示数据每租户独立；审批人账号用于演示“高风险操作 → 审批 → 自动继续”的闭环。
-        </Typography.Paragraph>
+        </details>
       </Card>
     </div>
   );

@@ -4,6 +4,7 @@ using CrestCreates.Domain.Repositories.Permission;
 using CrestCreates.MultiTenancy.Abstract;
 using CrestCreates.Scheduling.Jobs;
 using EnterpriseManagement.Application.Services;
+using EnterpriseManagement.Application.Contracts.Interfaces;
 using EnterpriseManagement.Domain.Entities;
 using EnterpriseManagement.Domain.Shared.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -26,7 +27,8 @@ public sealed class LowStockScanJob(
     IUserRepository users,
     IUnitOfWorkManager unitOfWorkManager,
     IConfiguration configuration,
-    ILogger<LowStockScanJob> logger) : IJob
+    ILogger<LowStockScanJob> logger,
+    IPurchaseOrderRepository? orders = null) : IJob
 {
     private const string NotesPrefix = "Copilot 低库存补货建议";
 
@@ -35,14 +37,8 @@ public sealed class LowStockScanJob(
         List<Guid> tenantIds;
         using (tenant.Change((ITenantInfo?)null))
         {
-            var stock = balances.GetQueryable();
-            var materialRows = materials.GetQueryable();
-            tenantIds = await (from balance in stock
-                               join material in materialRows
-                                   on new { balance.TenantId, Id = balance.MaterialId }
-                                   equals new { material.TenantId, material.Id }
-                               where balance.Quantity < material.SafetyStock
-                               select balance.TenantId)
+            tenantIds = await new LowStockQuery(balances, materials).Deficits()
+                .Select(row => row.TenantId)
                 .Distinct()
                 .ToListAsync(ct);
         }
@@ -63,7 +59,8 @@ public sealed class LowStockScanJob(
                 continue;
             }
 
-            var lowStock = await new LowStockQuery(balances, materials).MaterialIds(tenantId).ToListAsync(ct);
+            var lowStock = await new LowStockQuery(balances, materials).Deficits(tenantId)
+                .ToDictionaryAsync(row => row.MaterialId, row => row.Quantity, ct);
             drafted += await unitOfWorkManager.ExecuteAsync(
                 token => DraftAsync(tenantId, requester.Id.ToString(), lowStock, token),
                 new UnitOfWorkOptions { Provider = OrmProvider.EfCore },
@@ -74,13 +71,35 @@ public sealed class LowStockScanJob(
     }
 
     private async Task<int> DraftAsync(
-        Guid tenantId, string requesterId, List<Guid> materialIds, CancellationToken cancellationToken)
+        Guid tenantId, string requesterId, Dictionary<Guid, decimal> deficits, CancellationToken cancellationToken)
     {
-        if (materialIds.Count == 0)
+        var materialIds = deficits.Keys.ToArray();
+        if (materialIds.Length == 0)
         {
             return 0;
         }
 
+        if (orders is not null)
+        {
+            var purchases = await orders.GetQueryable()
+                .Where(o => o.TenantId == tenantId && (o.Status == PurchaseOrderStatus.Draft ||
+                    o.Status == PurchaseOrderStatus.Confirmed || o.Status == PurchaseOrderStatus.PartiallyReceived))
+                .SelectMany(o => o.Lines.Select(l => new { o.Status, l.MaterialId, l.Quantity, l.ReceivedQuantity }))
+                .Where(l => materialIds.Contains(l.MaterialId))
+                .ToListAsync(cancellationToken);
+            foreach (var line in purchases)
+            {
+                deficits[line.MaterialId] -= line.Status == PurchaseOrderStatus.Draft
+                    ? deficits[line.MaterialId] : Math.Max(0, line.Quantity - line.ReceivedQuantity);
+            }
+        }
+
+        var pending = await requisitions.GetQueryable()
+            .Where(r => r.TenantId == tenantId && (r.Status == RequisitionStatus.Draft ||
+                r.Status == RequisitionStatus.PendingApproval || r.Status == RequisitionStatus.Approved))
+            .SelectMany(r => r.Lines.Select(l => l.MaterialId))
+            .Where(id => materialIds.Contains(id)).Distinct().ToListAsync(cancellationToken);
+        materialIds = materialIds.Where(id => deficits[id] > 0 && !pending.Contains(id)).ToArray();
         var rows = await materials.GetQueryable()
             .Where(material => material.TenantId == tenantId && materialIds.Contains(material.Id))
             .ToListAsync(cancellationToken);
@@ -104,7 +123,7 @@ public sealed class LowStockScanJob(
             [
                 new PurchaseRequisitionLine(
                     Guid.NewGuid(), requisition.Id, material.Id,
-                    material.SafetyStock > 0 ? material.SafetyStock : 1m, 0, 0, tenantId)
+                    deficits[material.Id], 0, 0, tenantId)
             ]);
             requisition.CreationTime = DateTime.UtcNow;
             await requisitions.InsertAsync(requisition, cancellationToken);

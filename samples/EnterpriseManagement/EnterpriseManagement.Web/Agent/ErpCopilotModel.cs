@@ -28,6 +28,12 @@ public sealed class ErpCopilotModel : IAgentChatModel
             var intent = string.Equals(next.Name, ErpCopilotTools.RequisitionDraft, StringComparison.Ordinal)
                 ? BuildRequisitionIntent(request)
                 : null;
+            if (next.Name == ErpCopilotTools.RequisitionDraft && intent is null)
+            {
+                return ValueTask.FromResult(new AgentChatModelTurn(20,
+                    new AgentModelDecision(null, new AgentRunResult(AgentResultKind.Returned, "CopilotAnswer")),
+                    ComposeAnswer(request) + " 未确认库存缺口，未发起请购。"));
+            }
             var arguments = BuildArguments(next, request, intent);
             var narration = Narrate(next, plan, intent, observed.Count);
             return ValueTask.FromResult(new AgentChatModelTurn(20,
@@ -43,6 +49,11 @@ public sealed class ErpCopilotModel : IAgentChatModel
     private static IReadOnlyList<ErpCopilotTool> Plan(string task)
     {
         static ErpCopilotTool Get(string name) => ErpCopilotTools.Find(name)!;
+
+        if (task.StartsWith("起草补货请购 物料=", StringComparison.Ordinal))
+        {
+            return [Get(ErpCopilotTools.StockBalances), Get(ErpCopilotTools.RequisitionDraft)];
+        }
 
         if (ContainsAny(task, "交付", "风险", "预警"))
         {
@@ -101,8 +112,8 @@ public sealed class ErpCopilotModel : IAgentChatModel
             ErpCopilotTools.StockBalances => "正在查询当前库存余额…",
             ErpCopilotTools.RequisitionDraft => intent is null
                 ? "正在提交请购草稿…"
-                : $"库存核对完成：{intent.Rationale}。准备起草请购单：{intent.MaterialCode} × {intent.Quantity:0.#}，"
-                  + $"单价 ¥{intent.UnitPrice:0.##}。该操作属高风险写入，会先进入审批中心，批准后才生成草稿。",
+                : $"库存核对完成：{intent.Rationale}。准备起草请购单：{intent.MaterialCode} × {intent.Quantity:0.####}，"
+                  + $"尚未询价，提交请购前请补录单价并核对在途订单。该操作属高风险写入，会先进入审批中心，批准后才生成草稿。",
             ErpCopilotTools.AnnouncementDraft => "资料已汇总，准备起草交付风险公告。该操作需审批，批准后才创建草稿。",
             ErpCopilotTools.CrmLeads => "正在查询销售线索…",
             ErpCopilotTools.ProductionOrders => "正在查询生产订单…",
@@ -111,6 +122,20 @@ public sealed class ErpCopilotModel : IAgentChatModel
         };
 
         return string.IsNullOrEmpty(overview) ? step : $"{overview} {step}";
+    }
+
+    private static (string Code, decimal Quantity)? RequestedItem(string task)
+    {
+        const string prefix = "起草补货请购 物料=";
+        var separator = task.LastIndexOf(" 数量=", StringComparison.Ordinal);
+        if (task.StartsWith(prefix, StringComparison.Ordinal) && separator > prefix.Length &&
+            decimal.TryParse(task[(separator + 4)..], System.Globalization.NumberStyles.AllowDecimalPoint,
+                System.Globalization.CultureInfo.InvariantCulture, out var quantity) && quantity > 0)
+        {
+            return (task[prefix.Length..separator], quantity);
+        }
+
+        return null;
     }
 
     private static JsonElement BuildArguments(
@@ -122,11 +147,14 @@ public sealed class ErpCopilotModel : IAgentChatModel
             writer.WriteStartObject();
             switch (tool.Name)
             {
+                case ErpCopilotTools.StockBalances:
+                    if (RequestedItem(request.Context.Task) is { } item) writer.WriteString("materialCode", item.Code);
+                    var plan = Plan(request.Context.Task);
+                    if (plan.Any(t => t.Name == ErpCopilotTools.AnnouncementDraft)) writer.WriteBoolean("checkDelivery", true);
+                    if (plan.Any(t => t.Name == ErpCopilotTools.RequisitionDraft)) writer.WriteBoolean("checkPurchases", true);
+                    break;
                 case ErpCopilotTools.RequisitionDraft:
-                    var draft = intent ?? new RequisitionIntent(
-                        "MAT-STEEL-01", 5m, 100m,
-                        $"Copilot 低库存补货：{Trim(request.Context.Task, 120)}",
-                        "按示例物料补货");
+                    var draft = intent ?? throw new InvalidOperationException("缺少补货依据。");
                     writer.WriteString("materialCode", draft.MaterialCode);
                     writer.WriteNumber("quantity", draft.Quantity);
                     writer.WriteNumber("unitPrice", draft.UnitPrice);
@@ -158,7 +186,7 @@ public sealed class ErpCopilotModel : IAgentChatModel
     private sealed record RequisitionIntent(
         string MaterialCode, decimal Quantity, decimal UnitPrice, string Notes, string Rationale);
 
-    private static RequisitionIntent BuildRequisitionIntent(AgentChatModelTurnRequest request)
+    private static RequisitionIntent? BuildRequisitionIntent(AgentChatModelTurnRequest request)
     {
         var task = Trim(request.Context.Task, 120);
         var stock = request.Messages.LastOrDefault(message =>
@@ -168,22 +196,29 @@ public sealed class ErpCopilotModel : IAgentChatModel
 
         if (FindLowStockCandidate(stock?.Content) is { } low)
         {
-            var quantity = Math.Max(Math.Ceiling(low.Deficit), 1m);
+            var quantity = low.Deficit;
+            if (request.Context.Task.StartsWith("起草补货请购 物料=", StringComparison.Ordinal))
+            {
+                var selected = RequestedItem(request.Context.Task);
+                if (selected is null || selected.Value.Code != low.Code || selected.Value.Quantity > quantity)
+                {
+                    return null;
+                }
+
+                quantity = selected.Value.Quantity;
+            }
             return new RequisitionIntent(
-                low.Code, quantity, 100m,
-                $"Copilot 补货建议：{low.Code} 当前库存 {low.OnHand:0.#}，安全库存 {low.Safety:0.#}（{task}）",
-                $"「{low.Code}」现有 {low.OnHand:0.#} 低于安全库存 {low.Safety:0.#}，建议补货 {quantity:0.#}");
+                low.Code, quantity, 0m,
+                $"Copilot 补货建议：{low.Code} 当前库存 {low.OnHand:0.####}，安全库存 {low.Safety:0.####}，待收 {low.Incoming:0.####}（{task}）",
+                $"「{low.Code}」现有 {low.OnHand:0.####} 低于安全库存 {low.Safety:0.####}，待收 {low.Incoming:0.####}，建议补货 {quantity:0.####}");
         }
 
-        return new RequisitionIntent(
-            "MAT-STEEL-01", 5m, 100m,
-            $"Copilot 低库存补货：{task}",
-            "当前没有低于安全库存的明细，按示例物料 MAT-STEEL-01 建议补货 5");
+        return null;
     }
 
-    private sealed record LowStock(string Code, decimal OnHand, decimal Safety)
+    private sealed record LowStock(string Code, decimal OnHand, decimal Safety, decimal Incoming)
     {
-        public decimal Deficit => Safety - OnHand;
+        public decimal Deficit => Safety - OnHand - Incoming;
     }
 
     private static LowStock? FindLowStockCandidate(string? stockContent)
@@ -226,7 +261,9 @@ public sealed class ErpCopilotModel : IAgentChatModel
                     continue;
                 }
 
-                var candidate = new LowStock(code, onHand, safety);
+                var incoming = item.TryGetProperty("incoming", out var pending) ? pending.GetDecimal() : 0m;
+                var candidate = new LowStock(code, onHand, safety, incoming);
+                if (candidate.Deficit <= 0) continue;
                 if (best is null || candidate.Deficit > best.Deficit)
                 {
                     best = candidate;
@@ -304,6 +341,7 @@ public sealed class ErpCopilotModel : IAgentChatModel
                 return "库存扫描：输出不可解析。";
             }
 
+            if (output.TryGetProperty("delivery", out var delivery)) return delivery.GetString() ?? "无法核对发货库存";
             var count = output.TryGetProperty("count", out var countElement) ? countElement.GetInt32() : 0;
             if (count == 0)
             {
@@ -320,14 +358,15 @@ public sealed class ErpCopilotModel : IAgentChatModel
                         && item.TryGetProperty("safetyStock", out var safety)
                         && safety.GetDecimal() > 0 && quantity.GetDecimal() < safety.GetDecimal())
                     {
-                        lowStock.Add($"{code.GetString()} {quantity.GetDecimal():0.#}/{safety.GetDecimal():0.#}");
+                        lowStock.Add($"{code.GetString()} {quantity.GetDecimal():0.####}/{safety.GetDecimal():0.####}");
                     }
                 }
             }
 
+            var lowCount = output.TryGetProperty("lowCount", out var total) ? total.GetInt32() : lowStock.Count;
             return lowStock.Count == 0
                 ? $"库存扫描：共 {count} 条余额记录，暂无低于安全库存的物料。"
-                : $"库存扫描：共 {count} 条余额记录，低库存 {lowStock.Count} 项（{string.Join("、", lowStock.Take(3))}）。";
+                : $"库存扫描：共 {count} 条余额记录，低库存 {lowCount} 项（{string.Join("、", lowStock.Take(3))}）。";
         }
         catch (JsonException)
         {
@@ -345,7 +384,7 @@ public sealed class ErpCopilotModel : IAgentChatModel
             var materialCode = output.GetProperty("materialCode").GetString();
             var quantity = output.GetProperty("quantity").GetDecimal();
             var total = output.GetProperty("totalAmount").GetDecimal();
-            return $"已生成请购草稿 {number}：{materialCode} × {quantity:0.#}（金额 ¥{total:0.##}）。"
+            return $"已生成请购草稿 {number}：{materialCode} × {quantity:0.####}（金额 ¥{total:0.##}）。"
                    + "草稿仍需你在「采购与库存 → 请购单」页面确认并提交审批。";
         }
         catch (JsonException)
@@ -418,6 +457,11 @@ public sealed class ErpCopilotModel : IAgentChatModel
 
             if (root.TryGetProperty("output", out var output))
             {
+                if (output.TryGetProperty("delivery", out var delivery))
+                {
+                    return delivery.GetString() ?? "无法核对发货库存";
+                }
+
                 if (output.TryGetProperty("count", out var count))
                 {
                     return $"返回 {count.GetInt32()} 条记录";

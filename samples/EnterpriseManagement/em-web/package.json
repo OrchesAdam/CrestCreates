@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "demo:workday": "node e2e/seed-workday.mjs",
+    "test:workspace": "playwright test workspace.spec.ts",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test:e2e": "playwright test erp-flow.spec.ts",

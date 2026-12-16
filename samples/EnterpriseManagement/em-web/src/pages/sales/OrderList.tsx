@@ -1,3 +1,5 @@
+import { Link, useSearchParams } from "react-router-dom";
+import Delivery from "./Delivery";
 import { ProFormDigit, ProFormList, ProFormSelect } from '@ant-design/pro-components';
 import { Space } from 'antd';
 import { useAuth } from '../../auth/AuthContext';
@@ -20,6 +22,7 @@ const required = [{ required: true }];
 
 export default function SalesOrderList() {
   const options = useMasterOptions();
+  const [params] = useSearchParams();
   const { hasPermission } = useAuth();
   const fields: FieldDef[] = [
     { name: 'number', label: '单号', hideInForm: true, width: 160 },
@@ -33,9 +36,11 @@ export default function SalesOrderList() {
   ];
 
   return (
+    <>
+    {params.has("detail") && <Delivery />}
     <CrudPage
       title="销售订单"
-      tip="提交订单时先过信用策略（ABAC）：额度内自动批准，超额进入销售审批；客户实例权限由客户 ACL 控制。"
+      tip="提交前请核对客户额度。超过审批阈值的订单需经销售经理批准。"
       apiPrefix={apiPrefix}
       fields={fields}
       createPermission="SalesOrder.Create"
@@ -80,6 +85,7 @@ export default function SalesOrderList() {
       )}
       rowActions={(record, reload) => (
         <>
+          <Link to={"?detail=" + record.id}>交付详情</Link>
           {record.status === 'Draft' && hasPermission('SalesOrder.Submit') && (
             <a onClick={() => postDocAction<{ status: string }>(
               `${apiPrefix}/${record.id}/submit`,
@@ -95,5 +101,6 @@ export default function SalesOrderList() {
         </>
       )}
     />
+    </>
   );
 }

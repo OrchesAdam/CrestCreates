@@ -111,7 +111,7 @@ async function approve(page: Page, doc: Document, prefix: string) {
     await visit(page, '/approvals', `${prefix}/tasks`);
     await expect(taskRow).toBeVisible({ timeout: 1_500 });
   }).toPass({ timeout: 45_000 });
-  await taskRow.getByText('批准', { exact: true }).click();
+  await taskRow.getByRole('button', { name: /^批\s*准$/ }).click();
   const dialog = page.getByRole('dialog', { name: `批准 ${doc.number}` });
   await fill(dialog, '审批意见', `验收批准 ${doc.number}`);
   await post(page, new RegExp(`^${prefix}/tasks/[^/]+/approve$`), () => confirm(dialog));
@@ -171,8 +171,7 @@ test('真实授权浏览器链：请购审批、收货、库存、生产、销�
       const requisition = await create(page, dialog, requisitions);
       await action(page, requisition, requisitions, 'submit', '提交', '待审批');
       await approve(purchaseApprover, requisition, '/api/approval-center');
-      await purchaseApprover.getByRole('tab', { name: '销售审批' }).click();
-      await expect(purchaseApprover.getByText('无权查看销售审批', { exact: true })).toBeVisible();
+      await expect(purchaseApprover.getByRole('tab', { name: '销售审批' })).toHaveCount(0);
       await awaitApproval(page, requisition, route, requisitions);
       const order = await action(page, requisition, requisitions, 'convert', '转单', '已转单');
       const orders = '/api/purchase-orders';
@@ -267,8 +266,7 @@ test('真实授权浏览器链：请购审批、收货、库存、生产、销�
       const order = await create(page, salesForm, orders);
       await action(page, order, orders, 'submit', '提交', '待审批');
       await approve(salesApprover, order, '/api/sales-approval');
-      await salesApprover.getByRole('tab', { name: '请购审批' }).click();
-      await expect(salesApprover.getByText('无权查看请购审批', { exact: true })).toBeVisible();
+      await expect(salesApprover.getByRole('tab', { name: '请购审批' })).toHaveCount(0);
       await awaitApproval(page, order, route, orders);
 
       const shipments = '/api/sales-shipments';

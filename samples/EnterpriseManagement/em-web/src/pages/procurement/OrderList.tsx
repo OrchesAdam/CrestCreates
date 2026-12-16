@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import React from 'react';
 import { ProFormDigit, ProFormList, ProFormSelect } from '@ant-design/pro-components';
 import { Space } from 'antd';
@@ -100,6 +101,15 @@ export default function OrderList() {
               确认
             </a>
           )}
+          {['Confirmed','PartiallyReceived'].includes(String(record.status)) && hasPermission('GoodsReceipt.Create') &&
+            [...new Set(lineArray(record).filter(l => Number(l.quantity) > Number(l.receivedQuantity ?? 0)).map(l => String(l.warehouseId)))].map((warehouseId, i, all) =>
+              <Link key={warehouseId} to="/procurement/receipts?new=1" state={{sourceNumber: record.number, prefill: {
+                purchaseOrderId: record.id, supplierId: record.supplierId, warehouseId,
+                lines: lineArray(record).filter(l => l.warehouseId === warehouseId && Number(l.quantity) > Number(l.receivedQuantity ?? 0)).map(l => ({
+                  purchaseOrderLineId:l.id, materialId:l.materialId, storageLocationId:l.storageLocationId,
+                  quantity:Number((Number(l.quantity) - Number(l.receivedQuantity ?? 0)).toFixed(4)), unitPrice:l.unitPrice,
+                })),
+              }}}>登记收货{all.length > 1 ? ' · ' + labelOf(options.warehouses,warehouseId) : ''}</Link>)}
           {closableStatuses.includes(String(record.status)) && hasPermission('PurchaseOrder.Close') && (
             <a onClick={() => postDocAction(`/api/purchase-orders/${record.id}/close`, '已关闭', reload)}>
               关闭

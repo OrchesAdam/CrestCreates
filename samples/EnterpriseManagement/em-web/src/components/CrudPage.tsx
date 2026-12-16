@@ -1,4 +1,5 @@
-import React, { useRef } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import React, { useRef, useState } from 'react';
 import {
   ModalForm,
   ProFormDigit,
@@ -23,6 +24,7 @@ export interface FieldDef {
   required?: boolean;
   hideInTable?: boolean;
   hideInForm?: boolean;
+  hidden?: boolean;
   width?: number;
   initialValue?: unknown;
   precision?: number;
@@ -62,6 +64,11 @@ export default function CrudPage({
   rowActions,
   transformSubmit,
 }: CrudPageProps) {
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const focus = params.get('focus');
+  const source = params.get('source');
+  const [creating, setCreating] = useState(params.has('new'));
   const actionRef = useRef<ActionType>();
   const { hasPermission } = useAuth();
   const reload = () => actionRef.current?.reload();
@@ -150,9 +157,12 @@ export default function CrudPage({
 
   return (
     <>
-      {tip ? <Alert type="info" showIcon message={tip} style={{ marginBottom: 12 }} /> : null}
+      {(source || focus) && <Button style={{ marginBottom: 12 }} onClick={() => setParams({})}>返回全部{title}</Button>}
       <ProTable<Record<string, unknown>>
+      key={focus || source}
       headerTitle={title}
+      tooltip={tip}
+      scroll={{ x: 'max-content' }}
       actionRef={actionRef}
       rowKey="id"
       columns={columns}
@@ -163,7 +173,7 @@ export default function CrudPage({
         try {
           const resp = await api.get(`${apiPrefix}/all`);
           const payload = unwrap<Record<string, unknown>[]>(resp.data);
-          const data = Array.isArray(payload) ? payload : [];
+          const data = Array.isArray(payload) ? payload.filter(row => (!focus || row.id === focus) && (!source || row.requisitionId === source)) : [];
           return { data, success: true, total: data.length };
         } catch (e) {
           message.error(extractError(e));
@@ -175,6 +185,12 @@ export default function CrudPage({
           ? [
               <ModalForm
                 key="create"
+                open={creating}
+                onOpenChange={open => {
+                  setCreating(open);
+                  if (!open && params.has('new')) setParams({}, { replace: true, state: null });
+                }}
+                initialValues={location.state?.prefill}
                 title={`新建${title}`}
                 trigger={
                   <Button type="primary" icon={<PlusOutlined />}>
@@ -208,7 +224,7 @@ export default function CrudPage({
 
 function renderFormField(f: FieldDef) {
   const rules = f.required ? [{ required: true, message: `${f.label}必填` }] : [];
-  const common = { name: f.name, label: f.label, rules, initialValue: f.initialValue };
+  const common = { hidden: f.hidden, name: f.name, label: f.label, rules, initialValue: f.initialValue };
   switch (f.type) {
     case 'number':
       return <ProFormDigit key={f.name} {...common} fieldProps={{ precision: f.precision ?? 0, min: f.min }} />;

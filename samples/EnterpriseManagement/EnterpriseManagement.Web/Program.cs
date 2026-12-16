@@ -97,13 +97,16 @@ await app.InitializeCrestApplicationAsync();
 try
 {
     var scheduler = app.Services.GetRequiredService<ISchedulerService>();
-    await scheduler.RegisterAsync<LowStockScanJob>(new JobMetadata
+    if (app.Configuration.GetValue("Erp:LowStockScanEnabled", true))
     {
-        Name = "erp-low-stock-scan",
-        Group = "erp",
-        CronExpression = "0 0/15 * * * ?",
-        Timeout = TimeSpan.FromMinutes(1)
-    });
+        await scheduler.RegisterAsync<LowStockScanJob>(new JobMetadata
+        {
+            Name = "erp-low-stock-scan",
+            Group = "erp",
+            CronExpression = "0 0/15 * * * ?",
+            Timeout = TimeSpan.FromMinutes(1)
+        });
+    }
 }
 catch (Exception exception)
 {

@@ -50,7 +50,7 @@ public class DashboardAppService(
         {
             PendingRequisitionCount = await requisitions.GetQueryable().CountAsync(
                 order => order.TenantId == tenantId && order.Status == RequisitionStatus.PendingApproval, cancellationToken),
-            LowStockMaterialCount = await new LowStockQuery(balances, materials).MaterialIds(tenantId).CountAsync(cancellationToken),
+            LowStockMaterialCount = await new LowStockQuery(balances, materials).Deficits(tenantId).CountAsync(cancellationToken),
             MonthlyPurchaseAmount = await purchaseOrders.SumAsync(order => order.TotalAmount, cancellationToken),
             MonthlySalesAmount = salesEnabled ? await salesOrders.SumAsync(order => order.TotalAmount, cancellationToken) : 0,
             OutstandingReceivableAmount = financeEnabled ? await outstanding.Where(entry => entry.Direction == ArApDirection.Receivable)

@@ -15,7 +15,7 @@ import { filterMenu, menuTree } from './menu';
 import CopilotDrawer from '../components/CopilotDrawer';
 
 export default function BasicLayout() {
-  const { userName, logout, hasPermission } = useAuth();
+  const { userId, userName, logout, hasPermission } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [copilotOpen, setCopilotOpen] = useState(false);
@@ -41,11 +41,11 @@ export default function BasicLayout() {
       try {
         if (canSeeApprovals) {
           const resp = await api.get('/api/approval-center/tasks');
-          total += (unwrap<unknown[]>(resp.data) ?? []).length;
+          total += (unwrap<{requesterId?:string}[]>(resp.data) ?? []).filter(t => t.requesterId !== userId).length;
         }
         if (canSeeSalesApprovals) {
           const resp = await api.get('/api/sales-approval/tasks');
-          total += (unwrap<unknown[]>(resp.data) ?? []).length;
+          total += (unwrap<{requesterId?:string}[]>(resp.data) ?? []).filter(t => t.requesterId !== userId).length;
         }
       } catch {
         // 待办角标是辅助信息，失败不打断使用。
@@ -53,18 +53,21 @@ export default function BasicLayout() {
       if (active) setPendingCount(total);
     };
     void load();
+    window.addEventListener('erp:approval-changed', load);
     const timer = setInterval(load, 60_000);
     return () => {
       active = false;
+      window.removeEventListener('erp:approval-changed', load);
       clearInterval(timer);
     };
-  }, [canSeeApprovals, canSeeSalesApprovals, location.pathname]);
+  }, [canSeeApprovals, canSeeSalesApprovals, userId, location.pathname]);
 
   return (
     <ProLayout
-      title="CrestCreates ERP"
+      title="CrestCreates · 制造"
       logo={<AppstoreLogo />}
       layout="mix"
+      contentWidth="Fluid"
       fixSiderbar
       fixedHeader
       location={{ pathname: location.pathname }}
@@ -81,7 +84,7 @@ export default function BasicLayout() {
                 icon={<AuditOutlined />}
                 onClick={() => navigate('/approvals')}
               >
-                待办审批
+                <span className="header-label">待办审批</span>
               </Button>
             </Badge>
           </Tooltip>
@@ -94,12 +97,12 @@ export default function BasicLayout() {
               icon={<RobotOutlined />}
               onClick={() => setCopilotOpen(true)}
             >
-              AI 助手
+              <span className="header-label">AI 助手</span>
             </Button>
           </Tooltip>
         ) : null,
-        <Tag key="tenant" icon={<SwapOutlined />} color="blue">
-          租户: {getTenantId()}
+        <Tag className="tenant-label" key="tenant" icon={<SwapOutlined />} color="blue">
+          {getTenantId()}
         </Tag>,
         <Dropdown
           key="user"
@@ -137,7 +140,7 @@ function AppstoreLogo() {
         width: 32,
         height: 32,
         borderRadius: 6,
-        background: '#1677ff',
+        background: '#00786c',
         color: '#fff',
         display: 'flex',
         alignItems: 'center',
@@ -145,7 +148,7 @@ function AppstoreLogo() {
         fontWeight: 700,
       }}
     >
-      E
+      C
     </div>
   );
 }
