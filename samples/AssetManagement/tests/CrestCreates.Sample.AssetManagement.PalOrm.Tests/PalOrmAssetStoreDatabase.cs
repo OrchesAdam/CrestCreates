@@ -69,7 +69,6 @@ public sealed class PalOrmAssetStoreDatabase : IAsyncLifetime
             ConnectionTimeout = TimeSpan.FromSeconds(5),
             CommandTimeout = TimeSpan.FromSeconds(30),
             MaxRetries = 0,
-            CircuitBreakerThreshold = 0,
         });
         services.AddScoped<PalOrmAssetStore>();
         Provider = services.BuildServiceProvider();

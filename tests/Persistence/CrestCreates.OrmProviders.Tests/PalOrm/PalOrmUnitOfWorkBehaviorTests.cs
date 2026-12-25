@@ -149,7 +149,6 @@ public class PalOrmUnitOfWorkBehaviorTests
                 ConnectionString = "Host=127.0.0.1;Port=1;Database=never_connected;Username=probe;Password=probe",
                 ConnectionTimeout = TimeSpan.FromSeconds(2),
                 MaxRetries = 0,
-                CircuitBreakerThreshold = 0
             },
             new RecordingDomainEventPublisher());
 

@@ -48,7 +48,6 @@ public static class PalOrmBusinessSchema
             ConnectionTimeout = TimeSpan.FromSeconds(5),
             CommandTimeout = TimeSpan.FromSeconds(5),
             MaxRetries = 0,
-            CircuitBreakerThreshold = 0
         });
         await session.ValidateSchemaAsync<MesProductionOrder>(cancellationToken);
         await session.ValidateSchemaAsync<MesWorkOrder>(cancellationToken);

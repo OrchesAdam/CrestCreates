@@ -71,7 +71,6 @@ public class MaterializedAssetRuntimeTests : IAsyncLifetime
             ConnectionTimeout = TimeSpan.FromSeconds(5),
             CommandTimeout = TimeSpan.FromSeconds(30),
             MaxRetries = 0,
-            CircuitBreakerThreshold = 0,
         });
         services.AddScoped(sp => new PalOrmRepository<Asset, Guid, PostgreSqlProvider>(
             sp.GetRequiredService<PalOrmUnitOfWork<PostgreSqlProvider>>(),
