@@ -263,7 +263,6 @@ internal sealed class AssetHostModule : ModuleBase
                 ConnectionTimeout = TimeSpan.FromSeconds(5),
                 CommandTimeout = TimeSpan.FromSeconds(30),
                 MaxRetries = 0,
-                CircuitBreakerThreshold = 0
             });
             services.TryAddScoped<IDomainEventPublisher, DomainEventPublisher>();
             services.AddScoped<ICrestRepositoryBase<AssetCatalogEntry, Guid>>(sp =>

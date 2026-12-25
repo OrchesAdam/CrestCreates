@@ -91,7 +91,6 @@ builder.Services.AddPalOrmUnitOfWork<PostgreSqlProvider>(_ => new DbOptions
     ConnectionTimeout = TimeSpan.FromSeconds(5),
     CommandTimeout = TimeSpan.FromSeconds(5),
     MaxRetries = 0,
-    CircuitBreakerThreshold = 0
 });
 
 // The generated PalORM repositories are host-closed over the PostgreSQL provider, exactly like the

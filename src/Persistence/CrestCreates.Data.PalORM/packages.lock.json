@@ -4,9 +4,9 @@
     "net11.0": {
       "CrestCreates.PalORM.Core": {
         "type": "Direct",
-        "requested": "[7.6.0-crest.6, )",
-        "resolved": "7.6.0-crest.6",
-        "contentHash": "M3uoDmQfn4LLoZrGyW45Zx1EOSHadeqsKR5faLMIQt3vNaeuUK7B9WoGxqyisnC6ht9TRkg47pu8QQTvg0FOwg=="
+        "requested": "[7.9.0-crest.7, )",
+        "resolved": "7.9.0-crest.7",
+        "contentHash": "KfcA1Fmr25zUclCEuuxb2LQ8CqM3ClCibgKf/MwgAWiS8gOXaWU4LDszZzTbxAefkfA2yqtc2JNxR+oQB7wzJg=="
       },
       "Microsoft.NET.ILLink.Tasks": {
         "type": "Direct",

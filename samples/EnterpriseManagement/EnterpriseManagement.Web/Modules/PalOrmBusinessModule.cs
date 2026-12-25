@@ -28,7 +28,6 @@ public sealed class PalOrmBusinessModule : ModuleBase
             ConnectionTimeout = TimeSpan.FromSeconds(5),
             CommandTimeout = TimeSpan.FromSeconds(30),
             MaxRetries = 0,
-            CircuitBreakerThreshold = 0
         });
         services.AddScoped<IMesProductionOrderRepository, MesProductionOrderStore>();
         services.AddScoped<IMesWorkOrderRepository, MesWorkOrderStore>();

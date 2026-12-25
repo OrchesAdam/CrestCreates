@@ -46,7 +46,6 @@ public sealed class PalOrmUnitOfWorkFaultTests : IAsyncLifetime
         ConnectionTimeout = TimeSpan.FromSeconds(5),
         CommandTimeout = TimeSpan.FromSeconds(5),
         MaxRetries = 0,
-        CircuitBreakerThreshold = 0
     };
 
     public async Task InitializeAsync()

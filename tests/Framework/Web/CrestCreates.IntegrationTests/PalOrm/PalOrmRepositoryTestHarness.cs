@@ -61,7 +61,6 @@ public abstract class PalOrmRepositoryTestBase : IAsyncLifetime
             ConnectionTimeout = TimeSpan.FromSeconds(5),
             CommandTimeout = TimeSpan.FromSeconds(5),
             MaxRetries = 0,
-            CircuitBreakerThreshold = 0
         });
 
         Provider = services.BuildServiceProvider();

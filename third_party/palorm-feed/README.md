@@ -3,7 +3,22 @@
 本目录存放 `CrestCreates.PalORM.*` 冻结 NuGet 包的受控本地 feed，由仓库根 `NuGet.Config`
 以 source mapping 独占解析（`CrestCreates.PalORM.*` 只允许来自本 feed）。
 
-## 当前包身份
+## 7.9.0-crest.7 回归候选（2026-12-25）
+
+来源：fork `OrchesAdam/PalORM` @ `8b1b87ef005b877d77851075ea1b5f9b7ce194fd`（上游 v7.9.0 @ `4018a04c` + Crest fork v7.6.0-crest.6 合并）。此分支待完整 CI 资格确认，不覆盖下方既有冻结证据。
+
+| 包 | 版本 | SHA256 |
+| --- | --- | --- |
+| `CrestCreates.PalORM.Core` | 7.9.0-crest.7 | `58203d89c1a12ae9f1ed01297ef0176026f2be12e8f7d3c3105eb96a16390e97` |
+| `CrestCreates.PalORM.PostgreSql` | 7.9.0-crest.7 | `db52a51d6bfae377b58da0d31d39c03f3480fe4d07a615083b20551f730a47ca` |
+| `CrestCreates.PalORM.SourceGen` | 7.9.0-crest.7 | `cdda497c415c7e45e7b1dd4febbd0e6391a262e59188b352059524a8f9130bcc` |
+
+- 上游 7.8 移除结果缓存和熔断器；Crest 原有熔断器配置均为 0，仅移除无效配置。
+- 外部映射诊断改号 PALORM065 → PALORM090（065 被上游新诊断占用）；协议仍为 schemaVersion=1。
+- 保留受管会话、条件写守卫与静态工厂物化，包的 buildTransitive/程序集身份不变。
+- Release 包在上述合并提交上以 .NET 10 SDK 构建，未绕过包验证；完整 CI 仍待验证。
+
+## 7.6.0-crest.6 冻结包身份（保留）
 
 | 包 | 版本 | SHA256 |
 | --- | --- | --- |
