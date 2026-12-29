@@ -27,6 +27,7 @@ public sealed class AssetCatalogGeneratedCrudTests : IAsyncLifetime
     private const string UserHeader = "X-Asset-User";
     private const string TenantHeader = "X-Asset-Tenant";
     private const string RolesHeader = "X-Asset-Roles";
+    private const string DataScopeHeader = "X-Asset-Data-Scope";
 
     private readonly AssetPalOrmHostFactory _factory = new();
     private HttpClient _manager = null!;
@@ -155,6 +156,7 @@ public sealed class AssetCatalogGeneratedCrudTests : IAsyncLifetime
         client.DefaultRequestHeaders.Add(UserHeader, userId);
         client.DefaultRequestHeaders.Add(TenantHeader, tenantId);
         client.DefaultRequestHeaders.Add(RolesHeader, role);
+        client.DefaultRequestHeaders.Add(DataScopeHeader, "Tenant");
         return client;
     }
 
