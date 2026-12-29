@@ -4,6 +4,7 @@ on:
   pull_request:
     branches: [master]
   workflow_dispatch:
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -116,9 +117,6 @@ jobs:
           dotnet test tests/Framework/Api/CrestCreates.GeneratedCrud.AotFixture.Tests --no-build --filter "Category!=NativeAotGate"
           # #129 S5 formal Ticket HTTP projection cases against the real AppService bundle.
           dotnet test tests/Framework/Api/CrestCreates.TicketHttpProjection.AotFixture.Tests --no-build --filter "Category!=NativeAotGate"
-
-      - name: Test — Helpdesk directory authorization over HTTP
-        run: dotnet test samples/SaaSHelpdesk/SaaSHelpdesk.Tests --no-build --filter "FullyQualifiedName~DualTenantHttpAcceptanceTests"
 
       - name: Test — Framework / Web
         run: dotnet test tests/Framework/Web/CrestCreates.Web.Tests --no-build
@@ -297,15 +295,18 @@ jobs:
 
       - name: Test — Runtime / Agent
         run: |
+          dotnet test tests/Platform/CrestCreates.Platform.Agent.Tests --no-build
           dotnet test tests/Runtime/Agent/CrestCreates.Agent.ControlPlane.Tests --no-build
           dotnet test tests/Runtime/Agent/CrestCreates.Agent.DraftContracts.Tests --no-build
           dotnet test tests/Runtime/Agent/CrestCreates.Agent.Memory.Tests --no-build
           dotnet test tests/Runtime/Agent/CrestCreates.Agent.Memory.Accountability.Tests --no-build
           dotnet test tests/Runtime/Agent/CrestCreates.Agent.Memory.Llm.Tests --no-build
           dotnet test tests/Runtime/Agent/CrestCreates.Agent.Authoring.Tests --no-build
+          dotnet test tests/Runtime/Agent/CrestCreates.Agent.Orchestration.Tests --no-build
           dotnet test tests/Runtime/Agent/CrestCreates.Agent.Prompting.Tests --no-build
           dotnet test tests/Runtime/Agent/CrestCreates.Agent.Tools.Abstractions.Tests --no-build
           dotnet test tests/Runtime/Agent/CrestCreates.Agent.Tools.Tests --no-build
+          dotnet test tests/Runtime/Agent/CrestCreates.Agent.Tools.LineageProbe.Tests --no-build
           dotnet test tests/Runtime/Agent/CrestCreates.Agent.Tools.E2E.Tests --no-build
           dotnet test tests/Runtime/Agent/CrestCreates.Agent.Memory.Projection.Tests --no-build
           dotnet test tests/Runtime/Agent/CrestCreates.Agent.Memory.ReadCore.Tests --no-build
@@ -401,6 +402,14 @@ jobs:
           dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.PalOrmHost.Tests --no-build
           dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.E2E.Tests --no-build
           dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.AotFixture.Tests --no-build
+          dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.Mes.Tests --no-build
+          dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.MicrosoftAgent.Tests --no-build
+
+      - name: Test — Enterprise Management Golden Sample
+        run: dotnet test samples/EnterpriseManagement/tests/EnterpriseManagement.Tests --no-build
+
+      - name: Test — SaaSHelpdesk full suite
+        run: dotnet test samples/SaaSHelpdesk/SaaSHelpdesk.Tests --no-build
 
       - name: Test — Phase 10b business construction friction review
         run: dotnet test samples/AssetManagement/tests/CrestCreates.Sample.AssetManagement.Tests --no-build --filter "FullyQualifiedName~Phase10bBusinessConstructionFrictionReviewTests"

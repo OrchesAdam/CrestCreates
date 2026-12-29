@@ -364,7 +364,7 @@ public static class AppServiceHttpProjectionModelBuilder
                     diagnostics.Add(new AppServiceHttpProjectionDiagnostic(
                         AppServiceHttpDiagnosticCodes.ActionDeclarationContradiction,
                         $"action '{actionName}' declares RequiresValidator but no accessible closed IValidator<"
-                        + bodyDisplay + "> implementation was found in the HTTP owner assembly or the body's assembly",
+                        + bodyDisplay + "> implementation was found in the HTTP owner assembly, the body's assembly, or referenced assemblies",
                         AppServiceHttpDiagnosticSeverity.Error,
                         contractMethod.ToDisplayString()));
                 }
@@ -561,9 +561,9 @@ public static class AppServiceHttpProjectionModelBuilder
     }
 
     /// <summary>
-    /// Build-time discovery of the closed validator for a body type. Only the HTTP owner assembly and
-    /// the assembly that declares the body are scanned (never framework references); the result is part
-    /// of the frozen model, so the generated activation registers an explicit typed service.
+    /// Build-time discovery of the closed validator for a body type. The HTTP owner assembly, the
+    /// assembly that declares the body and the host's referenced assemblies are scanned so that a
+    /// host-owned projection can use validators that ship with the referenced Application layer.
     /// </summary>
     private static IReadOnlyList<INamedTypeSymbol> FindBodyValidators(CSharpCompilation compilation, ITypeSymbol bodyType)
     {
@@ -586,6 +586,14 @@ public static class AppServiceHttpProjectionModelBuilder
 
         AddAssembly(compilation.Assembly);
         AddAssembly(bodyType.ContainingAssembly);
+        foreach (var reference in compilation.References)
+        {
+            if (compilation.GetAssemblyOrModuleSymbol(reference) is IAssemblySymbol referencedAssembly)
+            {
+                AddAssembly(referencedAssembly);
+            }
+        }
+
         foreach (var assembly in assemblies)
         {
             CollectValidators(compilation, assembly.GlobalNamespace, bodyType, validatorInterface, matches);

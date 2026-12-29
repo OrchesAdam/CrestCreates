@@ -12,11 +12,6 @@ using EnterpriseManagement.Domain.Entities;
 namespace EnterpriseManagement.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IMaterialCategoryAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/material-category",
-    CapabilityIdPrefix = "compat.appservice.material-category")]
 public class MaterialCategoryAppService : CrestAppServiceBase<MaterialCategory, Guid, MaterialCategoryDto, CreateMaterialCategoryDto, UpdateMaterialCategoryDto>, IMaterialCategoryAppService
 {
     private readonly ICurrentTenant _currentTenant;

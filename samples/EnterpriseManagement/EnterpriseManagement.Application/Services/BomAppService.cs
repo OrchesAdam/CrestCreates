@@ -13,11 +13,6 @@ using EnterpriseManagement.Domain.Repositories;
 namespace EnterpriseManagement.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IBomAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/bom",
-    CapabilityIdPrefix = "compat.appservice.bom")]
 public class BomAppService : CrestAppServiceBase<Bom, Guid, BomDto, CreateBomDto, UpdateBomDto>, IBomAppService
 {
     private readonly IBomRepository _bomRepository;

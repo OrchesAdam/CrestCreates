@@ -5,6 +5,7 @@ using System.Text.Json;
 using CrestCreates.Authorization;
 using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Core.Abstractions.Identity;
+using CrestCreates.Domain.Shared.Enums;
 using CrestCreates.Domain.Shared.Permissions;
 using CrestCreates.Sample.AssetManagement.Catalog.Feature.Entries.Permissions;
 using CrestCreates.Runtime.Persistence.PostgreSql;
@@ -185,7 +186,8 @@ public static class AssetPalormGoldenScenario
     private static async Task<int> RunOutboxTrackAsync(WebApplication app)
     {
         using var scope = app.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<AssetExecutionIdentity>().Set(TenantA, "golden-agent-manager");
+        scope.ServiceProvider.GetRequiredService<AssetExecutionIdentity>().Set(
+            TenantA, "golden-agent-manager", dataScope: DataScope.Tenant);
         var recorder = scope.ServiceProvider.GetRequiredService<AssetRecordChangeRecorder>();
 
         var committedCode = $"P5-GOLD-OUT-{Guid.NewGuid():N}";
@@ -250,6 +252,7 @@ public static class AssetPalormGoldenScenario
         client.DefaultRequestHeaders.Add(TenantHeader, tenant);
         client.DefaultRequestHeaders.Add(UserIdHeader, user);
         client.DefaultRequestHeaders.Add(RolesHeader, role);
+        client.DefaultRequestHeaders.Add(AssetExecutionIdentity.DataScopeHeader, "Tenant");
         return client;
     }
 

@@ -447,6 +447,31 @@ public sealed class AgentChatRuntimeTests
         }
     }
 
+    [Fact]
+    public async Task Tool_executor_exception_message_is_not_exposed_in_tool_message()
+    {
+        var bed = TestBed.Create(["erp.stock.read"]);
+        try
+        {
+            bed.Model.Handler = request => HasToolMessage(request)
+                ? Terminal("完成", "Done")
+                : ToolCall("erp.stock.read", "我先查库存");
+            bed.Tools.Handler = _ => throw new InvalidOperationException("sensitive-connection-string-leak");
+            var (session, owner) = await StartRunAsync(bed);
+
+            await DriveAsync(bed, session, owner);
+
+            var messages = await bed.Store.ListMessagesAsync(session.Id);
+            var toolMessage = Assert.Single(messages, message => message.Role == AgentChatMessageRole.Tool);
+            Assert.Contains("TOOL_EXECUTOR_FAILURE", toolMessage.Content, StringComparison.Ordinal);
+            Assert.DoesNotContain("sensitive-connection-string-leak", toolMessage.Content, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await bed.DisposeAsync();
+        }
+    }
+
     private static bool HasToolMessage(AgentChatModelTurnRequest request)
         => request.Messages.Any(message => message.Role == AgentChatMessageRole.Tool);
 

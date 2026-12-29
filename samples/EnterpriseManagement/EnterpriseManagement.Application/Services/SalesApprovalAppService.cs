@@ -17,11 +17,6 @@ using EnterpriseManagement.Domain.Shared.Permissions;
 namespace EnterpriseManagement.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(ISalesApprovalAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/sales-approval",
-    CapabilityIdPrefix = "compat.appservice.sales-approval")]
 public class SalesApprovalAppService(
     IHumanTaskInstanceStore tasks,
     IHumanTaskRuntime runtime,

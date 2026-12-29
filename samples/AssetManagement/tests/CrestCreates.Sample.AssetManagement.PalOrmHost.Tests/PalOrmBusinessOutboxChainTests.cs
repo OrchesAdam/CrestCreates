@@ -1,6 +1,7 @@
 using CrestCreates.Data.Abstractions;
 using CrestCreates.Domain.Exceptions;
 using CrestCreates.Domain.Repositories;
+using CrestCreates.Domain.Shared.Enums;
 using CrestCreates.Sample.AssetManagement.Catalog.Domain;
 using CrestCreates.Sample.AssetManagement.Host;
 using FluentAssertions;
@@ -166,7 +167,8 @@ public sealed class PalOrmBusinessOutboxChainTests : IAsyncLifetime
     private static void SetIdentity(IServiceScope scope) => SetIdentity(scope.ServiceProvider);
 
     private static void SetIdentity(IServiceProvider provider)
-        => provider.GetRequiredService<AssetExecutionIdentity>().Set(TenantA, "p5-manager");
+        => provider.GetRequiredService<AssetExecutionIdentity>().Set(
+            TenantA, "p5-manager", dataScope: DataScope.Tenant);
 
     private async Task<bool> WaitForOutboxDeliveredAsync(string messageId, int minimumAttempts)
     {

@@ -17,6 +17,7 @@
     <Project Path="samples/EnterpriseManagement/EnterpriseManagement.EntityFrameworkCore/EnterpriseManagement.EntityFrameworkCore.csproj" />
     <Project Path="samples/EnterpriseManagement/EnterpriseManagement.Persistence.PalORM/EnterpriseManagement.Persistence.PalORM.csproj" />
     <Project Path="samples/EnterpriseManagement/EnterpriseManagement.Web/EnterpriseManagement.Web.csproj" />
+    <Project Path="samples/EnterpriseManagement/tests/EnterpriseManagement.Tests/EnterpriseManagement.Tests.csproj" />
     <Project Path="samples/SaaSHelpdesk/SaaSHelpdesk.Application.Contracts/SaaSHelpdesk.Application.Contracts.csproj" />
     <Project Path="samples/SaaSHelpdesk/SaaSHelpdesk.Application/SaaSHelpdesk.Application.csproj" />
     <Project Path="samples/SaaSHelpdesk/SaaSHelpdesk.Domain.Shared/SaaSHelpdesk.Domain.Shared.csproj" />
@@ -231,6 +232,7 @@
   </Folder>
   <Folder Name="/src/Integrations/">
     <Project Path="src/Integrations/CrestCreates.Integration.Abstractions/CrestCreates.Integration.Abstractions.csproj" />
+    <Project Path="src/Integrations/CrestCreates.Integration.Cap.EfCore/CrestCreates.Integration.Cap.EfCore.csproj" />
     <Project Path="src/Integrations/CrestCreates.Mcp.Abstractions/CrestCreates.Mcp.Abstractions.csproj" />
     <Project Path="src/Integrations/CrestCreates.Mcp/CrestCreates.Mcp.csproj" />
     <Project Path="src/Integrations/CrestCreates.Mcp.Memory/CrestCreates.Mcp.Memory.csproj" />
@@ -354,6 +356,7 @@
     <Project Path="tests/Runtime/Agent/CrestCreates.Agent.Tools.AotFixture/CrestCreates.Agent.Tools.AotFixture.csproj" />
     <Project Path="tests/Runtime/Agent/CrestCreates.Agent.Tools.E2E.Tests/CrestCreates.Agent.Tools.E2E.Tests.csproj" />
     <Project Path="tests/Runtime/Agent/CrestCreates.Agent.Tools.Tests/CrestCreates.Agent.Tools.Tests.csproj" />
+    <Project Path="tests/Runtime/Agent/CrestCreates.Agent.Tools.LineageProbe.Tests/CrestCreates.Agent.Tools.LineageProbe.Tests.csproj" />
     <Project Path="tests/Shared/CrestCreates.Agent.Tools.Persistence.Testing/CrestCreates.Agent.Tools.Persistence.Testing.csproj" />
   </Folder>
   <Folder Name="/tests/Runtime/Eventing/">

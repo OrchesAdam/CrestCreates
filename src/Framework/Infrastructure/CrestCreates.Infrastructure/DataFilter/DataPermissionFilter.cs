@@ -22,15 +22,15 @@ namespace CrestCreates.Infrastructure.DataFilter
             _dataFilterState = dataFilterState;
         }
 
-        public Task<IQueryable<TEntity>> ApplyFilterAsync<TEntity>(IQueryable<TEntity> query) where TEntity : class
+        public async Task<IQueryable<TEntity>> ApplyFilterAsync<TEntity>(IQueryable<TEntity> query) where TEntity : class
         {
             if (!_currentUser.IsAuthenticated)
             {
-                return Task.FromResult(query);
+                return DenyAll(query);
             }
 
             var dataScope = (DataScope)_currentUser.DataScopeValue;
-            query = ApplyTenantFilterAsync<TEntity>(query).Result;
+            query = await ApplyTenantFilterAsync<TEntity>(query).ConfigureAwait(false);
 
             switch (dataScope)
             {
@@ -43,121 +43,123 @@ namespace CrestCreates.Infrastructure.DataFilter
                 case DataScope.OrganizationAndSub:
                     query = ApplyOrganizationAndSubFilter(query);
                     break;
+                // No data_scope claim (0) keeps the historical tenant-scoped default.
+                case 0:
                 case DataScope.Tenant:
                 case DataScope.All:
+                    break;
                 default:
+                    query = DenyAll(query);
                     break;
             }
 
-            return Task.FromResult(query);
+            return query;
         }
 
         public Task<IQueryable<TEntity>> ApplyTenantFilterAsync<TEntity>(IQueryable<TEntity> query) where TEntity : class
         {
-            if (!_currentUser.IsAuthenticated || string.IsNullOrEmpty(_currentUser.TenantId))
+            if (!_currentUser.IsAuthenticated)
+            {
+                return Task.FromResult(DenyAll(query));
+            }
+
+            if (!typeof(IMustHaveTenant).IsAssignableFrom(typeof(TEntity)))
             {
                 return Task.FromResult(query);
             }
 
-            if (typeof(IMustHaveTenant).IsAssignableFrom(typeof(TEntity)))
+            if (string.IsNullOrWhiteSpace(_currentUser.TenantId))
             {
-                var parameter = Expression.Parameter(typeof(TEntity), "e");
-                var tenantIdProperty = Expression.Property(parameter, nameof(IMustHaveTenant.TenantId));
-                var tenantIdValue = Expression.Constant(_currentUser.TenantId);
-                var equality = Expression.Equal(tenantIdProperty, tenantIdValue);
-                var lambda = Expression.Lambda<Func<TEntity, bool>>(equality, parameter);
-                query = query.Where(lambda);
+                return Task.FromResult(DenyAll(query));
             }
 
-            return Task.FromResult(query);
+            var parameter = Expression.Parameter(typeof(TEntity), "e");
+            var tenantIdProperty = Expression.Property(parameter, nameof(IMustHaveTenant.TenantId));
+            var tenantIdValue = Expression.Constant(_currentUser.TenantId);
+            var equality = Expression.Equal(tenantIdProperty, tenantIdValue);
+            var lambda = Expression.Lambda<Func<TEntity, bool>>(equality, parameter);
+            return Task.FromResult(query.Where(lambda));
         }
 
         public Task<IQueryable<TEntity>> ApplyOrganizationFilterAsync<TEntity>(IQueryable<TEntity> query) where TEntity : class
         {
-            if (!_currentUser.IsAuthenticated || !_currentUser.OrganizationId.HasValue)
+            if (!_currentUser.IsAuthenticated
+                || !_currentUser.OrganizationId.HasValue
+                || !typeof(IMayHaveOrganization).IsAssignableFrom(typeof(TEntity)))
             {
-                return Task.FromResult(query);
+                return Task.FromResult(DenyAll(query));
             }
 
-            if (typeof(IMayHaveOrganization).IsAssignableFrom(typeof(TEntity)))
-            {
-                var parameter = Expression.Parameter(typeof(TEntity), "e");
-                var orgIdProperty = Expression.Property(parameter, nameof(IMayHaveOrganization.OrganizationId));
-                var orgIdValue = Expression.Constant(_currentUser.OrganizationId, typeof(Guid?));
-                var equality = Expression.Equal(orgIdProperty, orgIdValue);
-                var lambda = Expression.Lambda<Func<TEntity, bool>>(equality, parameter);
-                query = query.Where(lambda);
-            }
-
-            return Task.FromResult(query);
+            var parameter = Expression.Parameter(typeof(TEntity), "e");
+            var orgIdProperty = Expression.Property(parameter, nameof(IMayHaveOrganization.OrganizationId));
+            var orgIdValue = Expression.Constant(_currentUser.OrganizationId, typeof(Guid?));
+            var equality = Expression.Equal(orgIdProperty, orgIdValue);
+            var lambda = Expression.Lambda<Func<TEntity, bool>>(equality, parameter);
+            return Task.FromResult(query.Where(lambda));
         }
 
         private IQueryable<TEntity> ApplySelfFilter<TEntity>(IQueryable<TEntity> query) where TEntity : class
         {
-            if (typeof(IHasCreator).IsAssignableFrom(typeof(TEntity)) && Guid.TryParse(_currentUser.Id, out var userId))
+            if (!typeof(IHasCreator).IsAssignableFrom(typeof(TEntity))
+                || !Guid.TryParse(_currentUser.Id, out var userId))
             {
-                var parameter = Expression.Parameter(typeof(TEntity), "e");
-                var creatorIdProperty = Expression.Property(parameter, nameof(IHasCreator.CreatorId));
-                var creatorIdValue = Expression.Constant(userId, typeof(Guid?));
-                var equality = Expression.Equal(creatorIdProperty, creatorIdValue);
-                var lambda = Expression.Lambda<Func<TEntity, bool>>(equality, parameter);
-                query = query.Where(lambda);
+                return DenyAll(query);
             }
 
-            return query;
+            var parameter = Expression.Parameter(typeof(TEntity), "e");
+            var creatorIdProperty = Expression.Property(parameter, nameof(IHasCreator.CreatorId));
+            var creatorIdValue = Expression.Constant(userId, typeof(Guid?));
+            var equality = Expression.Equal(creatorIdProperty, creatorIdValue);
+            var lambda = Expression.Lambda<Func<TEntity, bool>>(equality, parameter);
+            return query.Where(lambda);
         }
 
         private IQueryable<TEntity> ApplyOrganizationFilter<TEntity>(IQueryable<TEntity> query) where TEntity : class
         {
-            if (!_currentUser.OrganizationId.HasValue)
+            if (!_currentUser.OrganizationId.HasValue
+                || !typeof(IMayHaveOrganization).IsAssignableFrom(typeof(TEntity)))
             {
-                return query;
+                return DenyAll(query);
             }
 
-            if (typeof(IMayHaveOrganization).IsAssignableFrom(typeof(TEntity)))
-            {
-                var parameter = Expression.Parameter(typeof(TEntity), "e");
-                var orgIdProperty = Expression.Property(parameter, nameof(IMayHaveOrganization.OrganizationId));
-                var orgIdValue = Expression.Constant(_currentUser.OrganizationId, typeof(Guid?));
-                var equality = Expression.Equal(orgIdProperty, orgIdValue);
-                var lambda = Expression.Lambda<Func<TEntity, bool>>(equality, parameter);
-                query = query.Where(lambda);
-            }
-
-            return query;
+            var parameter = Expression.Parameter(typeof(TEntity), "e");
+            var orgIdProperty = Expression.Property(parameter, nameof(IMayHaveOrganization.OrganizationId));
+            var orgIdValue = Expression.Constant(_currentUser.OrganizationId, typeof(Guid?));
+            var equality = Expression.Equal(orgIdProperty, orgIdValue);
+            var lambda = Expression.Lambda<Func<TEntity, bool>>(equality, parameter);
+            return query.Where(lambda);
         }
 
         private IQueryable<TEntity> ApplyOrganizationAndSubFilter<TEntity>(IQueryable<TEntity> query) where TEntity : class
         {
-            if (_currentUser.OrganizationIds == null || _currentUser.OrganizationIds.Count == 0)
+            if (_currentUser.OrganizationIds is not { Count: > 0 } orgIds
+                || !typeof(IMayHaveOrganization).IsAssignableFrom(typeof(TEntity)))
             {
-                return query;
+                return DenyAll(query);
             }
 
-            if (typeof(IMayHaveOrganization).IsAssignableFrom(typeof(TEntity)))
+            var parameter = Expression.Parameter(typeof(TEntity), "e");
+            var orgIdProperty = Expression.Property(parameter, nameof(IMayHaveOrganization.OrganizationId));
+            Expression? combinedExpression = null;
+
+            foreach (var orgId in orgIds)
             {
-                var parameter = Expression.Parameter(typeof(TEntity), "e");
-                var orgIdProperty = Expression.Property(parameter, nameof(IMayHaveOrganization.OrganizationId));
-                var orgIds = _currentUser.OrganizationIds;
-                Expression? combinedExpression = null;
-
-                foreach (var orgId in orgIds)
-                {
-                    var orgIdValue = Expression.Constant(orgId, typeof(Guid?));
-                    var equality = Expression.Equal(orgIdProperty, orgIdValue);
-                    combinedExpression = combinedExpression == null 
-                        ? equality 
-                        : Expression.OrElse(combinedExpression, equality);
-                }
-
-                if (combinedExpression != null)
-                {
-                    var lambda = Expression.Lambda<Func<TEntity, bool>>(combinedExpression, parameter);
-                    query = query.Where(lambda);
-                }
+                var orgIdValue = Expression.Constant(orgId, typeof(Guid?));
+                var equality = Expression.Equal(orgIdProperty, orgIdValue);
+                combinedExpression = combinedExpression == null
+                    ? equality
+                    : Expression.OrElse(combinedExpression, equality);
             }
 
-            return query;
+            var lambda = Expression.Lambda<Func<TEntity, bool>>(combinedExpression!, parameter);
+            return query.Where(lambda);
+        }
+
+        private static IQueryable<TEntity> DenyAll<TEntity>(IQueryable<TEntity> query) where TEntity : class
+        {
+            var parameter = Expression.Parameter(typeof(TEntity), "e");
+            var predicate = Expression.Lambda<Func<TEntity, bool>>(Expression.Constant(false), parameter);
+            return query.Where(predicate);
         }
     }
 }

@@ -1,4 +1,5 @@
 using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.HumanTask.Abstractions;
 using CrestCreates.MultiTenancy.Abstract;
 using CrestCreates.Runtime.Delivery.Abstractions.Activation;
@@ -7,6 +8,7 @@ using CrestCreates.Runtime.Persistence.Abstractions.State;
 using EnterpriseManagement.Application.Contracts.Events;
 using EnterpriseManagement.Application.Contracts.Interfaces;
 using EnterpriseManagement.Domain.Shared.Constants;
+using EnterpriseManagement.Domain.Shared.Permissions;
 
 namespace EnterpriseManagement.Application.Approval;
 
@@ -17,18 +19,29 @@ namespace EnterpriseManagement.Application.Approval;
 [GenerateOutboxConsumerActivation]
 public sealed partial class ErpAgentApprovalDecisionConsumer : IOutboxRequiredConsumer<HumanTaskCompletedEvent>
 {
+    private static readonly PermissionName[] RequiredPermissions =
+    [
+        new(ErpPermissions.HumanTasks.Complete)
+    ];
+    private static readonly SystemSubject SystemActor = new("erp.consumer.agent-decision", RequiredPermissions);
     private readonly ICurrentTenant _currentTenant;
     private readonly IRuntimeStateContractRegistry _stateRegistry;
     private readonly IAgentApprovalGateway _gateway;
+    private readonly ISystemSubjectExecutionScope _systemScopes;
+    private readonly IPermissionChecker _permissionChecker;
 
     public ErpAgentApprovalDecisionConsumer(
         ICurrentTenant currentTenant,
         IRuntimeStateContractRegistry stateRegistry,
-        IAgentApprovalGateway gateway)
+        IAgentApprovalGateway gateway,
+        ISystemSubjectExecutionScope systemScopes,
+        IPermissionChecker permissionChecker)
     {
         _currentTenant = currentTenant;
         _stateRegistry = stateRegistry;
         _gateway = gateway;
+        _systemScopes = systemScopes;
+        _permissionChecker = permissionChecker;
     }
 
     public const string ConsumerIdValue = ErpContractIds.AgentDecisionConsumerId;
@@ -41,6 +54,8 @@ public sealed partial class ErpAgentApprovalDecisionConsumer : IOutboxRequiredCo
     {
         // Outbox delivery runs in a bare DI scope: establish the persisted tenant before frame access.
         using var tenantScope = await _currentTenant.ChangeAsync(payload.HumanTaskKey.TenantId ?? string.Empty);
+        using var systemFrame = _systemScopes.Begin(SystemActor, payload.HumanTaskKey.TenantId);
+        await _permissionChecker.CheckAsync(RequiredPermissions[0]);
 
         ErpAgentApprovalFact fact;
         try

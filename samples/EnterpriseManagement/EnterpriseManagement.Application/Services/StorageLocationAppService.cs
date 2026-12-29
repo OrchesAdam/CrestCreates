@@ -12,11 +12,6 @@ using EnterpriseManagement.Domain.Entities;
 namespace EnterpriseManagement.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IStorageLocationAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/storage-location",
-    CapabilityIdPrefix = "compat.appservice.storage-location")]
 public class StorageLocationAppService : CrestAppServiceBase<StorageLocation, Guid, StorageLocationDto, CreateStorageLocationDto, UpdateStorageLocationDto>, IStorageLocationAppService
 {
     private readonly ICurrentTenant _currentTenant;

@@ -18,11 +18,6 @@ namespace EnterpriseManagement.Application.Services;
 /// 合同生效（Activate）在同一 PalORM 帧内把商机置为 Won。
 /// </summary>
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(ICrmSalesAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/crm-sales",
-    CapabilityIdPrefix = "compat.appservice.crm-sales")]
 public class CrmSalesAppService : ICrmSalesAppService
 {
     private readonly ICrmRepository _crm;

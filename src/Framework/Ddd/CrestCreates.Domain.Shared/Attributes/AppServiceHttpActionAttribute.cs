@@ -21,13 +21,18 @@ public sealed class AppServiceHttpActionAttribute : Attribute
     /// <summary>Not declared; the verb decides it.</summary>
     public HttpProjectionOperationKind Kind { get; init; } = HttpProjectionOperationKind.Unspecified;
 
-    /// <summary>Permissions the action requires. Empty means "not declared here".</summary>
+    /// <summary>
+    /// Permissions the action requires. Empty means no fine-grained permission is declared, but the
+    /// action still requires an authenticated identity unless <see cref="Context"/> is explicitly
+    /// <see cref="HttpProjectionContextRequirement.Anonymous"/>.
+    /// </summary>
     public string[] Permissions { get; init; } = Array.Empty<string>();
 
     /// <summary>
     /// Execution context the action requires. <see cref="HttpProjectionContextRequirement.Tenant"/>
     /// fails closed when the current tenant is blank; <see cref="HttpProjectionContextRequirement.Anonymous"/>
-    /// must not declare permissions. Unspecified keeps the host-context default.
+    /// must not declare permissions and is the only way to opt out of authentication. Unspecified
+    /// keeps the host-context default, with authentication required when permissions are empty.
     /// </summary>
     public HttpProjectionContextRequirement Context { get; init; } = HttpProjectionContextRequirement.Unspecified;
 

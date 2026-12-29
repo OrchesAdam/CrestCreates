@@ -11,11 +11,6 @@ namespace EnterpriseManagement.Application.Services;
 
 /// <summary>Read-only projection: transactions are immutable facts appended by the posting kernel.</summary>
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IStockTransactionAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/stock-transactions",
-    CapabilityIdPrefix = "compat.appservice.stock-transactions")]
 public class StockTransactionAppService : IStockTransactionAppService
 {
     private readonly ICrestRepositoryBase<StockTransaction, Guid> _repository;

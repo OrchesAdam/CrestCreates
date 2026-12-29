@@ -44,7 +44,7 @@ builder.Services.AddCapabilityRuntime();
 builder.Services.AddSingleton<ISchemaValidator, SchemaValidator>();
 builder.Services.AddCrestCapabilityEndpoints();
 builder.Services.AddCrestPlatformManagementHttp();
-GeneratedAppServiceHttpActivation_EnterpriseManagement_002EApplication.AddGeneratedAppServiceHttp(builder.Services);
+GeneratedAppServiceHttpActivation_EnterpriseManagement_002EWeb.AddGeneratedAppServiceHttp(builder.Services);
 
 builder.Services.AddScoped<
     CrestCreates.Validation.Modules.IValidationService,

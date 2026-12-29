@@ -325,7 +325,10 @@ public static class AppServiceHttpProjectionEmitter
             OperationKind = action.OperationKind,
             Permissions = action.Permissions,
             ContextRequirement = action.ContextRequirement,
-            RequiresAuthenticatedIdentity = action.ContextRequirement == AppServiceHttpContextRequirement.Tenant,
+            // An empty-permission action is authenticated by default; only an explicit Anonymous
+            // declaration opts out. Tenant context always requires an authenticated identity.
+            RequiresAuthenticatedIdentity = action.ContextRequirement == AppServiceHttpContextRequirement.Tenant
+                || (action.ContextRequirement == AppServiceHttpContextRequirement.Host && action.Permissions.Count == 0),
             CapabilityId = action.CapabilityId,
             EndpointId = action.EndpointId,
             Parameters = parameters,

@@ -1,3 +1,5 @@
+using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.HumanTask.Abstractions;
 using CrestCreates.MultiTenancy.Abstract;
 using CrestCreates.Runtime.Delivery.Abstractions.Activation;
@@ -8,6 +10,7 @@ using EnterpriseManagement.Application.Contracts.Interfaces;
 using EnterpriseManagement.Application.Services;
 using EnterpriseManagement.Domain.Shared.Constants;
 using EnterpriseManagement.Domain.Shared.Enums;
+using EnterpriseManagement.Domain.Shared.Permissions;
 
 namespace EnterpriseManagement.Application.Approval;
 
@@ -15,8 +18,16 @@ namespace EnterpriseManagement.Application.Approval;
 public sealed partial class ErpSalesOrderDecisionConsumer(
     ICurrentTenant tenant,
     IRuntimeStateContractRegistry state,
-    ISalesOrderRepository orders) : IOutboxRequiredConsumer<HumanTaskCompletedEvent>
+    ISalesOrderRepository orders,
+    ISystemSubjectExecutionScope systemScopes,
+    IPermissionChecker permissionChecker) : IOutboxRequiredConsumer<HumanTaskCompletedEvent>
 {
+    private static readonly PermissionName[] RequiredPermissions =
+    [
+        new(ErpPermissions.HumanTasks.Complete),
+        new(ErpPermissions.SalesOrders.Update)
+    ];
+    private static readonly SystemSubject SystemActor = new("erp.consumer.sales-decision", RequiredPermissions);
     public const string ConsumerIdValue = ErpContractIds.SalesDecisionConsumerId;
     public string ConsumerId => ConsumerIdValue;
 
@@ -44,6 +55,12 @@ public sealed partial class ErpSalesOrderDecisionConsumer(
 
         var taskTenantId = payload.HumanTaskKey.TenantId;
         using var tenantScope = await tenant.ChangeAsync(taskTenantId ?? string.Empty);
+        using var systemFrame = systemScopes.Begin(SystemActor, taskTenantId);
+        foreach (var permission in RequiredPermissions)
+        {
+            await permissionChecker.CheckAsync(permission);
+        }
+
         if (taskTenantId is not null && !string.Equals(tenant.Id, taskTenantId, StringComparison.Ordinal))
             return OutboxRequiredConsumerResult.Conflict("ERP_SALES_DECISION_TENANT", "Sales approval tenant is unavailable.");
         var tenantId = tenant.GetErpTenantId();

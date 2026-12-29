@@ -47,11 +47,40 @@ public class FeatureAppServiceSecurityTests
         await action.Should().ThrowAsync<CrestPermissionException>();
     }
 
+    [Fact]
+    public async Task Anonymous_IsEnabled_ShouldBeRejected()
+    {
+        var fixture = FeatureAppServiceFixture.Create(
+            currentTenantId: null,
+            grantPermissions: false,
+            authenticated: false);
+
+        var action = async () => await fixture.AppService.IsEnabledAsync("Identity.UserCreationEnabled");
+
+        await action.Should().ThrowAsync<UnauthorizedAccessException>();
+    }
+
+    [Fact]
+    public async Task Authenticated_IsEnabled_ShouldResolveFeature()
+    {
+        var fixture = FeatureAppServiceFixture.Create(
+            currentTenantId: null,
+            grantPermissions: false,
+            authenticated: true);
+
+        var enabled = await fixture.AppService.IsEnabledAsync("Identity.UserCreationEnabled");
+
+        enabled.Should().BeTrue();
+    }
+
     private sealed class FeatureAppServiceFixture
     {
         public FeatureAppService AppService { get; private init; } = null!;
 
-        public static FeatureAppServiceFixture Create(string? currentTenantId, bool grantPermissions)
+        public static FeatureAppServiceFixture Create(
+            string? currentTenantId,
+            bool grantPermissions,
+            bool authenticated = true)
         {
             var repository = new InMemoryFeatureRepository();
             var definitionManager = new FeatureDefinitionManager(new IFeatureDefinitionProvider[] { new CoreFeatureDefinitionProvider() });
@@ -76,6 +105,10 @@ public class FeatureAppServiceSecurityTests
                 .Setup(x => x.IsGrantedAsync(It.IsAny<PermissionName>()))
                 .ReturnsAsync(grantPermissions);
 
+            var currentUser = new Mock<ICurrentUser>();
+            currentUser.SetupGet(x => x.IsAuthenticated).Returns(authenticated);
+            currentUser.SetupGet(x => x.Id).Returns(authenticated ? Guid.NewGuid().ToString() : string.Empty);
+
             var appService = new FeatureAppService(
                 new FeatureManager(
                     definitionManager,
@@ -88,7 +121,8 @@ public class FeatureAppServiceSecurityTests
                 resolver,
                 currentTenant.Object,
                 new FeatureValueAppServiceMapper(),
-                permissionChecker.Object);
+                permissionChecker.Object,
+                currentUser.Object);
 
             return new FeatureAppServiceFixture { AppService = appService };
         }

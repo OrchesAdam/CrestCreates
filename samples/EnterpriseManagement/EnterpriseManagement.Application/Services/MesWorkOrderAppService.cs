@@ -18,11 +18,6 @@ namespace EnterpriseManagement.Application.Services;
 /// 每个操作在显式 <see cref="OrmProvider.PalORM"/> 帧内运行。
 /// </summary>
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IMesWorkOrderAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/mes-work-orders",
-    CapabilityIdPrefix = "compat.appservice.mes-work-orders")]
 public class MesWorkOrderAppService : IMesWorkOrderAppService
 {
     private readonly IMesWorkOrderRepository _workOrders;

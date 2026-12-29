@@ -2,13 +2,14 @@ using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Capability.Abstractions;
 using CrestCreates.Metadata.Abstractions.DescriptorCapability;
 using CrestCreates.MultiTenancy.Abstract;
+using Microsoft.Extensions.Options;
 
 namespace CrestCreates.Capability.Middleware;
 
 /// <summary>
 /// Enforces the descriptor's context contract with the admission facts resolved once at the
-/// request boundary. When an execution frame exists it is the only fact source; ambient
-/// services remain only for non-HTTP capability fixtures that have no frame.
+/// request boundary. When an execution frame exists it is the only fact source; a missing frame
+/// fails closed unless a non-HTTP fixture explicitly opted in to ambient fallback.
 /// </summary>
 public sealed class ContextRequirementMiddleware : ICapabilityPipelineMiddleware
 {
@@ -16,17 +17,20 @@ public sealed class ContextRequirementMiddleware : ICapabilityPipelineMiddleware
     private readonly ICurrentUser? _currentUser;
     private readonly ITenantContext? _tenantContext;
     private readonly IExecutionFrameAccessor? _frameAccessor;
+    private readonly bool _allowAmbientWithoutFrame;
 
     public ContextRequirementMiddleware(
         ICurrentTenant? currentTenant = null,
         ICurrentUser? currentUser = null,
         ITenantContext? tenantContext = null,
-        IExecutionFrameAccessor? frameAccessor = null)
+        IExecutionFrameAccessor? frameAccessor = null,
+        IOptions<CapabilityPipelineOptions>? options = null)
     {
         _currentTenant = currentTenant;
         _currentUser = currentUser;
         _tenantContext = tenantContext;
         _frameAccessor = frameAccessor;
+        _allowAmbientWithoutFrame = options?.Value.AllowAmbientContextWithoutExecutionFrame == true;
     }
 
     public async Task<CapabilityExecutionResult> InvokeAsync(
@@ -34,12 +38,15 @@ public sealed class ContextRequirementMiddleware : ICapabilityPipelineMiddleware
         CapabilityPipelineDelegate next)
     {
         var frame = _frameAccessor?.Frame;
+        var useAmbient = frame is null && _allowAmbientWithoutFrame;
 
         if (context.ContextRequirement == CapabilityContextRequirement.Tenant)
         {
             var tenantId = frame is not null
                 ? frame.TenantId?.Value
-                : _currentTenant is not null ? _currentTenant.Id : _tenantContext?.CurrentTenantId;
+                : useAmbient
+                    ? _currentTenant is not null ? _currentTenant.Id : _tenantContext?.CurrentTenantId
+                    : null;
             if (string.IsNullOrWhiteSpace(tenantId))
             {
                 return CapabilityExecutionResult.Failure(
@@ -55,8 +62,8 @@ public sealed class ContextRequirementMiddleware : ICapabilityPipelineMiddleware
         {
             var authenticated = frame is not null
                 ? frame.IsAuthenticated
-                : _currentUser?.IsAuthenticated == true
-                    || context.Principal?.Identity?.IsAuthenticated == true;
+                : useAmbient && (_currentUser?.IsAuthenticated == true
+                    || context.Principal?.Identity?.IsAuthenticated == true);
             if (!authenticated)
             {
                 return CapabilityExecutionResult.Failure(

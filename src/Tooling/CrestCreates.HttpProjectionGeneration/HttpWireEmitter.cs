@@ -179,7 +179,11 @@ public static class HttpWireEmitter
                 + EnumMethod(action.HttpMethod) + ",");
             Line(builder, QuintIndent + "RoutePattern = \"" + Escape(action.RoutePattern) + "\",");
             Line(builder, QuintIndent + "AuthorizationMode = " + DynamicApi + "CapabilityEndpointAuthorizationMode."
-                + (action.ContextRequirement == AppServiceHttpContextRequirement.Anonymous ? "AllowAnonymous," : "InheritCapability,"));
+                + (action.ContextRequirement == AppServiceHttpContextRequirement.Anonymous
+                    ? "AllowAnonymous,"
+                    : action.RequiresAuthenticatedIdentity && action.Permissions.Count == 0
+                        ? "RequireAuthenticated,"
+                        : "InheritCapability,"));
             Line(builder, QuintIndent + "InputBindings = new " + DynamicApi + "CapabilityEndpointInputBinding[]");
             Line(builder, QuintIndent + "{");
             foreach (var parameter in action.Parameters.Where(parameter => parameter.Source != "CancellationToken"))

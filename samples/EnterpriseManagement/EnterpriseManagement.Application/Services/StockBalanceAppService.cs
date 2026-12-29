@@ -10,11 +10,6 @@ namespace EnterpriseManagement.Application.Services;
 
 /// <summary>Read-only projection: balances are mutated only by the StockPostingManager kernel.</summary>
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IStockBalanceAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/stock-balances",
-    CapabilityIdPrefix = "compat.appservice.stock-balances")]
 public class StockBalanceAppService : IStockBalanceAppService
 {
     private readonly ICrestRepositoryBase<StockBalance, Guid> _repository;

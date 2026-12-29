@@ -36,6 +36,7 @@ public static class CapabilityServiceCollectionExtensions
 
         // Stable hash — required by CapabilityPipeline for descriptor hashing
         services.AddDescriptorStableHash();
+        services.AddOptions<CapabilityPipelineOptions>();
 
         services.TryAddSingleton(builder);
         services.TryAddScoped<ICapabilityPipeline, CapabilityPipeline>();

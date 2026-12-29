@@ -11,6 +11,7 @@ using CrestCreates.Metadata.Abstractions.Bootstrap;
 using CrestCreates.Metadata.Abstractions.DescriptorBinding;
 using CrestCreates.Metadata.Bootstrap;
 using CrestCreates.Metadata.DescriptorCapability;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -45,6 +46,13 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(
 // Add logging (required by pipeline middleware)
 builder.Services.AddLogging();
 
+// Generated empty-permission endpoints require an authenticated identity; the fixture
+// authenticates every request as its single synthetic principal.
+builder.Services.AddAuthentication(FixtureAuthenticationHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, FixtureAuthenticationHandler>(
+        FixtureAuthenticationHandler.SchemeName, _ => { });
+builder.Services.AddAuthorization();
+
 var app = builder.Build();
 
 // The generated contribution owns its source-generated context; install it ahead of the
@@ -64,6 +72,9 @@ if (generatedContexts.Length > 0)
         httpJsonOptions.TypeInfoResolverChain.Insert(0, context!);
     }
 }
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Map capability endpoints (the map is the single authoritative registry aggregation point,
 // including this host's ExplicitHost contributions, followed by JSON contract validation).

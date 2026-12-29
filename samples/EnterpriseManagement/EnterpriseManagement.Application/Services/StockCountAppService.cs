@@ -17,11 +17,6 @@ using EnterpriseManagement.Domain.Shared.Permissions;
 namespace EnterpriseManagement.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IStockCountAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/stock-counts",
-    CapabilityIdPrefix = "compat.appservice.stock-counts")]
 public class StockCountAppService
     : CrestAppServiceBase<StockCount, Guid, StockCountDto, CreateStockCountDto, UpdateStockCountDto>,
       IStockCountAppService

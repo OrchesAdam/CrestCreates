@@ -6,6 +6,7 @@ using CrestCreates.Platform.Agent.Runtime;
 using CrestCreates.Platform.Agent.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 
 namespace CrestCreates.Platform.Agent;
 
@@ -43,6 +44,8 @@ public static class AgentChatServiceCollectionExtensions
         services.TryAddScoped<IAgentChatApprovalService, AgentChatApprovalCoordinator>();
         services.TryAddScoped<IAgentChatAppService, AgentChatAppService>();
         services.TryAddScoped<IAgentChatApprovalAppService, AgentChatApprovalAppService>();
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IHostedService, AgentChatRuntimeCompositionValidator>());
         return services;
     }
 

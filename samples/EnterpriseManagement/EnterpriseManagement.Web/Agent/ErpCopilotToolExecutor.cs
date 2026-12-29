@@ -8,13 +8,14 @@ using EnterpriseManagement.Domain.Entities;
 using EnterpriseManagement.Domain.Shared.AgentCopilot;
 using EnterpriseManagement.Domain.Shared.Enums;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace EnterpriseManagement.Web.Agent;
 
 /// <summary>
-/// Business tool catalog executor (the catalog stays in the sample). Reads call the ERP query
-/// services under the current frame; high-risk drafts write with the run actor as creator and are
-/// admitted only after the framework approval gate resumed the run.
+/// Business tool catalog executor (the catalog stays in the sample). Every invocation passes the
+/// tool governor (actor identity, effective permissions, input schema) before touching business
+/// services; reads and approved drafts run with the trusted run actor context.
 /// </summary>
 public sealed class ErpCopilotToolExecutor(
     IDashboardAppService dashboard,
@@ -25,26 +26,23 @@ public sealed class ErpCopilotToolExecutor(
     ICrestRepositoryBase<Material, Guid> materials,
     IOaRepository oa,
     IUnitOfWorkManager unitOfWorkManager,
-    ISalesOrderAppService? salesOrders = null,
-    IPurchaseOrderAppService? purchaseOrders = null) : IAgentRunToolExecutor
+    ISalesOrderAppService salesOrders,
+    IPurchaseOrderAppService purchaseOrders,
+    ErpCopilotToolGovernor governor,
+    ILogger<ErpCopilotToolExecutor> logger) : IAgentRunToolExecutor
 {
     public async ValueTask<AgentToolObservation> InvokeAsync(
         AgentRunContext context, Guid operationId, AgentToolSelection selection, CancellationToken cancellationToken)
     {
         try
         {
-            return selection.Name switch
+            var decision = await governor.EvaluateAsync(context, selection, cancellationToken);
+            if (decision.Rejection is { } rejection)
             {
-                ErpCopilotTools.DashboardSummary => await DashboardAsync(cancellationToken),
-                ErpCopilotTools.StockBalances => await StockBalancesAsync(selection.Arguments ?? EmptyObject(), cancellationToken),
-                ErpCopilotTools.ProductionOrders => await ProductionOrdersAsync(cancellationToken),
-                ErpCopilotTools.CrmLeads => await CrmLeadsAsync(cancellationToken),
-                ErpCopilotTools.RequisitionDraft => await DraftRequisitionAsync(
-                    context, selection, cancellationToken),
-                ErpCopilotTools.AnnouncementDraft => await DraftAnnouncementAsync(
-                    context, selection, cancellationToken),
-                _ => new AgentToolObservation("UNKNOWN_TOOL", false, null)
-            };
+                return rejection;
+            }
+
+            return await DispatchAsync(context, selection.Name, decision.Arguments, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -52,9 +50,29 @@ public sealed class ErpCopilotToolExecutor(
         }
         catch (Exception exception)
         {
-            return Json("TOOL_FAILED", false, writer => writer.WriteString("error", exception.Message));
+            logger.LogError(
+                exception,
+                "ERP Copilot tool {Tool} failed for run {RunId}.",
+                selection.Name,
+                context.Owner.RunId);
+            return Json("TOOL_FAILED", false, writer => writer.WriteString("error", "工具执行失败，请稍后重试。"));
         }
     }
+
+    private Task<AgentToolObservation> DispatchAsync(
+        AgentRunContext context,
+        string toolName,
+        JsonElement arguments,
+        CancellationToken cancellationToken) => toolName switch
+    {
+        ErpCopilotTools.DashboardSummary => DashboardAsync(cancellationToken),
+        ErpCopilotTools.StockBalances => StockBalancesAsync(arguments, cancellationToken),
+        ErpCopilotTools.ProductionOrders => ProductionOrdersAsync(cancellationToken),
+        ErpCopilotTools.CrmLeads => CrmLeadsAsync(cancellationToken),
+        ErpCopilotTools.RequisitionDraft => DraftRequisitionAsync(context, arguments, cancellationToken),
+        ErpCopilotTools.AnnouncementDraft => DraftAnnouncementAsync(context, arguments, cancellationToken),
+        _ => Task.FromResult(new AgentToolObservation("UNKNOWN_TOOL", false, null))
+    };
 
     private async Task<AgentToolObservation> DashboardAsync(CancellationToken cancellationToken)
     {
@@ -77,7 +95,7 @@ public sealed class ErpCopilotToolExecutor(
             .ToDictionary(material => material.Id);
         var code = ReadString(arguments, "materialCode");
         string? delivery = null;
-        if (arguments.TryGetProperty("checkDelivery", out _) && salesOrders is not null)
+        if (ReadBoolean(arguments, "checkDelivery"))
         {
             var orders = await salesOrders.GetAllAsync(cancellationToken);
             var stock = items.GroupBy(b => (b.MaterialId, b.WarehouseId, b.StorageLocationId))
@@ -100,7 +118,7 @@ public sealed class ErpCopilotToolExecutor(
         }
 
         var inbound = new Dictionary<Guid, decimal>();
-        if (arguments.TryGetProperty("checkPurchases", out _) && purchaseOrders is not null)
+        if (ReadBoolean(arguments, "checkPurchases"))
         {
             var orders = await purchaseOrders.GetAllAsync(cancellationToken);
             inbound = orders.Where(o => o.Status is PurchaseOrderStatus.Confirmed or PurchaseOrderStatus.PartiallyReceived)
@@ -137,6 +155,7 @@ public sealed class ErpCopilotToolExecutor(
                 writer.WriteNumber("incoming", inbound.GetValueOrDefault(material.Id));
                 writer.WriteEndObject();
             }
+
             writer.WriteEndArray();
         });
     }
@@ -183,9 +202,8 @@ public sealed class ErpCopilotToolExecutor(
     }
 
     private Task<AgentToolObservation> DraftRequisitionAsync(
-        AgentRunContext context, AgentToolSelection selection, CancellationToken cancellationToken)
+        AgentRunContext context, JsonElement arguments, CancellationToken cancellationToken)
     {
-        var arguments = selection.Arguments ?? EmptyObject();
         var materialCode = ReadString(arguments, "materialCode") ?? "MAT-001";
         var quantity = ReadDecimal(arguments, "quantity") ?? 5m;
         var unitPrice = ReadDecimal(arguments, "unitPrice") ?? 100m;
@@ -199,8 +217,12 @@ public sealed class ErpCopilotToolExecutor(
         return unitOfWorkManager.ExecuteAsync(async token =>
         {
             var material = await materials.GetQueryable().FirstOrDefaultAsync(
-                              entry => entry.Code == materialCode && entry.TenantId == tenantId, token)
-                          ?? throw new InvalidOperationException($"物料 {materialCode} 不存在。");
+                entry => entry.Code == materialCode && entry.TenantId == tenantId, token);
+            if (material is null)
+            {
+                return Json("MATERIAL_NOT_FOUND", false, writer => writer.WriteString("error", "指定物料不存在。"));
+            }
+
             var number = await GenerateRequisitionNumberAsync(token);
             var requisition = new PurchaseRequisition(Guid.NewGuid(), number, context.ActorId, tenantId);
             requisition.SetNotes(notes);
@@ -229,9 +251,8 @@ public sealed class ErpCopilotToolExecutor(
     }
 
     private Task<AgentToolObservation> DraftAnnouncementAsync(
-        AgentRunContext context, AgentToolSelection selection, CancellationToken cancellationToken)
+        AgentRunContext context, JsonElement arguments, CancellationToken cancellationToken)
     {
-        var arguments = selection.Arguments ?? EmptyObject();
         var title = ReadString(arguments, "title") ?? "Copilot 公告草稿";
         var content = ReadString(arguments, "content") ?? $"Copilot 巡检草稿（{DateTime.UtcNow:O}）";
         var tenantId = context.Execution.TenantId;
@@ -284,18 +305,17 @@ public sealed class ErpCopilotToolExecutor(
         return new AgentToolObservation(code, succeeded, document.RootElement.Clone());
     }
 
-    private static JsonElement EmptyObject()
-    {
-        using var document = JsonDocument.Parse("{}");
-        return document.RootElement.Clone();
-    }
-
     private static string? ReadString(JsonElement arguments, string name)
         => arguments.ValueKind == JsonValueKind.Object
            && arguments.TryGetProperty(name, out var value)
            && value.ValueKind == JsonValueKind.String
             ? value.GetString()
             : null;
+
+    private static bool ReadBoolean(JsonElement arguments, string name)
+        => arguments.ValueKind == JsonValueKind.Object
+           && arguments.TryGetProperty(name, out var value)
+           && value.ValueKind == JsonValueKind.True;
 
     private static decimal? ReadDecimal(JsonElement arguments, string name)
         => arguments.ValueKind == JsonValueKind.Object

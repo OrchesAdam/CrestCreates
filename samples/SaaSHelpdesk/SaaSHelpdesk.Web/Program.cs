@@ -36,7 +36,7 @@ builder.Services.AddCapabilityRuntime();
 builder.Services.AddSingleton<ISchemaValidator, SchemaValidator>();
 builder.Services.AddCrestCapabilityEndpoints();
 // Qualify the Helpdesk activation because the platform assembly also exposes a generated extension.
-GeneratedAppServiceHttpActivation_SaaSHelpdesk_002EApplication.AddGeneratedAppServiceHttp(builder.Services);
+GeneratedAppServiceHttpActivation_SaaSHelpdesk_002EWeb.AddGeneratedAppServiceHttp(builder.Services);
 // Helpdesk serves platform management, including users and audit log queries. Retention requires
 // its own activation with a retention kernel and store.
 builder.Services.AddCrestPlatformManagementHttp();

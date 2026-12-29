@@ -13,7 +13,6 @@ public static class ServiceCollectionExtensions
         services.AddOptions<AopOptions>();
         
         services.AddScoped<IAuditLogger, DefaultAuditLogger>();
-        services.AddScoped<IDataFilterContext, DefaultDataFilterContext>();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddSingleton<ICacheKeyGenerator, DefaultCacheKeyGenerator>();
         services.AddSingleton<IDynamicConfigurationProvider, MemoryConfigurationProvider>();
@@ -37,7 +36,6 @@ public static class ServiceCollectionExtensions
         services.AddOptions<AopOptions>();
         
         services.AddScoped<IAuditLogger, DefaultAuditLogger>();
-        services.AddScoped<IDataFilterContext, DefaultDataFilterContext>();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddSingleton<ICacheKeyGenerator, DefaultCacheKeyGenerator>();
         services.AddScoped<IDynamicConfigurationProvider, DistributedCacheConfigurationProvider>();

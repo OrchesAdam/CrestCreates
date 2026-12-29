@@ -24,8 +24,30 @@ public sealed class ExecutionFrame
         IReadOnlyList<string>? roleNames,
         IReadOnlyList<RoleId>? roleIds,
         IReadOnlyList<ProviderRoleKey>? providerRoleKeys,
-        IEnumerable<PermissionName>? permissions)
+        IEnumerable<PermissionName>? permissions,
+        SystemSubject? systemSubject = null)
     {
+        if (systemSubject is not null)
+        {
+            if (!isAuthenticated)
+            {
+                throw new ArgumentException("A system subject frame must be authenticated.", nameof(isAuthenticated));
+            }
+
+            if (isSuperAdmin)
+            {
+                throw new ArgumentException("A system subject cannot be a super administrator.", nameof(isSuperAdmin));
+            }
+
+            if (subjectId != systemSubject.SubjectId)
+            {
+                throw new ArgumentException("A system subject frame must carry the system subject identity.", nameof(subjectId));
+            }
+
+            permissions = systemSubject.Permissions;
+            authenticationProvider = SystemSubject.AuthenticationProviderName;
+        }
+
         IsAuthenticated = isAuthenticated;
         IsSuperAdmin = isSuperAdmin;
         SubjectId = subjectId;
@@ -38,6 +60,7 @@ public sealed class ExecutionFrame
             ? ImmutableArray<ProviderRoleKey>.Empty
             : ImmutableArray.CreateRange(providerRoleKeys);
         _permissions = permissions?.ToFrozenSet() ?? FrozenSet<PermissionName>.Empty;
+        SystemSubject = systemSubject;
     }
 
     public static ExecutionFrame Anonymous { get; } = CreateAnonymous(tenantId: null);
@@ -65,8 +88,30 @@ public sealed class ExecutionFrame
 
     public IReadOnlySet<PermissionName> Permissions => _permissions;
 
+    /// <summary>Non-null only for explicit background/system execution frames.</summary>
+    public SystemSubject? SystemSubject { get; }
+
+    public bool IsSystemSubject => SystemSubject is not null;
+
     public bool IsGranted(PermissionName permissionName)
         => IsSuperAdmin || _permissions.Contains(permissionName);
+
+    public static ExecutionFrame CreateSystem(SystemSubject systemSubject, TenantId? tenantId = null)
+    {
+        ArgumentNullException.ThrowIfNull(systemSubject);
+        return new ExecutionFrame(
+            isAuthenticated: true,
+            isSuperAdmin: false,
+            subjectId: systemSubject.SubjectId,
+            tenantId: tenantId,
+            subjectTenantId: tenantId,
+            authenticationProvider: SystemSubject.AuthenticationProviderName,
+            roleNames: null,
+            roleIds: null,
+            providerRoleKeys: null,
+            permissions: systemSubject.Permissions,
+            systemSubject: systemSubject);
+    }
 
     public static ExecutionFrame CreateAnonymous(TenantId? tenantId) => new(
         isAuthenticated: false,

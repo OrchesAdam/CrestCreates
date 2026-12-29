@@ -377,6 +377,7 @@ public abstract class CrestAppServiceBase<TEntity, TKey, TDto, TCreateDto, TUpda
 
     public virtual async Task<bool> ExistsAsync(TKey id, CancellationToken cancellationToken = default)
     {
+        await CheckPermissionAsync(ReadPermissionName, cancellationToken);
         var query = Repository.GetQueryable();
         query = await ApplyDataPermissionFilterAsync(query);
         return query.Any(e => e.Id.Equals(id));
@@ -384,6 +385,7 @@ public abstract class CrestAppServiceBase<TEntity, TKey, TDto, TCreateDto, TUpda
 
     public virtual async Task<int> CountAsync(CancellationToken cancellationToken = default)
     {
+        await CheckPermissionAsync(SearchPermissionName, cancellationToken);
         var query = Repository.GetQueryable();
         query = await ApplyDataPermissionFilterAsync(query);
         return query.Count();

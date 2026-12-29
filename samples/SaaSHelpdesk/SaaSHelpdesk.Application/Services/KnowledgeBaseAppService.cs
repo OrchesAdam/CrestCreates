@@ -17,11 +17,6 @@ using SaaSHelpdesk.Domain.Shared.Permissions;
 namespace SaaSHelpdesk.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IKnowledgeBaseAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/knowledge-base",
-    CapabilityIdPrefix = "compat.appservice.knowledge-base")]
 public class KnowledgeBaseAppService : CrestAppServiceBase<KnowledgeBaseArticle, Guid, KnowledgeBaseArticleDto, CreateKnowledgeBaseArticleDto, UpdateKnowledgeBaseArticleDto>, IKnowledgeBaseAppService
 {
     public KnowledgeBaseAppService(

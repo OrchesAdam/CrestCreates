@@ -95,6 +95,11 @@ public sealed class ResourceAuthorizationService : IResourceAuthorizationService
             await RecordBatchDecisionAsync(
                 PermissionDecisionKind.Denied, request.Permission, decisionCode: null).ConfigureAwait(false);
         }
+        else if (_frameAccessor.Frame?.SystemSubject is not null)
+        {
+            await RecordBatchDecisionAsync(
+                PermissionDecisionKind.SystemSubjectGranted, request.Permission, decisionCode: null).ConfigureAwait(false);
+        }
 
         return results;
     }
@@ -411,7 +416,9 @@ public sealed class ResourceAuthorizationService : IResourceAuthorizationService
         PermissionName permission,
         ResourceRef resource)
     {
-        if (result.IsAllowed && result.Code != ResourceAuthorizationDecisionCode.SuperAdminBypass)
+        var frame = _frameAccessor.Frame;
+        if (result.IsAllowed && result.Code != ResourceAuthorizationDecisionCode.SuperAdminBypass &&
+            frame?.SystemSubject is null)
         {
             return;
         }
@@ -419,7 +426,9 @@ public sealed class ResourceAuthorizationService : IResourceAuthorizationService
         await RecordAsync(
             result.Code == ResourceAuthorizationDecisionCode.SuperAdminBypass
                 ? PermissionDecisionKind.SuperAdminBypass
-                : PermissionDecisionKind.Denied,
+                : result.IsAllowed
+                    ? PermissionDecisionKind.SystemSubjectGranted
+                    : PermissionDecisionKind.Denied,
             permission,
             result.Code,
             resource).ConfigureAwait(false);
@@ -447,6 +456,10 @@ public sealed class ResourceAuthorizationService : IResourceAuthorizationService
                 SubjectId = frame?.SubjectId,
                 TenantId = frame?.TenantId,
                 OccurredAt = _timeProvider.GetUtcNow(),
+                Actor = frame?.SystemSubject is not null
+                    ? "system"
+                    : frame?.IsAuthenticated == true ? "user" : null,
+                ActorServiceId = frame?.SystemSubject?.ServiceId,
                 ResourceType = resource?.Type,
                 ResourceId = resource?.Id,
                 ResourceDecisionCode = decisionCode

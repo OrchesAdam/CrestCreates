@@ -24,11 +24,6 @@ using System.Threading;
 namespace SaaSHelpdesk.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(ITicketAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/ticket",
-    CapabilityIdPrefix = "compat.appservice.ticket")]
 public class TicketAppService : CrestAppServiceBase<Ticket, Guid, TicketDto, CreateTicketDto, UpdateTicketDto>, ITicketAppService
 {
     protected override bool RequiresConcurrencyStampOnUpdate => true;

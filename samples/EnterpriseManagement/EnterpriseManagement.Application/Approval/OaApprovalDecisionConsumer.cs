@@ -1,3 +1,5 @@
+using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Data.Abstractions;
 using CrestCreates.HumanTask.Abstractions;
 using CrestCreates.MultiTenancy.Abstract;
@@ -8,6 +10,7 @@ using EnterpriseManagement.Application.Contracts.Events;
 using EnterpriseManagement.Application.Contracts.Interfaces;
 using EnterpriseManagement.Domain.Shared.Constants;
 using EnterpriseManagement.Domain.Shared.Enums;
+using EnterpriseManagement.Domain.Shared.Permissions;
 
 namespace EnterpriseManagement.Application.Approval;
 
@@ -19,21 +22,32 @@ namespace EnterpriseManagement.Application.Approval;
 [GenerateOutboxConsumerActivation]
 public sealed partial class OaApprovalDecisionConsumer : IOutboxRequiredConsumer<HumanTaskCompletedEvent>
 {
+    private static readonly PermissionName[] RequiredPermissions =
+    [
+        new(ErpPermissions.HumanTasks.Complete)
+    ];
+    private static readonly SystemSubject SystemActor = new("erp.consumer.oa-decision", RequiredPermissions);
     private readonly ICurrentTenant _currentTenant;
     private readonly IRuntimeStateContractRegistry _stateRegistry;
     private readonly IOaRepository _repository;
     private readonly IUnitOfWorkManager _unitOfWorkManager;
+    private readonly ISystemSubjectExecutionScope _systemScopes;
+    private readonly IPermissionChecker _permissionChecker;
 
     public OaApprovalDecisionConsumer(
         ICurrentTenant currentTenant,
         IRuntimeStateContractRegistry stateRegistry,
         IOaRepository repository,
-        IUnitOfWorkManager unitOfWorkManager)
+        IUnitOfWorkManager unitOfWorkManager,
+        ISystemSubjectExecutionScope systemScopes,
+        IPermissionChecker permissionChecker)
     {
         _currentTenant = currentTenant;
         _stateRegistry = stateRegistry;
         _repository = repository;
         _unitOfWorkManager = unitOfWorkManager;
+        _systemScopes = systemScopes;
+        _permissionChecker = permissionChecker;
     }
 
     public const string ConsumerIdValue = ErpContractIds.OaDecisionConsumerId;
@@ -46,6 +60,8 @@ public sealed partial class OaApprovalDecisionConsumer : IOutboxRequiredConsumer
     {
         // Outbox delivery runs in a bare DI scope: establish the persisted tenant before frame access.
         using var tenantScope = await _currentTenant.ChangeAsync(payload.HumanTaskKey.TenantId ?? string.Empty);
+        using var systemFrame = _systemScopes.Begin(SystemActor, payload.HumanTaskKey.TenantId);
+        await _permissionChecker.CheckAsync(RequiredPermissions[0]);
 
         OaApprovalDecisionFact fact;
         try
