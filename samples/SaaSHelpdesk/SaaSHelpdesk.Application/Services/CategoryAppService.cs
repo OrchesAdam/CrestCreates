@@ -18,11 +18,6 @@ using SaaSHelpdesk.Domain.Shared.Permissions;
 namespace SaaSHelpdesk.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(ICategoryAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/category",
-    CapabilityIdPrefix = "compat.appservice.category")]
 public class CategoryAppService : CrestAppServiceBase<Category, Guid, CategoryDto, CreateCategoryDto, UpdateCategoryDto>, ICategoryAppService
 {
     public CategoryAppService(

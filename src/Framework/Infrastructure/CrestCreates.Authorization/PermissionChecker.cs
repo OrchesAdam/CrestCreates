@@ -56,6 +56,15 @@ public class PermissionChecker : IPermissionChecker
         }
 
         var granted = frame.IsGranted(permissionName);
+        if (frame.SystemSubject is not null)
+        {
+            await RecordDecisionAsync(
+                granted ? PermissionDecisionKind.SystemSubjectGranted : PermissionDecisionKind.Denied,
+                frame,
+                new[] { permissionName }).ConfigureAwait(false);
+            return granted;
+        }
+
         if (!granted)
         {
             await RecordDecisionAsync(
@@ -94,12 +103,17 @@ public class PermissionChecker : IPermissionChecker
             return new MultiplePermissionGrantResult(result);
         }
 
+        var grantedNames = new List<PermissionName>();
         var denied = new List<PermissionName>();
         foreach (var permissionName in permissionNames)
         {
             var granted = frame.IsGranted(permissionName);
             result[permissionName] = granted;
-            if (!granted)
+            if (granted)
+            {
+                grantedNames.Add(permissionName);
+            }
+            else
             {
                 denied.Add(permissionName);
             }
@@ -108,6 +122,12 @@ public class PermissionChecker : IPermissionChecker
         if (denied.Count > 0)
         {
             await RecordDecisionAsync(PermissionDecisionKind.Denied, frame, denied).ConfigureAwait(false);
+        }
+
+        if (frame.SystemSubject is not null && grantedNames.Count > 0)
+        {
+            await RecordDecisionAsync(
+                PermissionDecisionKind.SystemSubjectGranted, frame, grantedNames).ConfigureAwait(false);
         }
 
         return new MultiplePermissionGrantResult(result);
@@ -139,7 +159,11 @@ public class PermissionChecker : IPermissionChecker
                 PermissionNames = permissionNames is IReadOnlyList<PermissionName> list ? list : new List<PermissionName>(permissionNames),
                 SubjectId = frame?.SubjectId,
                 TenantId = frame?.TenantId,
-                OccurredAt = _timeProvider.GetUtcNow()
+                OccurredAt = _timeProvider.GetUtcNow(),
+                Actor = frame?.SystemSubject is not null
+                    ? "system"
+                    : frame?.IsAuthenticated == true ? "user" : null,
+                ActorServiceId = frame?.SystemSubject?.ServiceId
             }).ConfigureAwait(false);
         }
         catch (Exception exception)

@@ -22,6 +22,7 @@ public static class AuthorizationServiceCollectionExtensions
         // Singleton: the AsyncLocal frame must survive child DI scopes (requiresNew units of work)
         // within one request execution; a scoped registration would hand child scopes an empty holder.
         services.TryAddSingleton<IExecutionFrameAccessor, ExecutionFrameAccessor>();
+        services.TryAddSingleton<ISystemSubjectExecutionScope, SystemSubjectExecutionScope>();
         services.TryAddScoped<IExecutionFrameResolver, ExecutionFrameResolver>();
         services.TryAddScoped<ICurrentUser, CurrentUser>();
         services.TryAddScoped<TenantPermissionScopeValidator>();

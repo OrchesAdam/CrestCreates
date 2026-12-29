@@ -12,11 +12,6 @@ using EnterpriseManagement.Domain.Entities;
 namespace EnterpriseManagement.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IWarehouseAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/warehouse",
-    CapabilityIdPrefix = "compat.appservice.warehouse")]
 public class WarehouseAppService : CrestAppServiceBase<Warehouse, Guid, WarehouseDto, CreateWarehouseDto, UpdateWarehouseDto>, IWarehouseAppService
 {
     private readonly ICurrentTenant _currentTenant;

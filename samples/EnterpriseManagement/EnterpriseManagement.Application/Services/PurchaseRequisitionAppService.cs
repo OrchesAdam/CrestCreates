@@ -17,11 +17,6 @@ using EnterpriseManagement.Domain.Shared.Permissions;
 namespace EnterpriseManagement.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IPurchaseRequisitionAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/purchase-requisitions",
-    CapabilityIdPrefix = "compat.appservice.purchase-requisitions")]
 public class PurchaseRequisitionAppService
     : CrestAppServiceBase<PurchaseRequisition, Guid, PurchaseRequisitionDto, CreatePurchaseRequisitionDto, UpdatePurchaseRequisitionDto>,
       IPurchaseRequisitionAppService

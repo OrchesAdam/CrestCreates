@@ -135,7 +135,57 @@ public sealed class PalOrmTenantDataPermissionContractTests : PalOrmRepositoryTe
 
         (await repository.GetListAsync()).Select(d => d.Id)
             .Should().BeEquivalentTo(new[] { own, foreign },
-                "no authenticated scope means no ownership predicate, but the tenant gate stays");
+                "internal scopes without an authenticated user keep the tenant gate only; HTTP entry points enforce authentication");
+
+        await work.UnitOfWorkScope.CompleteAsync();
+    }
+
+    [Fact]
+    public async Task Restricted_scopes_without_required_facts_are_denied()
+    {
+        Tenant.Id = "tenant-a";
+        var id = Guid.NewGuid();
+        SeedDoc(id, tenantId: "tenant-a", name: "seed", creatorId: CurrentUser);
+
+        await using var work = await BeginWorkScopeAsync();
+        await work.UnitOfWorkScope.StartAsync();
+
+        User = new FixedCurrentUser
+        {
+            Id = "not-a-guid",
+            IsAuthenticated = true,
+            DataScopeValue = (int)DataScope.Self
+        };
+        var selfRepository = NewDocRepository(ResolveUnitOfWork(work.Scope));
+        (await selfRepository.GetListAsync()).Should().BeEmpty("Self scope needs a valid subject id and creator marker");
+
+        User = new FixedCurrentUser
+        {
+            Id = CurrentUser.ToString(),
+            IsAuthenticated = true,
+            DataScopeValue = (int)DataScope.Organization
+        };
+        var orgRepository = NewDocRepository(ResolveUnitOfWork(work.Scope));
+        (await orgRepository.GetListAsync()).Should().BeEmpty("Organization scope needs a resolved organization id");
+
+        User = new FixedCurrentUser
+        {
+            Id = CurrentUser.ToString(),
+            IsAuthenticated = true,
+            DataScopeValue = (int)DataScope.OrganizationAndSub,
+            OrganizationIds = Array.Empty<Guid>()
+        };
+        var orgSubRepository = NewDocRepository(ResolveUnitOfWork(work.Scope));
+        (await orgSubRepository.GetListAsync()).Should().BeEmpty("OrganizationAndSub scope needs at least one organization root");
+
+        User = new FixedCurrentUser
+        {
+            Id = CurrentUser.ToString(),
+            IsAuthenticated = true,
+            DataScopeValue = 99
+        };
+        var invalidRepository = NewDocRepository(ResolveUnitOfWork(work.Scope));
+        (await invalidRepository.GetListAsync()).Should().BeEmpty("unknown data-scope values fail closed");
 
         await work.UnitOfWorkScope.CompleteAsync();
     }

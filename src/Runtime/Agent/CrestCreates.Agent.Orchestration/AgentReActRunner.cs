@@ -1,6 +1,4 @@
 using System.Collections.Immutable;
-using System.Security.Cryptography;
-using System.Text.Json;
 
 namespace CrestCreates.Agent.Orchestration;
 
@@ -45,29 +43,28 @@ public sealed class AgentReActRunner(AgentRunCoordinator coordinator, TimeProvid
 
         using var timeout = new CancellationTokenSource(remainingTime, clock);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+        var kernel = new AgentRunTurnKernel(coordinator);
         var transcript = ImmutableArray.CreateBuilder<AgentToolExchange>();
         for (var index = 0; index < maxRounds; index++)
         {
             var token = stop.Token;
             context = await coordinator.ReadContextAsync(key, owner, token);
             var snapshot = await coordinator.ReadRunStateAsync(key, owner, token);
-            var modelOperation = OperationId(owner, index, 0);
-            var toolOperation = OperationId(owner, index, 1);
-            var modelReceipt = ReadReceipt(snapshot, owner, modelOperation);
-            var decision = modelReceipt?.ModelDecision;
+            var modelOperation = kernel.ResolveModel(snapshot, owner, index);
+            var decision = modelOperation.Decision;
             if (decision is null)
             {
-                var allocation = Math.Min(maxTokensPerRound, context.RemainingBudget.ModelTokens);
-                if (allocation <= 0 && modelReceipt is null)
+                var allocation = await kernel.TryReserveModelTurnAsync(
+                    key, owner, modelOperation.OperationId, context, maxTokensPerRound, modelOperation.Receipt, token);
+                if (allocation is null)
                 {
                     return await coordinator.FinishAsync(key, owner, new(AgentResultKind.Failed, "ModelBudgetExhausted"), token);
                 }
 
-                await ClaimAsync(key, owner, modelOperation, new(allocation, 0), modelReceipt, token);
-                var response = await model.ExecuteAsync(new(context, index + 1, allocation, transcript.ToImmutable()), token);
-                decision = CheckDecision(response.Decision, context);
-                await coordinator.ReconcileAsync(key, owner, modelOperation,
-                    new AgentModelTurnReconciliation(response.UsedTokens, decision), cancellationToken);
+                var response = await model.ExecuteAsync(new(context, index + 1, allocation.Value, transcript.ToImmutable()), token);
+                decision = await kernel.CompleteModelTurnAsync(
+                    key, owner, modelOperation.OperationId, context, response.UsedTokens, response.Decision,
+                    cancellationToken);
             }
 
             if (decision.Result is { } result)
@@ -76,76 +73,25 @@ public sealed class AgentReActRunner(AgentRunCoordinator coordinator, TimeProvid
             }
 
             var selection = decision.Tool!;
-            var toolReceipt = ReadReceipt(snapshot, owner, toolOperation);
-            var observation = toolReceipt?.ToolObservation;
+            var toolOperation = kernel.ResolveTool(snapshot, owner, index);
+            var observation = toolOperation.Observation;
             if (observation is null)
             {
                 context = await coordinator.ReadContextAsync(key, owner, token);
-                if (context.RemainingBudget.ToolCalls <= 0 && toolReceipt is null)
+                if (!await kernel.TryReserveToolCallAsync(
+                        key, owner, toolOperation.OperationId, context, toolOperation.Receipt, token))
                 {
                     return await coordinator.FinishAsync(key, owner, new(AgentResultKind.Failed, "ToolBudgetExhausted"), token);
                 }
 
-                await ClaimAsync(key, owner, toolOperation, new(0, 1), toolReceipt, token);
-                observation = await tools.InvokeAsync(context, toolOperation, selection, token);
-                ArgumentException.ThrowIfNullOrWhiteSpace(observation.Code);
-                observation = observation with { StructuredOutput = observation.StructuredOutput?.Clone() };
-                await coordinator.ReconcileAsync(key, owner, toolOperation,
-                    new AgentToolObservationReconciliation(observation), cancellationToken);
+                observation = await tools.InvokeAsync(context, toolOperation.OperationId, selection, token);
+                observation = await kernel.CompleteToolCallAsync(
+                    key, owner, toolOperation.OperationId, observation, cancellationToken);
             }
 
             transcript.Add(new(selection, observation));
         }
 
         return await coordinator.FinishAsync(key, owner, new(AgentResultKind.Failed, "RoundLimitReached"), stop.Token);
-    }
-
-    private static AgentBudgetReservation? ReadReceipt(AgentRunSnapshot snapshot, AgentRunOwner owner, Guid operation)
-    {
-        // Legacy receipts can be recovered by ReAct's operation ID, which already incorporates the owner epoch.
-        return snapshot.Reservations.TryGetValue(operation, out var receipt) &&
-            (receipt.OwnerEpoch == owner.Epoch || receipt.OwnerEpoch == 0) ? receipt : null;
-    }
-
-    private async ValueTask ClaimAsync(AgentExecutionKey key, AgentRunOwner owner, Guid operation,
-        AgentBudget budget, AgentBudgetReservation? receipt, CancellationToken cancellationToken)
-    {
-        if (receipt is not null || !await coordinator.ReserveAsync(key, owner, operation, budget, cancellationToken))
-        {
-            throw new InvalidOperationException($"Agent operation {operation:N} has no confirmed receipt and requires reconciliation.");
-        }
-    }
-
-    private static AgentModelDecision CheckDecision(AgentModelDecision decision, AgentRunContext context)
-    {
-        if (decision is { Tool: null, Result.Kind: AgentResultKind.Returned or AgentResultKind.Failed })
-        {
-            return decision;
-        }
-
-        if (decision is not { Tool: { } tool, Result: null } || string.IsNullOrWhiteSpace(tool.Name) ||
-            tool.Arguments is { ValueKind: not JsonValueKind.Object })
-        {
-            return new(null, new(AgentResultKind.Failed, "InvalidModelDecision"));
-        }
-
-        if (!context.Tools.Contains(tool.Name, StringComparer.Ordinal))
-        {
-            return new(null, new(AgentResultKind.Failed, "ToolNotGranted"));
-        }
-
-        return decision with { Tool = tool with { Arguments = tool.Arguments?.Clone() } };
-    }
-
-    private static Guid OperationId(AgentRunOwner owner, int round, byte action)
-    {
-        Span<byte> material = stackalloc byte[29];
-        owner.RunId.TryWriteBytes(material);
-        System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(material[16..], owner.Epoch);
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(material[24..], round);
-        material[28] = action;
-        Span<byte> hash = stackalloc byte[32];
-        SHA256.HashData(material, hash);
-        return new(hash[..16]);
     }
 }

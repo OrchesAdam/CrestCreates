@@ -1,3 +1,5 @@
+using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Data.Abstractions;
 using CrestCreates.Domain.Repositories;
 using CrestCreates.Domain.Repositories.Permission;
@@ -7,6 +9,7 @@ using EnterpriseManagement.Application.Services;
 using EnterpriseManagement.Application.Contracts.Interfaces;
 using EnterpriseManagement.Domain.Entities;
 using EnterpriseManagement.Domain.Shared.Enums;
+using EnterpriseManagement.Domain.Shared.Permissions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -28,12 +31,27 @@ public sealed class LowStockScanJob(
     IUnitOfWorkManager unitOfWorkManager,
     IConfiguration configuration,
     ILogger<LowStockScanJob> logger,
+    ISystemSubjectExecutionScope systemScopes,
+    IPermissionChecker permissionChecker,
     IPurchaseOrderRepository? orders = null) : IJob
 {
     private const string NotesPrefix = "Copilot 低库存补货建议";
+    private static readonly PermissionName[] RequiredPermissions =
+    [
+        new(ErpPermissions.StockBalances.Search),
+        new(ErpPermissions.Materials.Search),
+        new(ErpPermissions.PurchaseRequisitions.Create)
+    ];
+    private static readonly SystemSubject SystemActor = new("erp.job.low-stock-scan", RequiredPermissions);
 
     public async Task ExecuteAsync(JobExecutionContext<NoArgs> context, CancellationToken ct = default)
     {
+        using var systemFrame = systemScopes.Begin(SystemActor);
+        foreach (var permission in RequiredPermissions)
+        {
+            await permissionChecker.CheckAsync(permission);
+        }
+
         List<Guid> tenantIds;
         using (tenant.Change((ITenantInfo?)null))
         {
@@ -50,6 +68,7 @@ public sealed class LowStockScanJob(
         {
             var tenantKey = tenantId.ToString();
             using var tenantScope = await tenant.ChangeAsync(tenantKey);
+            using var tenantFrame = systemScopes.Begin(SystemActor, tenantKey);
             var requester = await users.FindByUserNameAsync(adminUserName, tenantKey, ct);
             if (requester is null)
             {

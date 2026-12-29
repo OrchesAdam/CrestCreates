@@ -121,6 +121,113 @@ public class AgentCopilotHttpTests : IClassFixture<EnterpriseManagementWebApplic
     }
 
     [Fact]
+    public async Task Tool_execution_requires_the_actor_business_permission()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var (admin, _) = await CreateAuthenticatedClientAsync("admin", AdminPassword, HostTenantName);
+        var tenantId = await GetTenantIdAsync(admin);
+
+        var userName = $"copilot-no-tool-{suffix}";
+        await CreateUserAsync(admin, userName, tenantId);
+        var (limited, _) = await CreateAuthenticatedClientAsync(userName, UserPassword, tenantId);
+        var subjectId = await GetSubjectIdAsync(limited);
+        foreach (var permission in new[]
+                 {
+                     "AgentChat.SessionSearch",
+                     "AgentChat.SessionCreate",
+                     "AgentChat.SessionUse"
+                 })
+        {
+            await GrantAsync(admin, subjectId, permission, tenantId);
+        }
+
+        var session = await PostAsync<AgentSessionDto>(limited, "/api/agent-sessions",
+            new { title = "无业务权限" });
+        var detail = await PostAsync<AgentSessionDetailDto>(
+            limited, $"/api/agent-sessions/{session.Id}/messages", new { content = "请汇总本月经营看板" });
+
+        detail.Session.Status.Should().Be("completed");
+        var toolMessage = detail.Messages.Single(message => message.Role == "tool");
+        toolMessage.ToolName.Should().Be("erp.dashboard.summary");
+        toolMessage.Content.Should().Contain("TOOL_FORBIDDEN");
+        toolMessage.Content.Should().NotContain("pendingRequisitions",
+            "the tool must not reach the business query without its permission");
+    }
+
+    [Fact]
+    public async Task Tool_execution_allows_actor_with_the_business_permission()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var (admin, _) = await CreateAuthenticatedClientAsync("admin", AdminPassword, HostTenantName);
+        var tenantId = await GetTenantIdAsync(admin);
+
+        var userName = $"copilot-dashboard-{suffix}";
+        await CreateUserAsync(admin, userName, tenantId);
+        var (limited, _) = await CreateAuthenticatedClientAsync(userName, UserPassword, tenantId);
+        var subjectId = await GetSubjectIdAsync(limited);
+        foreach (var permission in new[]
+                 {
+                     "AgentChat.SessionSearch",
+                     "AgentChat.SessionCreate",
+                     "AgentChat.SessionUse",
+                     "Dashboard.Get"
+                 })
+        {
+            await GrantAsync(admin, subjectId, permission, tenantId);
+        }
+
+        var session = await PostAsync<AgentSessionDto>(limited, "/api/agent-sessions",
+            new { title = "有业务权限" });
+        var detail = await PostAsync<AgentSessionDetailDto>(
+            limited, $"/api/agent-sessions/{session.Id}/messages", new { content = "请汇总本月经营看板" });
+
+        detail.Session.Status.Should().Be("completed");
+        var toolMessage = detail.Messages.Single(message => message.Role == "tool");
+        toolMessage.ToolName.Should().Be("erp.dashboard.summary");
+        toolMessage.Content.Should().Contain("pendingRequisitions");
+        toolMessage.Content.Should().NotContain("TOOL_FORBIDDEN");
+    }
+
+    [Fact]
+    public async Task Conditional_stock_tool_permissions_are_enforced()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var (admin, _) = await CreateAuthenticatedClientAsync("admin", AdminPassword, HostTenantName);
+        var tenantId = await GetTenantIdAsync(admin);
+
+        var userName = $"copilot-stock-{suffix}";
+        await CreateUserAsync(admin, userName, tenantId);
+        var (limited, _) = await CreateAuthenticatedClientAsync(userName, UserPassword, tenantId);
+        var subjectId = await GetSubjectIdAsync(limited);
+        foreach (var permission in new[]
+                 {
+                     "AgentChat.SessionSearch",
+                     "AgentChat.SessionCreate",
+                     "AgentChat.SessionUse",
+                     "CrmLead.Search",
+                     "MesProductionOrder.Search",
+                     "StockBalance.Search",
+                     "OaAnnouncement.Create"
+                 })
+        {
+            await GrantAsync(admin, subjectId, permission, tenantId);
+        }
+
+        var session = await PostAsync<AgentSessionDto>(limited, "/api/agent-sessions",
+            new { title = "交付风险条件权限" });
+        var detail = await PostAsync<AgentSessionDetailDto>(
+            limited, $"/api/agent-sessions/{session.Id}/messages", new { content = "分析订单交付风险" });
+
+        detail.Session.Status.Should().Be("waiting-approval");
+        detail.Messages.Where(message => message.Role == "tool").Select(message => message.ToolName)
+            .Should().Contain(["erp.crm.leads", "erp.mes.production-orders", "erp.stock.balances"]);
+        var stockMessage = detail.Messages.Single(message =>
+            message.Role == "tool" && message.ToolName == "erp.stock.balances");
+        stockMessage.Content.Should().Contain("TOOL_FORBIDDEN",
+            "the delivery check requires SalesOrder.Search");
+    }
+
+    [Fact]
     public async Task Session_memory_is_recorded_and_recalled_by_the_next_run()
     {
         var (client, _) = await CreateAuthenticatedClientAsync("admin", AdminPassword, HostTenantName);

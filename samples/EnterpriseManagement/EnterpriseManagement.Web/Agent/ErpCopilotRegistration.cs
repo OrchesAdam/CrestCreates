@@ -26,6 +26,7 @@ public static class ErpCopilotRegistration
         services.AddCrestPlatformAgentHttp();
         services.AddAgentMemoryReadRuntime();
         services.AddScoped<IAgentChatModel, ErpCopilotModel>();
+        services.AddScoped<ErpCopilotToolGovernor>();
         services.AddScoped<IAgentRunToolExecutor, ErpCopilotToolExecutor>();
         services.AddScoped<IAgentChatMemory, ErpCopilotMemory>();
         services.AddScoped<IAgentChatAccountability, ErpCopilotAccountability>();

@@ -135,7 +135,7 @@ public class DataPermissionFilterBuilderTests
     }
 
     [Fact]
-    public void Build_WithTenantIdField_ButNullTenantId_SkipsTenantRule()
+    public void Build_WithTenantIdField_ButNullTenantId_ReturnsDenied()
     {
         var scope = new DataPermissionScope
         {
@@ -149,7 +149,46 @@ public class DataPermissionFilterBuilderTests
             TenantIdField = "TenantId"
         };
         var filter = _builder.Build(scope, mapping);
-        filter.Rules.Should().HaveCount(1);
+        filter.IsDenied.Should().BeTrue("a declared tenant field requires a resolved tenant context");
+        filter.IsUnrestricted.Should().BeFalse();
+        filter.Rules.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Build_AllScope_WithTenantIdField_ButNullTenantId_ReturnsDenied()
+    {
+        var scope = new DataPermissionScope
+        {
+            Kind = DataPermissionScopeKind.All,
+            TenantId = null
+        };
+        var mapping = new DataPermissionFieldMapping { TenantIdField = "TenantId" };
+        var filter = _builder.Build(scope, mapping);
+
+        filter.IsDenied.Should().BeTrue();
+        filter.IsUnrestricted.Should().BeFalse();
+        filter.Rules.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Build_SelfScope_WithTenantIdField_ButNullTenantId_ReturnsDenied()
+    {
+        var scope = new DataPermissionScope
+        {
+            Kind = DataPermissionScopeKind.Self,
+            UserId = "user-1",
+            TenantId = null
+        };
+        var mapping = new DataPermissionFieldMapping
+        {
+            UserIdField = "CreatorId",
+            TenantIdField = "TenantId"
+        };
+        var filter = _builder.Build(scope, mapping);
+
+        filter.IsDenied.Should().BeTrue();
+        filter.IsUnrestricted.Should().BeFalse();
+        filter.Rules.Should().BeEmpty();
     }
 
     [Fact]

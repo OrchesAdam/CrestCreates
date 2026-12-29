@@ -7,6 +7,7 @@ using CrestCreates.Capability.Abstractions;
 using CrestCreates.DynamicApi;
 using CrestCreates.Metadata;
 using CrestCreates.Metadata.Abstractions;
+using CrestCreates.Metadata.Abstractions.DescriptorCapability;
 using CrestCreates.Metadata.Abstractions.Registry;
 using CrestCreates.Metadata.DescriptorCapability;
 using CrestCreates.Metadata.Registry;
@@ -95,6 +96,27 @@ public class CapabilityEndpointAuthorizationAndIdentityTests
     }
 
     [Fact]
+    public void InheritCapability_with_authenticated_identity_requires_authentication()
+    {
+        var capability = CreateCapability(
+            "inherit.authenticated",
+            identityRequirement: CapabilityIdentityRequirement.Authenticated);
+        var endpoint = CreateEndpoint("inherit.authenticated.http", capability.Id, "/api/inherit-authenticated",
+            CapabilityEndpointAuthorizationMode.InheritCapability);
+        var (provider, endpoints) = BuildHostWithSingleContribution(capability, endpoint);
+
+        using (provider)
+        {
+            endpoints.MapCrestCapabilityEndpoints();
+
+            var mapped = GetRouteEndpoints(endpoints).Single();
+            mapped.Metadata.GetMetadata<IAuthorizeData>().Should().NotBeNull();
+            mapped.Metadata.GetMetadata<IAllowAnonymous>().Should().BeNull(
+                "an identity-bearing capability is never anonymous, even when inherited");
+        }
+    }
+
+    [Fact]
     public void Explicit_allow_anonymous_keeps_the_reachability_marker()
     {
         var capability = CreateCapability("public.open");
@@ -172,14 +194,18 @@ public class CapabilityEndpointAuthorizationAndIdentityTests
         return services;
     }
 
-    private static CapabilityDescriptor CreateCapability(string id, string[]? permissions = null)
+    private static CapabilityDescriptor CreateCapability(
+        string id,
+        string[]? permissions = null,
+        CapabilityIdentityRequirement identityRequirement = CapabilityIdentityRequirement.None)
         => new()
         {
             Id = id,
             Name = id,
             Version = 1,
             State = DescriptorState.Active,
-            Permissions = permissions ?? []
+            Permissions = permissions ?? [],
+            IdentityRequirement = identityRequirement
         };
 
     private static CapabilityEndpointDescriptor CreateEndpoint(

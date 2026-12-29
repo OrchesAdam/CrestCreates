@@ -23,11 +23,6 @@ using EnterpriseManagement.Application.Approval;
 namespace EnterpriseManagement.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(ISalesOrderAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/sales-orders",
-    CapabilityIdPrefix = "compat.appservice.sales-orders")]
 public class SalesOrderAppService(
     ISalesOrderRepository repository,
     IServiceProvider serviceProvider,

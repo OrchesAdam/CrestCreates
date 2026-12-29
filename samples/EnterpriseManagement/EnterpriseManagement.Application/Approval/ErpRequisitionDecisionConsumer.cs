@@ -1,3 +1,5 @@
+using CrestCreates.Authorization.Abstractions;
+using CrestCreates.Core.Abstractions.Identity;
 using CrestCreates.Domain.Repositories;
 using CrestCreates.HumanTask.Abstractions;
 using CrestCreates.MultiTenancy.Abstract;
@@ -8,6 +10,7 @@ using EnterpriseManagement.Application.Contracts.Events;
 using EnterpriseManagement.Domain.Entities;
 using EnterpriseManagement.Domain.Shared.Constants;
 using EnterpriseManagement.Domain.Shared.Enums;
+using EnterpriseManagement.Domain.Shared.Permissions;
 
 namespace EnterpriseManagement.Application.Approval;
 
@@ -19,18 +22,30 @@ namespace EnterpriseManagement.Application.Approval;
 [GenerateOutboxConsumerActivation]
 public sealed partial class ErpRequisitionDecisionConsumer : IOutboxRequiredConsumer<HumanTaskCompletedEvent>
 {
+    private static readonly PermissionName[] RequiredPermissions =
+    [
+        new(ErpPermissions.HumanTasks.Complete),
+        new(ErpPermissions.PurchaseRequisitions.Update)
+    ];
+    private static readonly SystemSubject SystemActor = new("erp.consumer.requisition-decision", RequiredPermissions);
     private readonly ICurrentTenant _currentTenant;
     private readonly IRuntimeStateContractRegistry _stateRegistry;
     private readonly ICrestRepositoryBase<PurchaseRequisition, Guid> _requisitions;
+    private readonly ISystemSubjectExecutionScope _systemScopes;
+    private readonly IPermissionChecker _permissionChecker;
 
     public ErpRequisitionDecisionConsumer(
         ICurrentTenant currentTenant,
         IRuntimeStateContractRegistry stateRegistry,
-        ICrestRepositoryBase<PurchaseRequisition, Guid> requisitions)
+        ICrestRepositoryBase<PurchaseRequisition, Guid> requisitions,
+        ISystemSubjectExecutionScope systemScopes,
+        IPermissionChecker permissionChecker)
     {
         _currentTenant = currentTenant;
         _stateRegistry = stateRegistry;
         _requisitions = requisitions;
+        _systemScopes = systemScopes;
+        _permissionChecker = permissionChecker;
     }
 
     public const string ConsumerIdValue = ErpContractIds.RequisitionDecisionConsumerId;
@@ -43,6 +58,11 @@ public sealed partial class ErpRequisitionDecisionConsumer : IOutboxRequiredCons
     {
         // Outbox delivery runs in a bare DI scope: establish the persisted tenant before EF access.
         using var tenantScope = await _currentTenant.ChangeAsync(payload.HumanTaskKey.TenantId ?? string.Empty);
+        using var systemFrame = _systemScopes.Begin(SystemActor, payload.HumanTaskKey.TenantId);
+        foreach (var permission in RequiredPermissions)
+        {
+            await _permissionChecker.CheckAsync(permission);
+        }
 
         ErpRequisitionDecisionFact fact;
         try

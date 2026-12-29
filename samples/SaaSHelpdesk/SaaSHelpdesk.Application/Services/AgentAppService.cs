@@ -21,11 +21,6 @@ namespace SaaSHelpdesk.Application.Services;
 /// business unit of work because the directory is a second logical resource.
 /// </summary>
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IAgentAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/agent",
-    CapabilityIdPrefix = "compat.appservice.agent")]
 public class AgentAppService : IAgentAppService
 {
     private readonly IUserAppService _userAppService;

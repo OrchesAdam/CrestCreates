@@ -100,6 +100,54 @@ public class AgentApprovalHttpTests : IClassFixture<EnterpriseManagementWebAppli
     }
 
     [Fact]
+    public async Task Non_super_high_risk_tool_resumes_with_actor_directory_permissions()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var (admin, _) = await CreateAuthenticatedClientAsync("admin", AdminPassword, HostTenantName);
+        var tenantId = await GetTenantIdAsync(admin);
+        await EnsureLowStockAsync(admin);
+
+        var userName = $"copilot-requester-{suffix}";
+        const string requesterPassword = "CopilotRequester123!";
+        await CreateUserAsync(admin, userName, tenantId);
+        var (requester, _) = await CreateAuthenticatedClientAsync(userName, requesterPassword, tenantId);
+        var requesterSubjectId = await GetSubjectIdAsync(requester);
+        foreach (var permission in new[]
+                 {
+                     "AgentChat.SessionSearch",
+                     "AgentChat.SessionCreate",
+                     "AgentChat.SessionUse",
+                     "StockBalance.Search",
+                     "PurchaseOrder.Search",
+                     "PurchaseRequisition.Create"
+                 })
+        {
+            await GrantAsync(admin, requesterSubjectId, permission, tenantId);
+        }
+
+        var session = await PostAsync<AgentSessionDto>(requester, "/api/agent-sessions",
+            new { title = $"请购审批 {suffix}" });
+        var waiting = await PostAsync<AgentSessionDetailDto>(
+            requester, $"/api/agent-sessions/{session.Id}/messages",
+            new { content = $"起草补货请购 P4-{suffix}" });
+        waiting.Session.Status.Should().Be("waiting-approval");
+        var approval = waiting.Approvals.Single(entry => entry.Status == "pending");
+
+        var (approver, _) = await CreateAuthenticatedClientAsync(OaApproverName, OaApproverPassword, HostTenantName);
+        var task = await FindAgentTaskAsync(approver, approval.ApprovalId);
+        var decided = await approver.PostAsJsonAsync($"/api/approval-center/tasks/{task.HumanTaskId}/approve",
+            new { comment = "同意补货" });
+        decided.StatusCode.Should().Be(HttpStatusCode.OK, await decided.Content.ReadAsStringAsync());
+
+        var completed = await WaitForSessionStatusAsync(requester, session.Id, "completed", TimeSpan.FromSeconds(30));
+        var tool = completed.Messages.Single(message =>
+            message.Role == "tool" && message.ToolName == "erp.requisition.draft");
+        tool.Content.Should().Contain("REQUISITION_DRAFTED");
+        var requisitions = await GetAsync<List<RequisitionDto>>(admin, "/api/purchase-requisitions/all");
+        requisitions!.Should().Contain(entry => entry.Notes != null && entry.Notes.Contains(suffix));
+    }
+
+    [Fact]
     public async Task Rejected_approval_skips_the_draft()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -333,12 +381,37 @@ public class AgentApprovalHttpTests : IClassFixture<EnterpriseManagementWebAppli
         return (await ReadAsync<TokenResponse>(response))!;
     }
 
+    private async Task CreateUserAsync(HttpClient admin, string userName, string tenantId)
+    {
+        var response = await admin.PostAsJsonAsync("/api/users", new
+        {
+            userName,
+            email = $"{userName}@example.test",
+            password = "CopilotRequester123!",
+            tenantId
+        });
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+    }
+
+    private static async Task GrantAsync(HttpClient admin, string subjectId, string permission, string tenantId)
+    {
+        var grant = await admin.PostAsJsonAsync($"/api/permission-grants/user/{subjectId}",
+            new { permissionName = permission, scope = "Tenant", tenantId });
+        grant.StatusCode.Should().Be(HttpStatusCode.OK, await grant.Content.ReadAsStringAsync());
+    }
+
+    private static async Task<string> GetTenantIdAsync(HttpClient client)
+        => await GetClaimAsync(client, "tenantid");
+
     private static async Task<string> GetSubjectIdAsync(HttpClient client)
+        => await GetClaimAsync(client, "sub");
+
+    private static async Task<string> GetClaimAsync(HttpClient client, string claim)
     {
         var response = await client.GetAsync("/connect/userinfo");
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return document.RootElement.GetProperty("sub").GetString()!;
+        return document.RootElement.GetProperty(claim).GetString()!;
     }
 
     private static async Task<T> PostAsync<T>(HttpClient client, string route, object? body = null)

@@ -15,11 +15,6 @@ namespace EnterpriseManagement.Application.Services;
 /// 机会/报价/合同经 PalORM 业务帧读取；两帧顺序执行、不共享事务。
 /// </summary>
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(ICrmCustomer360AppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/crm-customer360",
-    CapabilityIdPrefix = "compat.appservice.crm-customer360")]
 public class CrmCustomer360AppService : ICrmCustomer360AppService
 {
     private readonly ICrmRepository _crm;

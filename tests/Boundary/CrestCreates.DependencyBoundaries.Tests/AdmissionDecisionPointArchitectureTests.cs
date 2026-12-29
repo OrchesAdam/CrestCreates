@@ -91,6 +91,7 @@ public class AdmissionDecisionPointArchitectureTests
         var allowed = new[]
         {
             "src/Framework/Web/CrestCreates.AspNetCore/Authorization/ExecutionFrameMiddleware.cs",
+            "src/Framework/Infrastructure/CrestCreates.Authorization/SystemSubjectExecutionScope.cs",
             "samples/AssetManagement/src/CrestCreates.Sample.AssetManagement.Host/AssetGoldenExecutionFrame.cs"
         };
 
@@ -142,6 +143,22 @@ public class AdmissionDecisionPointArchitectureTests
         Assert.Contains("_frameAccessor?.Frame", middleware, StringComparison.Ordinal);
         Assert.Contains("frame.IsAuthenticated", middleware, StringComparison.Ordinal);
         Assert.Contains("frame.TenantId", middleware, StringComparison.Ordinal);
+        Assert.Contains("AllowAmbientContextWithoutExecutionFrame", middleware, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ADM07_BackgroundJobRunsUnderExplicitSystemSubjectFrame()
+    {
+        var job = s_sources.Value.Single(source =>
+            source.Relative.EndsWith(
+                "samples/EnterpriseManagement/EnterpriseManagement.Application/Jobs/LowStockScanJob.cs",
+                StringComparison.Ordinal)).Text;
+
+        Assert.Contains("ISystemSubjectExecutionScope", job, StringComparison.Ordinal);
+        Assert.Contains("SystemSubject", job, StringComparison.Ordinal);
+        Assert.Contains("systemScopes.Begin", job, StringComparison.Ordinal);
+        Assert.DoesNotContain("ICurrentUser", job, StringComparison.Ordinal);
+        Assert.DoesNotContain("IsSuperAdmin", job, StringComparison.Ordinal);
     }
 
     private static int CountOccurrences(string text, string token)

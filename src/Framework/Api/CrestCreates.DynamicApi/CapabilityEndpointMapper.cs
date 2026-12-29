@@ -1,6 +1,7 @@
 using System;
 using CrestCreates.Capability.Abstractions;
 using CrestCreates.Metadata;
+using CrestCreates.Metadata.Abstractions.DescriptorCapability;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -106,7 +107,9 @@ internal static class CapabilityEndpointMapper
             case CapabilityEndpointAuthorizationMode.RequireAuthenticated:
                 routeHandler.RequireAuthorization();
                 break;
-            case CapabilityEndpointAuthorizationMode.InheritCapability when capability.Permissions.Count > 0:
+            case CapabilityEndpointAuthorizationMode.InheritCapability
+                when capability.Permissions.Count > 0
+                     || capability.IdentityRequirement == CapabilityIdentityRequirement.Authenticated:
                 routeHandler.RequireAuthorization();
                 break;
             case CapabilityEndpointAuthorizationMode.AllowAnonymous:

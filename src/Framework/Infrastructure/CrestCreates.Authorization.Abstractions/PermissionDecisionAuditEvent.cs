@@ -10,7 +10,8 @@ namespace CrestCreates.Authorization.Abstractions;
 public enum PermissionDecisionKind
 {
     Denied = 0,
-    SuperAdminBypass = 1
+    SuperAdminBypass = 1,
+    SystemSubjectGranted = 2
 }
 
 /// <summary>
@@ -25,6 +26,12 @@ public sealed class PermissionDecisionAuditEvent
     public SubjectId? SubjectId { get; init; }
     public TenantId? TenantId { get; init; }
     public DateTimeOffset OccurredAt { get; init; }
+
+    /// <summary><c>system</c> for a SystemSubject frame, <c>user</c> for an authenticated request principal.</summary>
+    public string? Actor { get; init; }
+
+    /// <summary>Job/consumer identity carried by a SystemSubject frame, for example <c>erp.job.low-stock-scan</c>.</summary>
+    public string? ActorServiceId { get; init; }
 
     /// <summary>Set when the decision was instance-level; batch decisions leave the resource pair unset.</summary>
     public ResourceTypeRef? ResourceType { get; init; }

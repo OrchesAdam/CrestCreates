@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using CrestCreates.Agent.Orchestration;
@@ -35,6 +34,7 @@ internal sealed class AgentChatTurnRunner(
         var runId = session.CurrentRunId
                     ?? throw new InvalidOperationException("The session has no run to drive.");
         var key = new AgentExecutionKey(session.TenantId, runId);
+        var kernel = new AgentRunTurnKernel(coordinator);
         for (var round = 0; round < Options.MaxRounds; round++)
         {
             var snapshot = await coordinator.ReadRunAsync(key, owner, cancellationToken);
@@ -45,10 +45,8 @@ internal sealed class AgentChatTurnRunner(
             }
 
             var context = await coordinator.ReadContextAsync(key, owner, cancellationToken);
-            var modelOperation = OperationId(owner, round, 0);
-            var toolOperation = OperationId(owner, round, 1);
-            var modelReceipt = ReadReceipt(snapshot, owner, modelOperation);
-            var decision = modelReceipt?.ModelDecision;
+            var modelOperation = kernel.ResolveModel(snapshot, owner, round);
+            var decision = modelOperation.Decision;
             if (decision is null)
             {
                 decision = await ExecuteModelTurnAsync(key, owner, session, context, round, modelOperation, cancellationToken);
@@ -65,8 +63,8 @@ internal sealed class AgentChatTurnRunner(
             }
 
             var selection = decision.Tool!;
-            var toolReceipt = ReadReceipt(snapshot, owner, toolOperation);
-            if (toolReceipt?.ToolObservation is null)
+            var toolOperation = kernel.ResolveTool(snapshot, owner, round);
+            if (toolOperation.Observation is null)
             {
                 var approval = await store.FindApprovalAsync(runId, round, cancellationToken);
                 if (approval is { Status: AgentChatApprovalStatus.Pending })
@@ -103,20 +101,18 @@ internal sealed class AgentChatTurnRunner(
                 }
 
                 context = await coordinator.ReadContextAsync(key, owner, cancellationToken);
-                if (context.RemainingBudget.ToolCalls <= 0)
+                if (!await kernel.TryReserveToolCallAsync(
+                        key, owner, toolOperation.OperationId, context, toolOperation.Receipt, cancellationToken))
                 {
                     await FailAsync(key, owner, session, "ToolBudgetExhausted", cancellationToken);
                     return;
                 }
 
-                await ClaimAsync(key, owner, toolOperation, new AgentBudget(0, 1), cancellationToken);
                 var observation = approval is { Status: AgentChatApprovalStatus.Rejected }
                     ? RejectionObservation(approval)
-                    : await InvokeToolAsync(context, toolOperation, selection, cancellationToken);
-                ArgumentException.ThrowIfNullOrWhiteSpace(observation.Code);
-                observation = observation with { StructuredOutput = observation.StructuredOutput?.Clone() };
-                await coordinator.ReconcileAsync(key, owner, toolOperation,
-                    new AgentToolObservationReconciliation(observation), cancellationToken);
+                    : await InvokeToolAsync(context, toolOperation.OperationId, selection, cancellationToken);
+                observation = await kernel.CompleteToolCallAsync(
+                    key, owner, toolOperation.OperationId, observation, cancellationToken);
                 await AppendMessageAsync(session, AgentChatMessageRole.Tool,
                     Trim(SerializeObservation(observation), Options.MaxToolOutputLength),
                     runId, selection.Name, cancellationToken);
@@ -134,23 +130,25 @@ internal sealed class AgentChatTurnRunner(
         AgentChatSessionRecord session,
         AgentRunContext context,
         int round,
-        Guid modelOperation,
+        AgentModelOperation modelOperation,
         CancellationToken cancellationToken)
     {
-        var allocation = Math.Min(Options.MaxTokensPerRound, context.RemainingBudget.ModelTokens);
-        if (allocation <= 0)
+        var kernel = new AgentRunTurnKernel(coordinator);
+        var allocation = await kernel.TryReserveModelTurnAsync(
+            key, owner, modelOperation.OperationId, context, Options.MaxTokensPerRound, modelOperation.Receipt,
+            cancellationToken);
+        if (allocation is null)
         {
             await FailAsync(key, owner, session, "ModelBudgetExhausted", cancellationToken);
             return null;
         }
 
-        await ClaimAsync(key, owner, modelOperation, new AgentBudget(allocation, 0), cancellationToken);
         AgentChatModelTurn turn;
         try
         {
             var messages = await store.ListMessagesAsync(session.Id, cancellationToken);
             turn = await model.ExecuteAsync(
-                new AgentChatModelTurnRequest(context, session, round + 1, allocation, messages), cancellationToken);
+                new AgentChatModelTurnRequest(context, session, round + 1, allocation.Value, messages), cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -164,9 +162,8 @@ internal sealed class AgentChatTurnRunner(
             return null;
         }
 
-        var decision = CheckDecision(turn.Decision, context);
-        await coordinator.ReconcileAsync(key, owner, modelOperation,
-            new AgentModelTurnReconciliation(turn.UsedTokens, decision), cancellationToken);
+        var decision = await kernel.CompleteModelTurnAsync(
+            key, owner, modelOperation.OperationId, context, turn.UsedTokens, turn.Decision, cancellationToken);
         if (!string.IsNullOrWhiteSpace(turn.DisplayText))
         {
             await AppendMessageAsync(session, AgentChatMessageRole.Assistant,
@@ -195,7 +192,7 @@ internal sealed class AgentChatTurnRunner(
             logger.LogWarning(exception,
                 "Agent tool executor failed for run {RunId} tool {Tool}.", context.Owner.RunId, selection.Name);
             return new AgentToolObservation("TOOL_EXECUTOR_FAILURE", false,
-                CreateJson(writer => writer.WriteString("error", exception.Message)));
+                CreateJson(writer => writer.WriteString("error", "The tool executor failed.")));
         }
     }
 
@@ -345,45 +342,6 @@ internal sealed class AgentChatTurnRunner(
         AgentChatEvents.PublishMessage(events, session.Id, AgentChatMapper.ToDto(message), clock);
     }
 
-    private async Task ClaimAsync(
-        AgentExecutionKey key, AgentRunOwner owner, Guid operationId, AgentBudget budget,
-        CancellationToken cancellationToken)
-    {
-        if (!await coordinator.ReserveAsync(key, owner, operationId, budget, cancellationToken))
-        {
-            throw new InvalidOperationException(
-                $"Agent operation {operationId:N} has no confirmed receipt and requires reconciliation.");
-        }
-    }
-
-    private static AgentBudgetReservation? ReadReceipt(
-        AgentRunSnapshot snapshot, AgentRunOwner owner, Guid operation)
-        => snapshot.Reservations.TryGetValue(operation, out var receipt) &&
-           (receipt.OwnerEpoch == owner.Epoch || receipt.OwnerEpoch == 0)
-            ? receipt
-            : null;
-
-    private static AgentModelDecision CheckDecision(AgentModelDecision decision, AgentRunContext context)
-    {
-        if (decision is { Tool: null, Result.Kind: AgentResultKind.Returned or AgentResultKind.Failed })
-        {
-            return decision;
-        }
-
-        if (decision is not { Tool: { } tool, Result: null } || string.IsNullOrWhiteSpace(tool.Name) ||
-            tool.Arguments is { ValueKind: not JsonValueKind.Object })
-        {
-            return new AgentModelDecision(null, new AgentRunResult(AgentResultKind.Failed, "InvalidModelDecision"));
-        }
-
-        if (!context.Tools.Contains(tool.Name, StringComparer.Ordinal))
-        {
-            return new AgentModelDecision(null, new AgentRunResult(AgentResultKind.Failed, "ToolNotGranted"));
-        }
-
-        return decision with { Tool = tool with { Arguments = tool.Arguments?.Clone() } };
-    }
-
     private static AgentToolObservation RejectionObservation(AgentChatApprovalRecord approval)
         => new("ApprovalRejected", false, CreateJson(writer =>
         {
@@ -435,16 +393,4 @@ internal sealed class AgentChatTurnRunner(
 
     private static string Trim(string value, int maxLength)
         => value.Length <= maxLength ? value : value[..maxLength];
-
-    private static Guid OperationId(AgentRunOwner owner, int round, byte action)
-    {
-        Span<byte> material = stackalloc byte[29];
-        owner.RunId.TryWriteBytes(material);
-        System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(material[16..], owner.Epoch);
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(material[24..], round);
-        material[28] = action;
-        Span<byte> hash = stackalloc byte[32];
-        SHA256.HashData(material, hash);
-        return new Guid(hash[..16]);
-    }
 }

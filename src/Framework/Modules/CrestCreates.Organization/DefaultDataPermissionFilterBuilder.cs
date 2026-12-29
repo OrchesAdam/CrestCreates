@@ -19,29 +19,34 @@ public sealed class DefaultDataPermissionFilterBuilder : IDataPermissionFilterBu
 
     private static DataPermissionFilter BuildAll(DataPermissionScope scope, DataPermissionFieldMapping mapping)
     {
-        if (mapping.HasTenantIdField && scope.TenantId is not null)
+        if (!mapping.HasTenantIdField)
         {
-            return new DataPermissionFilter
-            {
-                IsUnrestricted = false,
-                Rules = new[]
-                {
-                    new DataPermissionFilterRule
-                    {
-                        FieldName = mapping.TenantIdField!,
-                        Operator = DataPermissionFilterOperator.Equal,
-                        Value = scope.TenantId
-                    }
-                }
-            };
+            return new DataPermissionFilter { IsUnrestricted = true };
         }
 
-        return new DataPermissionFilter { IsUnrestricted = true };
+        if (string.IsNullOrWhiteSpace(scope.TenantId))
+        {
+            return new DataPermissionFilter { IsDenied = true };
+        }
+
+        return new DataPermissionFilter
+        {
+            IsUnrestricted = false,
+            Rules = new[]
+            {
+                new DataPermissionFilterRule
+                {
+                    FieldName = mapping.TenantIdField!,
+                    Operator = DataPermissionFilterOperator.Equal,
+                    Value = scope.TenantId
+                }
+            }
+        };
     }
 
     private static DataPermissionFilter BuildSelf(DataPermissionScope scope, DataPermissionFieldMapping mapping)
     {
-        if (!mapping.HasUserIdField)
+        if (!mapping.HasUserIdField || HasMissingTenant(scope, mapping))
             return new DataPermissionFilter { IsDenied = true };
 
         var rules = new List<DataPermissionFilterRule>
@@ -59,7 +64,7 @@ public sealed class DefaultDataPermissionFilterBuilder : IDataPermissionFilterBu
 
     private static DataPermissionFilter BuildOwnOrganization(DataPermissionScope scope, DataPermissionFieldMapping mapping)
     {
-        if (!mapping.HasOrganizationUnitIdField || scope.OrganizationUnitId is null)
+        if (!mapping.HasOrganizationUnitIdField || scope.OrganizationUnitId is null || HasMissingTenant(scope, mapping))
             return new DataPermissionFilter { IsDenied = true };
 
         var rules = new List<DataPermissionFilterRule>
@@ -77,7 +82,7 @@ public sealed class DefaultDataPermissionFilterBuilder : IDataPermissionFilterBu
 
     private static DataPermissionFilter BuildOwnOrganizationAndDescendants(DataPermissionScope scope, DataPermissionFieldMapping mapping)
     {
-        if (!mapping.HasOrganizationUnitIdField || scope.OrganizationUnitIds.Count == 0)
+        if (!mapping.HasOrganizationUnitIdField || scope.OrganizationUnitIds.Count == 0 || HasMissingTenant(scope, mapping))
             return new DataPermissionFilter { IsDenied = true };
 
         var rules = new List<DataPermissionFilterRule>
@@ -93,9 +98,12 @@ public sealed class DefaultDataPermissionFilterBuilder : IDataPermissionFilterBu
         return new DataPermissionFilter { Rules = rules };
     }
 
+    private static bool HasMissingTenant(DataPermissionScope scope, DataPermissionFieldMapping mapping)
+        => mapping.HasTenantIdField && string.IsNullOrWhiteSpace(scope.TenantId);
+
     private static void AppendTenantRule(List<DataPermissionFilterRule> rules, DataPermissionScope scope, DataPermissionFieldMapping mapping)
     {
-        if (mapping.HasTenantIdField && scope.TenantId is not null)
+        if (mapping.HasTenantIdField && !string.IsNullOrWhiteSpace(scope.TenantId))
         {
             rules.Add(new DataPermissionFilterRule
             {

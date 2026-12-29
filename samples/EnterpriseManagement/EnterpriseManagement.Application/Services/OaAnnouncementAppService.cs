@@ -12,11 +12,6 @@ namespace EnterpriseManagement.Application.Services;
 
 /// <summary>P2.3 OA 公告应用服务：显式 PalORM 工作单元帧（新模块默认路线）。</summary>
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IOaAnnouncementAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/oa-announcements",
-    CapabilityIdPrefix = "compat.appservice.oa-announcements")]
 public class OaAnnouncementAppService : IOaAnnouncementAppService
 {
     private readonly IOaRepository _repository;

@@ -23,6 +23,7 @@ public interface IApprovalCenterAppService
         Verb = HttpProjectionVerb.Post,
         Route = "tasks/{id}/approve",
         Kind = HttpProjectionOperationKind.Command,
+        Permissions = new[] { ErpPermissions.HumanTasks.Complete },
         Body = HttpProjectionBodyPolicy.Required)]
     Task<DTOs.ApprovalTaskDto> ApproveAsync(string id, DTOs.ApprovalDecisionInput input, CancellationToken cancellationToken = default);
 
@@ -30,6 +31,7 @@ public interface IApprovalCenterAppService
         Verb = HttpProjectionVerb.Post,
         Route = "tasks/{id}/reject",
         Kind = HttpProjectionOperationKind.Command,
+        Permissions = new[] { ErpPermissions.HumanTasks.Complete },
         Body = HttpProjectionBodyPolicy.Required)]
     Task<DTOs.ApprovalTaskDto> RejectAsync(string id, DTOs.ApprovalDecisionInput input, CancellationToken cancellationToken = default);
 }

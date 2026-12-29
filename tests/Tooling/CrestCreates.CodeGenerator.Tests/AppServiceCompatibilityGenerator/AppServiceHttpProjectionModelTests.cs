@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using CrestCreates.CodeGenerator.Tests.TestHelpers;
 using CrestCreates.Tooling.HttpProjection;
@@ -186,6 +187,90 @@ public sealed class AppServiceHttpProjectionModelTests
                 })
             .Select(root => root.ClrTypeDisplay ?? root.TypeDisplay)
             .Should().Contain(name => name.Contains("QuoteDto"));
+    }
+
+    [Fact]
+    public void Referenced_assembly_validator_is_discovered_for_body_type()
+    {
+        var contractImage = SourceGeneratorTestHelper.EmitAssemblyImage(
+            "Shop.Contracts",
+            new[]
+            {
+                """
+                using System;
+                using System.Threading;
+                using System.Threading.Tasks;
+                using CrestCreates.Domain.Shared.Attributes;
+
+                namespace Shop.Contracts
+                {
+                    public sealed class CreateWidgetDto { public string Name { get; set; } = string.Empty; }
+                    public sealed class WidgetDto { public Guid Id { get; set; } }
+
+                    public interface IWidgetAppService
+                    {
+                        [AppServiceHttpAction(Verb = HttpProjectionVerb.Post, Route = "", Kind = HttpProjectionOperationKind.Command, Body = HttpProjectionBodyPolicy.Required, RequiresValidator = true, Permissions = new[] { "Widget.Create" })]
+                        Task<WidgetDto> CreateAsync(CreateWidgetDto input, CancellationToken cancellationToken = default);
+                    }
+                }
+                """,
+            },
+            additionalReferences: new[] { "CrestCreates.Domain.Shared" });
+        var contractReference = MetadataReference.CreateFromImage(contractImage);
+
+        var validatorCompilation = SourceGeneratorTestHelper.CreateAnalysisCompilation(
+            "Shop.Validators",
+            new[]
+            {
+                """
+                using FluentValidation;
+                using Shop.Contracts;
+
+                namespace Shop.Validators
+                {
+                    public sealed class CreateWidgetDtoValidator : AbstractValidator<CreateWidgetDto>
+                    {
+                        public CreateWidgetDtoValidator()
+                        {
+                            RuleFor(x => x.Name).NotEmpty();
+                        }
+                    }
+                }
+                """,
+            },
+            new[] { contractReference },
+            additionalReferences: new[] { "FluentValidation" });
+        using var validatorStream = new MemoryStream();
+        var validatorEmit = validatorCompilation.Emit(validatorStream);
+        validatorEmit.Success.Should().BeTrue(
+            string.Join(" | ", validatorEmit.Diagnostics.Select(diagnostic => diagnostic.ToString())));
+        var validatorReference = MetadataReference.CreateFromImage(validatorStream.ToArray());
+
+        var compilation = SourceGeneratorTestHelper.CreateAnalysisCompilation(
+            "Shop.Http",
+            new[]
+            {
+                """
+                using CrestCreates.Domain.Shared.Attributes;
+
+                namespace Shop.Http
+                {
+                    [CapabilityCompatibilityProjection(
+                        ContractType = typeof(Shop.Contracts.IWidgetAppService),
+                        RoutePrefix = "api/widgets")]
+                    public static class WidgetHttpProjection { }
+                }
+                """,
+            },
+            new[] { contractReference, validatorReference },
+            additionalReferences: new[] { "FluentValidation" });
+
+        var anchor = compilation.GetTypeByMetadataName("Shop.Http.WidgetHttpProjection")!;
+        var result = AppServiceHttpProjectionModelBuilder.Build(compilation, anchor);
+
+        result.HasErrors.Should().BeFalse(string.Join(" | ", result.Diagnostics.Select(d => d.ToDisplayString())));
+        var action = result.Model!.Actions.Single();
+        action.ValidatorImplementationFullName.Should().Be("global::Shop.Validators.CreateWidgetDtoValidator");
     }
 
     [Fact]

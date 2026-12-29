@@ -17,11 +17,6 @@ using SaaSHelpdesk.Domain.Shared.Permissions;
 namespace SaaSHelpdesk.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(ICustomerAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/customer",
-    CapabilityIdPrefix = "compat.appservice.customer")]
 public class CustomerAppService : CrestAppServiceBase<Customer, Guid, CustomerDto, CreateCustomerDto, UpdateCustomerDto>, ICustomerAppService
 {
     private readonly ICurrentTenant _currentTenant;

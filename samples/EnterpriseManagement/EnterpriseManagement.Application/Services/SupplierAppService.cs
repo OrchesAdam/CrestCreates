@@ -12,11 +12,6 @@ using EnterpriseManagement.Domain.Entities;
 namespace EnterpriseManagement.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(ISupplierAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/supplier",
-    CapabilityIdPrefix = "compat.appservice.supplier")]
 public class SupplierAppService : CrestAppServiceBase<Supplier, Guid, SupplierDto, CreateSupplierDto, UpdateSupplierDto>, ISupplierAppService
 {
     private readonly ICurrentTenant _currentTenant;

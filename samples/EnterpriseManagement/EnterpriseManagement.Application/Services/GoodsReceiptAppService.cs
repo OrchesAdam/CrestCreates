@@ -22,11 +22,6 @@ using Microsoft.Extensions.Logging;
 namespace EnterpriseManagement.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IGoodsReceiptAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/goods-receipts",
-    CapabilityIdPrefix = "compat.appservice.goods-receipts")]
 public class GoodsReceiptAppService
     : CrestAppServiceBase<GoodsReceipt, Guid, GoodsReceiptDto, CreateGoodsReceiptDto, UpdateGoodsReceiptDto>,
       IGoodsReceiptAppService

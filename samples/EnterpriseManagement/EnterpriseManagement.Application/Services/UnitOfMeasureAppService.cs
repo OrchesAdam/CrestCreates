@@ -12,11 +12,6 @@ using EnterpriseManagement.Domain.Entities;
 namespace EnterpriseManagement.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IUnitOfMeasureAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/unit-of-measure",
-    CapabilityIdPrefix = "compat.appservice.unit-of-measure")]
 public class UnitOfMeasureAppService : CrestAppServiceBase<UnitOfMeasure, Guid, UnitOfMeasureDto, CreateUnitOfMeasureDto, UpdateUnitOfMeasureDto>, IUnitOfMeasureAppService
 {
     private readonly ICurrentTenant _currentTenant;

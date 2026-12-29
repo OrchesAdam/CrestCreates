@@ -16,11 +16,6 @@ using EnterpriseManagement.Domain.Shared.Permissions;
 namespace EnterpriseManagement.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IStockTransferAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/stock-transfers",
-    CapabilityIdPrefix = "compat.appservice.stock-transfers")]
 public class StockTransferAppService
     : CrestAppServiceBase<StockTransfer, Guid, StockTransferDto, CreateStockTransferDto, UpdateStockTransferDto>,
       IStockTransferAppService

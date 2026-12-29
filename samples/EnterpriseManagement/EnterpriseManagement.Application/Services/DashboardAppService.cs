@@ -13,11 +13,6 @@ using Microsoft.EntityFrameworkCore;
 namespace EnterpriseManagement.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IDashboardAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/dashboard",
-    CapabilityIdPrefix = "compat.appservice.dashboard")]
 public class DashboardAppService(
     ICurrentTenant tenant,
     IPermissionChecker permissions,

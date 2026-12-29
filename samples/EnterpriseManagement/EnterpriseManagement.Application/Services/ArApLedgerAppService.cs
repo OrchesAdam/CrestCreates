@@ -15,11 +15,6 @@ using EnterpriseManagement.Domain.Shared.Permissions;
 namespace EnterpriseManagement.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IArApLedgerAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/arap-ledger",
-    CapabilityIdPrefix = "compat.appservice.arap-ledger")]
 public class ArApLedgerAppService(
     IArApLedgerRepository repository,
     IServiceProvider serviceProvider,

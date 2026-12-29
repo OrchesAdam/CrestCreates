@@ -653,10 +653,12 @@ public class PalOrmRepository<TEntity, TKey, TProvider> :
         return fragments;
     }
 
-    /// <summary>数据权限归属谓词（与 EF DataPermissionFilter 逐条等价）。</summary>
+    /// <summary>数据权限归属谓词（与 EF DataPermissionFilter 同语义，缺失归属事实时 fail-closed）。</summary>
     private List<PalOrmSqlFragment> BuildScopeFragments()
     {
         var fragments = new List<PalOrmSqlFragment>();
+        // Internal scopes (seeders, outbox consumers) have no authenticated principal; they keep
+        // the tenant gate without ownership predicates. HTTP entry points now authenticate by default.
         if (_currentUser?.IsAuthenticated != true)
             return fragments;
 
@@ -666,6 +668,8 @@ public class PalOrmRepository<TEntity, TKey, TProvider> :
                 if (HasCreatorMarker && Guid.TryParse(_currentUser.Id, out Guid selfUserId))
                     fragments.Add(new PalOrmSqlFragment(
                         $"{Column(nameof(IHasCreator.CreatorId))} = {{0}}", new object?[] { selfUserId }));
+                else
+                    fragments.Add(DenyScopeFragment());
                 break;
 
             case DataScope.Organization:
@@ -673,16 +677,33 @@ public class PalOrmRepository<TEntity, TKey, TProvider> :
                     fragments.Add(new PalOrmSqlFragment(
                         $"{Column(nameof(IMayHaveOrganization.OrganizationId))} = {{0}}",
                         new object?[] { organizationId }));
+                else
+                    fragments.Add(DenyScopeFragment());
                 break;
 
             case DataScope.OrganizationAndSub:
                 if (HasOrganizationMarker && _currentUser.OrganizationIds is { Count: > 0 } organizationIds)
                     fragments.Add(BuildInFragment(Column(nameof(IMayHaveOrganization.OrganizationId)), organizationIds));
+                else
+                    fragments.Add(DenyScopeFragment());
+                break;
+
+            // No data_scope claim (0) keeps the historical tenant-scoped default.
+            case 0:
+            case DataScope.Tenant:
+            case DataScope.All:
+                break;
+
+            default:
+                fragments.Add(DenyScopeFragment());
                 break;
         }
 
         return fragments;
     }
+
+    private static PalOrmSqlFragment DenyScopeFragment()
+        => new("1 = 0", Array.Empty<object?>());
 
     private static PalOrmSqlFragment LiveRowFragment()
         => new($"{Column(nameof(ISoftDelete.IsDeleted))} = FALSE", Array.Empty<object?>());

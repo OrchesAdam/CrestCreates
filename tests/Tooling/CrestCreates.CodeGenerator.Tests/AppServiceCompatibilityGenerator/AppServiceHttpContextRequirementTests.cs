@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using CrestCreates.CodeGenerator.Tests.TestHelpers;
 using CrestCreates.Tooling.HttpProjection;
@@ -32,6 +33,32 @@ public sealed class AppServiceHttpContextRequirementTests
                 Task<WidgetDto> GetPublicAsync(CancellationToken cancellationToken = default);
 
                 [AppServiceHttpAction(Verb = HttpProjectionVerb.Get, Route = "host", Kind = HttpProjectionOperationKind.Query)]
+                Task<WidgetDto> GetHostAsync(CancellationToken cancellationToken = default);
+            }
+        }
+
+        namespace Shop.Http
+        {
+            [CapabilityCompatibilityProjection(
+                ContractType = typeof(Shop.Contracts.IWidgetAppService),
+                RoutePrefix = "api/widgets")]
+            public static class WidgetHttpProjection { }
+        }
+        """;
+
+    private const string HostPermissionOnlyContractSource = """
+        using System;
+        using System.Threading;
+        using System.Threading.Tasks;
+        using CrestCreates.Domain.Shared.Attributes;
+
+        namespace Shop.Contracts
+        {
+            public sealed class WidgetDto { public Guid Id { get; set; } }
+
+            public interface IWidgetAppService
+            {
+                [AppServiceHttpAction(Verb = HttpProjectionVerb.Get, Route = "host", Kind = HttpProjectionOperationKind.Query, Permissions = new[] { "Widget.Get" })]
                 Task<WidgetDto> GetHostAsync(CancellationToken cancellationToken = default);
             }
         }
@@ -101,31 +128,54 @@ public sealed class AppServiceHttpContextRequirementTests
         source.Should().Contain(
             "ContextRequirement = global::CrestCreates.Metadata.Abstractions.DescriptorCapability.CapabilityContextRequirement.Anonymous,");
         source.Should().Contain("CapabilityEndpointAuthorizationMode.AllowAnonymous,");
+        source.Should().Contain("CapabilityEndpointAuthorizationMode.RequireAuthenticated,");
+        CountOccurrences(source, "IdentityRequirement = global::CrestCreates.Metadata.Abstractions.DescriptorCapability.CapabilityIdentityRequirement.Authenticated,")
+            .Should().Be(2, "the Tenant action and the empty-permission Host action both require an authenticated identity");
+    }
+
+    [Fact]
+    public void Empty_permissions_without_explicit_anonymous_require_authenticated_identity()
+    {
+        var (model, _, artifacts) = Emit(ContractSource);
+
+        var hostAction = model.Actions.Single(a => a.Name == "GetHostAsync");
+        hostAction.ContextRequirement.Should().Be(AppServiceHttpContextRequirement.Host);
+        hostAction.Permissions.Should().BeEmpty();
+
+        var source = artifacts.Single().Source;
+        source.Should().Contain(
+            "Name = \"GetHostAsync\",");
+        source.Should().Contain("CapabilityEndpointAuthorizationMode.RequireAuthenticated,");
+        CountOccurrences(source, "CapabilityEndpointAuthorizationMode.RequireAuthenticated,")
+            .Should().Be(1, "only the empty-permission Host action changes from InheritCapability");
+        CountOccurrences(source, "CapabilityEndpointAuthorizationMode.AllowAnonymous,")
+            .Should().Be(1, "the explicit Anonymous action opts out of authentication");
     }
 
     [Fact]
     public void Default_host_declaration_emits_no_context_lines()
     {
-        var (_, _, artifacts) = Emit(ContractSource);
-        var hostDescriptorStart = artifacts.Single().Source;
+        var (model, _, artifacts) = Emit(HostPermissionOnlyContractSource);
 
-        var defaultOnlyCompilation = SourceGeneratorTestHelper.CreateAnalysisCompilation(
-            "Shop.Http",
-            new[] { ContractSource.Replace(
-                ", Context = HttpProjectionContextRequirement.Tenant", string.Empty).Replace(
-                ", Context = HttpProjectionContextRequirement.Anonymous", string.Empty) });
-        var anchor = defaultOnlyCompilation.GetTypeByMetadataName("Shop.Http.WidgetHttpProjection")!;
-        var result = AppServiceHttpProjectionModelBuilder.Build(defaultOnlyCompilation, anchor);
-        result.HasErrors.Should().BeFalse();
-        var options = AppServiceHttpEmissionOptions.ForContract(result.Model!.ContractFullName) with
+        model.Actions.Single().ContextRequirement.Should().Be(AppServiceHttpContextRequirement.Host);
+        var source = artifacts.Single().Source;
+        source.Should().NotContain("ContextRequirement = ");
+        source.Should().NotContain("IdentityRequirement = ");
+        source.Should().Contain("CapabilityEndpointAuthorizationMode.InheritCapability,");
+        source.Should().NotContain("CapabilityEndpointAuthorizationMode.RequireAuthenticated,");
+    }
+
+    private static int CountOccurrences(string source, string value)
+    {
+        var count = 0;
+        var index = 0;
+        while ((index = source.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
         {
-            JsonContextFullName = "global::Generated.Tests.HttpJsonContextStub",
-        };
-        var defaultSource = AppServiceHttpProjectionEmitter.Emit(result.Model, options).Single().Source;
+            count++;
+            index += value.Length;
+        }
 
-        defaultSource.Should().NotContain("ContextRequirement = ");
-        defaultSource.Should().NotContain("IdentityRequirement = ");
-        hostDescriptorStart.Should().NotBe(defaultSource);
+        return count;
     }
 
     [Fact]

@@ -21,11 +21,6 @@ using EnterpriseManagement.Domain.Inventory;
 namespace EnterpriseManagement.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(ISalesShipmentAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/sales-shipments",
-    CapabilityIdPrefix = "compat.appservice.sales-shipments")]
 public class SalesShipmentAppService(
     ISalesShipmentRepository repository,
     IServiceProvider serviceProvider,

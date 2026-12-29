@@ -16,11 +16,6 @@ namespace EnterpriseManagement.Application.Services;
 /// <see cref="OrmProvider.PalORM"/> 帧内；客户存在性校验走 EF 宿主目录（跨 ORM 顺序读，不共享事务）。
 /// </summary>
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(ICrmPipelineAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/crm-pipeline",
-    CapabilityIdPrefix = "compat.appservice.crm-pipeline")]
 public class CrmPipelineAppService : ICrmPipelineAppService
 {
     private readonly ICrmRepository _crm;

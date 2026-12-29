@@ -2,6 +2,7 @@ using CrestCreates.Accountability.Bootstrap;
 using CrestCreates.Application.Settings;
 using CrestCreates.Authorization.Abstractions;
 using CrestCreates.Capability;
+using CrestCreates.Capability.Abstractions;
 using CrestCreates.Capability.Middleware;
 using CrestCreates.Data.Abstractions;
 using CrestCreates.Domain.Repositories;
@@ -36,6 +37,9 @@ public static class TicketFixtureComposition
     {
         services.AddCapabilityRuntime();
         services.AddAccountability();
+        // Non-HTTP-projection fixture intentionally supplies ambient identity instead of an execution frame.
+        services.Configure<CapabilityPipelineOptions>(options =>
+            options.AllowAmbientContextWithoutExecutionFrame = true);
         services.RemoveAll<ValidationMiddleware>();
         services.RemoveAll<IBootstrapValidator>();
         services.RemoveAll<IDescriptorBindingStatusContributor>();

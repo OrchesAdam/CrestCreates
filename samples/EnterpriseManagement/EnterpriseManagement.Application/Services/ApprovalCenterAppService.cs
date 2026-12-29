@@ -25,11 +25,6 @@ namespace EnterpriseManagement.Application.Services;
 /// HumanTask whose input bag carries the document type and identity.
 /// </summary>
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IApprovalCenterAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/approval-center",
-    CapabilityIdPrefix = "compat.appservice.approval-center")]
 public class ApprovalCenterAppService : IApprovalCenterAppService
 {
     private readonly IHumanTaskInstanceStore _taskStore;

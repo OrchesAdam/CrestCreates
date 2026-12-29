@@ -21,11 +21,6 @@ using SaaSHelpdesk.Domain.Shared.Enums;
 namespace SaaSHelpdesk.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(ICustomerPortalAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/customer-portal",
-    CapabilityIdPrefix = "compat.appservice.customer-portal")]
 public class CustomerPortalAppService : ICustomerPortalAppService, IServiceProviderAccessor
 {
     private readonly ICrestRepositoryBase<Ticket, Guid> _ticketRepository;

@@ -15,11 +15,6 @@ namespace EnterpriseManagement.Application.Services;
 /// 每个操作在 <see cref="OrmProvider.PalORM"/> 帧内运行；EF 仍为宿主默认 Provider，二者不共享事务。
 /// </summary>
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IMesProductionOrderAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/mes-production-orders",
-    CapabilityIdPrefix = "compat.appservice.mes-production-orders")]
 public class MesProductionOrderAppService : IMesProductionOrderAppService
 {
     private readonly IMesProductionOrderRepository _repository;

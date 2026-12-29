@@ -18,11 +18,6 @@ namespace EnterpriseManagement.Application.Services;
 /// 决策经 Outbox 消费者异步回写。
 /// </summary>
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IOaLeaveRequestAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/oa-leave-requests",
-    CapabilityIdPrefix = "compat.appservice.oa-leave-requests")]
 public class OaLeaveRequestAppService : IOaLeaveRequestAppService
 {
     private readonly IOaRepository _repository;
@@ -155,11 +150,6 @@ public class OaLeaveRequestAppService : IOaLeaveRequestAppService
 
 /// <summary>P2.3 OA 报销应用服务：与请假共用通用审批工作流。</summary>
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IOaExpenseClaimAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/oa-expenses",
-    CapabilityIdPrefix = "compat.appservice.oa-expenses")]
 public class OaExpenseClaimAppService : IOaExpenseClaimAppService
 {
     private readonly IOaRepository _repository;

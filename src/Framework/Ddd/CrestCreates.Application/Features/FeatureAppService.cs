@@ -23,6 +23,7 @@ public class FeatureAppService : IFeatureAppService
     private readonly ICurrentTenant _currentTenant;
     private readonly FeatureValueAppServiceMapper _mapper;
     private readonly IPermissionChecker _permissionChecker;
+    private readonly ICurrentUser? _currentUser;
 
     public FeatureAppService(
         IFeatureManager featureManager,
@@ -30,7 +31,8 @@ public class FeatureAppService : IFeatureAppService
         IFeatureValueResolver featureValueResolver,
         ICurrentTenant currentTenant,
         FeatureValueAppServiceMapper mapper,
-        IPermissionChecker permissionChecker)
+        IPermissionChecker permissionChecker,
+        ICurrentUser? currentUser = null)
     {
         _featureManager = featureManager;
         _featureProvider = featureProvider;
@@ -38,6 +40,7 @@ public class FeatureAppService : IFeatureAppService
         _currentTenant = currentTenant;
         _mapper = mapper;
         _permissionChecker = permissionChecker;
+        _currentUser = currentUser;
     }
 
     public async Task<List<FeatureValueDto>> GetGlobalValuesAsync(CancellationToken cancellationToken = default)
@@ -118,6 +121,7 @@ public class FeatureAppService : IFeatureAppService
 
     public async Task<bool> IsEnabledAsync(string featureName, CancellationToken cancellationToken = default)
     {
+        RequireAuthenticated();
         return await _featureProvider.GetAsync<bool>(featureName, cancellationToken);
     }
 
@@ -169,6 +173,14 @@ public class FeatureAppService : IFeatureAppService
         if (_currentTenant.Tenant is null)
         {
             throw FeatureManagementExceptionFactory.MissingTenantContext();
+        }
+    }
+
+    private void RequireAuthenticated()
+    {
+        if (_currentUser is not { IsAuthenticated: true } || string.IsNullOrWhiteSpace(_currentUser.Id))
+        {
+            throw new UnauthorizedAccessException("当前用户上下文不存在");
         }
     }
 }

@@ -24,11 +24,6 @@ using EnterpriseManagement.Domain.Repositories;
 namespace EnterpriseManagement.Application.Services;
 
 [CrestService]
-[CapabilityCompatibilityProjection(
-    ContractType = typeof(IWorkOrderAppService),
-    RegistrationMode = HttpProjectionRegistrationMode.ExplicitHost,
-    RoutePrefix = "api/work-orders",
-    CapabilityIdPrefix = "compat.appservice.work-orders")]
 public class WorkOrderAppService(
     IWorkOrderRepository repository,
     IServiceProvider serviceProvider,
